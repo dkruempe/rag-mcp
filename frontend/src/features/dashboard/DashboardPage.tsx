@@ -105,16 +105,25 @@ export function DashboardPage() {
         <div className="status-facts">
           <StatusBadge status={status.status} />
           {stale && (
-            <span
-              className="text-muted"
-              title="Document and index counts come from a cached snapshot. The runtime status itself is current; open a job or reload to recompute the counts."
-            >
-              Stats {formatAge(capturedAt)}
+            <span className="text-muted">
+              Stats {formatAge(capturedAt)} · cached snapshot; the runtime status above is current.
             </span>
           )}
           <span>Checked {formatDate(capturedAt)}</span>
         </div>
       </section>
+      {status.reasons.length > 0 && status.status !== "READY" && (
+        <Callout
+          tone={status.status === "DOWN" ? "danger" : "warning"}
+          title={`Runtime is ${status.status.toLowerCase()}`}
+        >
+          <ul>
+            {status.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
 
       {(backup || health || retention) && (
         <Card
@@ -185,8 +194,14 @@ export function DashboardPage() {
               <ul>
                 {failedJobs.map((job) => (
                   <li key={job.id}>
-                    <strong>{job.type}</strong> · {formatDate(job.startedAt ?? job.createdAt)} ·{" "}
-                    {job.message ?? job.status}
+                    {adminEnabled ? (
+                      <Link to={`/admin/jobs/${job.id}`}>
+                        <strong>{job.type}</strong>
+                      </Link>
+                    ) : (
+                      <strong>{job.type}</strong>
+                    )}{" "}
+                    · {formatDate(job.startedAt ?? job.createdAt)} · {job.message ?? job.status}
                   </li>
                 ))}
               </ul>

@@ -5,14 +5,19 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -44,6 +49,7 @@ class DashboardPageControllerTest {
     private JobExplorer jobExplorer;
     private IngestProgressTracker progress;
     private MockMvc mockMvc;
+    private DashboardPageController controller;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -57,11 +63,10 @@ class DashboardPageControllerTest {
                 IngestProgressTracker.Status.IDLE, "idle", "items", 0, 0, 0, 0, null,
                 "", null, null, null, null, false));
         when(jobExplorerProvider.getIfAvailable()).thenReturn(jobExplorer);
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(
-                        new StatusSnapshotService(runtimeStatus, statsService, 60_000L),
-                        jobExplorerProvider, progress, new io.github.dkruempe.kb.config.KbProperties()))
-                .build();
+        controller = new DashboardPageController(
+                new StatusSnapshotService(runtimeStatus, statsService, 60_000L),
+                jobExplorerProvider, progress, new io.github.dkruempe.kb.config.KbProperties());
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
     @Test
@@ -334,5 +339,62 @@ class DashboardPageControllerTest {
         assertThat(html).doesNotContain("<script>alert");
         assertThat(html).doesNotContain("<img src=x");
         assertThat(html).doesNotContain("onclick=");
+    }
+
+    @Test
+    void cachesBackupAndRetentionViewsWithinTheTtlAndRefreshesAfterExpiry() {
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "No action required.", Map.of()));
+        when(statsService.stats(any())).thenReturn(null);
+        when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
+                .thenReturn(List.of());
+        DashboardPageController.BackupInspector inspector =
+                mock(DashboardPageController.BackupInspector.class);
+        io.github.dkruempe.kb.ops.BackupStatus.Status firstBackup =
+                backupStatus("bundle-1", 2L);
+        io.github.dkruempe.kb.ops.BackupStatus.Status secondBackup =
+                backupStatus("bundle-2", 1L);
+        when(inspector.inspect(any(), any(), any())).thenReturn(firstBackup, secondBackup);
+        controller.useBackupInspector(inspector);
+        io.github.dkruempe.kb.ops.RetentionService retention =
+                mock(io.github.dkruempe.kb.ops.RetentionService.class);
+        when(retention.plan()).thenReturn(retentionPlan(3, firstBackup),
+                retentionPlan(7, secondBackup));
+        controller.setRetentionService(retention);
+        controller.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC));
+
+        DashboardPageController.DashboardView first = controller.dashboardData();
+        DashboardPageController.DashboardView cached = controller.dashboardData();
+
+        assertThat(first.backup().newest()).isEqualTo("bundle-1");
+        assertThat(cached.backup().newest()).isEqualTo("bundle-1");
+        assertThat(first.retention().queryLogRows()).isEqualTo(3);
+        assertThat(cached.retention().queryLogRows()).isEqualTo(3);
+        verify(inspector, times(1)).inspect(any(), any(), any());
+        verify(retention, times(1)).plan();
+        verify(jobExplorer, times(2)).getJobInstances(eq("ingestJob"), anyInt(), anyInt());
+        verify(progress, times(2)).snapshot();
+
+        controller.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:31Z"), ZoneOffset.UTC));
+        DashboardPageController.DashboardView refreshed = controller.dashboardData();
+
+        assertThat(refreshed.backup().newest()).isEqualTo("bundle-2");
+        assertThat(refreshed.retention().queryLogRows()).isEqualTo(7);
+        verify(inspector, times(2)).inspect(any(), any(), any());
+        verify(retention, times(2)).plan();
+    }
+
+    private static io.github.dkruempe.kb.ops.BackupStatus.Status backupStatus(
+            String newest, long ageDays) {
+        return new io.github.dkruempe.kb.ops.BackupStatus.Status(Path.of("/backup"), true,
+                newest, Instant.parse("2026-12-15T10:00:00Z"), ageDays, 1, 0, null);
+    }
+
+    private static io.github.dkruempe.kb.ops.RetentionService.Plan retentionPlan(
+            long queryLogRows, io.github.dkruempe.kb.ops.BackupStatus.Status backup) {
+        Instant now = Instant.parse("2026-12-17T10:00:00Z");
+        return new io.github.dkruempe.kb.ops.RetentionService.Plan(now, now.minusSeconds(3600),
+                now.minusSeconds(7200), queryLogRows, 0, 0, 0, 0, 0, List.of(), backup,
+                false, false, List.of(), queryLogRows, 0, 0, 0, 0, false);
     }
 }

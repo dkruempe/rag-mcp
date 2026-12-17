@@ -60,4 +60,36 @@ class QueryPlannerTest {
         String query = "How do I configure Db2 HADR with a standby?";
         assertThat(QueryPlanner.plan(query)).isEqualTo(QueryPlanner.plan(query));
     }
+
+    @Test
+    void exposesPlatformVersionDocumentTypeAndTroubleshootHints() {
+        QueryPlanner.Plan plan = QueryPlanner.plan(
+                "Why does the SQLCODE -803 error occur in Db2 12 for z/OS?");
+
+        assertThat(plan.language()).isEqualTo("en");
+        assertThat(plan.products()).contains("db2-zos");
+        assertThat(plan.db2Platform()).isEqualTo("db2-zos");
+        assertThat(plan.platforms()).contains("z/os");
+        assertThat(plan.versions()).contains("12");
+        assertThat(plan.documentTypes()).contains("error_codes");
+        assertThat(plan.intents()).contains("troubleshoot", "identifier");
+        assertThat(plan.scopeStrategy()).isEqualTo("named_product");
+    }
+
+    @Test
+    void resolvesTheDb2PlatformComparisonToTwoConcretePlatforms() {
+        QueryPlanner.Plan plan = QueryPlanner.plan("Db2 z/OS vs Db2 LUW locking");
+
+        assertThat(plan.products()).containsExactly("db2-luw", "db2-zos");
+        assertThat(plan.scopeStrategy()).isEqualTo("multi_product");
+        assertThat(plan.platforms()).contains("z/os", "luw");
+        assertThat(plan.subQuestions()).hasSize(2);
+    }
+
+    @Test
+    void germanDetectionMatchesTheRetrievalHeuristic() {
+        assertThat(QueryPlanner.plan("Welche Parameter steuern den Pufferpool?").language())
+                .isEqualTo("de");
+        assertThat(QueryPlanner.plan("database lock timeout").language()).isEqualTo("en");
+    }
 }

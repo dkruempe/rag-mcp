@@ -10,22 +10,27 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * The frozen holdout is a data contract: its SHA-256 manifest and its question
- * ids must not change without an explicit review. This test runs in every build
- * and needs no corpus.
+ * The frozen holdout is a data contract: its SHA-256 manifest, validated
+ * question schema and unique ids must not change without an explicit review.
+ * It is a validation subset sampled from development sets, not an independent
+ * holdout; a distinct holdout is tracked as backlog. This test runs in every
+ * build and needs no corpus.
  */
 class HoldoutFreezeTest {
 
     private static final Path DIR = Path.of("src/main/resources/eval/holdout");
     private static final Path YAML = DIR.resolve("questions-holdout.yaml");
     private static final Path MANIFEST = DIR.resolve("holdout.sha256");
+    private static final Path TEST_DIR = Path.of("src/test/resources/eval/holdout");
+    private static final Path TEST_YAML = TEST_DIR.resolve("questions-holdout.yaml");
+    private static final Path TEST_MANIFEST = TEST_DIR.resolve("holdout.sha256");
 
     @Test
     void holdoutMatchesItsFrozenManifest() throws IOException, NoSuchAlgorithmException {
@@ -39,41 +44,51 @@ class HoldoutFreezeTest {
     }
 
     @Test
-    void holdoutCarriesUniqueQuestionsAcrossProducts() throws IOException {
-        JsonNode root = YAMLMapper.builder().build().readTree(Files.readString(YAML));
-        JsonNode questions = root.path("questions");
-        assertThat(questions.isArray()).isTrue();
-        assertThat(questions.size()).isEqualTo(240);
-
-        Set<String> ids = new HashSet<>();
-        Set<String> products = new HashSet<>();
-        for (JsonNode question : questions) {
-            assertThat(question.path("id").asString()).isNotBlank();
-            assertThat(question.path("question").asString()).isNotBlank();
-            assertThat(ids.add(question.path("id").asString())).isTrue();
-            products.add(question.path("product").asString("unscoped"));
-        }
-        assertThat(products).contains("cics", "cobol", "db2-luw", "zos", "postgresql",
-                "docker", "kubernetes", "gradle", "junit", "maven", "typescript",
-                "home-assistant", "spring-batch", "clean-code");
-        // Products with fewer curated questions than the 15 target are recorded
-        // in the report; the holdout must not invent questions to hide that.
-        assertThat(products).contains("db2-zos");
+    void testResourceCopyIsByteIdentical() throws IOException {
+        assertThat(TEST_YAML).exists();
+        assertThat(TEST_MANIFEST).exists();
+        assertThat(Files.readAllBytes(TEST_YAML)).isEqualTo(Files.readAllBytes(YAML));
+        assertThat(Files.readAllBytes(TEST_MANIFEST))
+                .isEqualTo(Files.readAllBytes(MANIFEST));
     }
 
     @Test
-    void everyProductKeepsAtLeastThreeQuestions() throws IOException {
-        JsonNode questions = YAMLMapper.builder().build()
-                .readTree(Files.readString(YAML)).path("questions");
-        java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
-        for (JsonNode question : questions) {
-            counts.merge(question.path("product").asString("unscoped"), 1, Integer::sum);
+    void holdoutCarriesUniqueQuestionsAcrossProductsThroughValidatingLoader() {
+        EvalQuestionSet set = new EvalSetLoader().load(YAML);
+
+        assertThat(set.questions()).hasSize(240);
+        assertThat(set.questions()).extracting(EvalQuestion::id).doesNotHaveDuplicates();
+        Set<String> ids = new HashSet<>();
+        Set<String> products = new HashSet<>();
+        for (EvalQuestion question : set.questions()) {
+            assertThat(question.id()).isNotBlank();
+            assertThat(question.question()).isNotBlank();
+            assertThat(ids.add(question.id())).isTrue();
+            products.add(question.product() == null ? "unscoped" : question.product());
+        }
+        assertThat(products).containsExactlyInAnyOrder(
+                "cics", "clean-code", "cobol", "db2", "db2-luw", "db2-zos", "docker",
+                "gradle", "home-assistant", "junit", "kubernetes", "maven", "postgresql",
+                "spring-batch", "spring-boot", "typescript", "zos", "unscoped");
+        // Explicit known exception: the bundled coverage sets include hlasm, but
+        // the frozen holdout contains zero hlasm questions. Record it instead of
+        // silently pretending hlasm is covered by the holdout.
+        assertThat(products).doesNotContain("hlasm");
+    }
+
+    @Test
+    void everyProductKeepsAtLeastThreeQuestions() {
+        EvalQuestionSet set = new EvalSetLoader().load(YAML);
+        Map<String, Integer> counts = new TreeMap<>();
+        for (EvalQuestion question : set.questions()) {
+            String product = question.product() == null ? "unscoped" : question.product();
+            counts.merge(product, 1, Integer::sum);
         }
         assertThat(counts.values()).allSatisfy(count ->
                 assertThat(count).as("holdout questions per product").isGreaterThanOrEqualTo(3));
         List<String> belowFifteen = counts.entrySet().stream()
                 .filter(entry -> entry.getValue() < 15)
-                .map(java.util.Map.Entry::getKey)
+                .map(Map.Entry::getKey)
                 .sorted()
                 .toList();
         assertThat(belowFifteen).containsExactly("db2", "db2-zos", "spring-boot");

@@ -78,6 +78,15 @@ final class HeadingTokenRerank {
         return LuceneQueryFactory.isIbmProduct(product);
     }
 
+    static boolean appliesTo(String product, boolean includePostgres) {
+        return appliesTo(product, includePostgres, true);
+    }
+
+    static boolean appliesTo(String product, boolean includePostgres, boolean includeIbm) {
+        return (includeIbm && appliesTo(product)) || (includePostgres
+                && LuceneQueryFactory.isPostgres(product));
+    }
+
     /**
      * Prepares the query side and detects identifier queries on its own. Search
      * code that already extracted identifiers should use
@@ -220,8 +229,31 @@ final class HeadingTokenRerank {
      */
     static double adjust(double fusedScore, String product, QueryContext context,
             String headingPath, boolean identifierBoost, double coefficient, boolean leafOnly) {
-        if (!appliesTo(product)
-                || (identifierBoost && context.identifierQuery)
+        return adjust(fusedScore, product, context, headingPath, identifierBoost, coefficient,
+                leafOnly, false);
+    }
+
+    static double adjust(double fusedScore, String product, QueryContext context,
+            String headingPath, boolean identifierBoost, double coefficient, boolean leafOnly,
+            boolean includePostgres) {
+        return adjust(fusedScore, product, context, headingPath, identifierBoost, coefficient,
+                leafOnly, includePostgres, false);
+    }
+
+    static double adjust(double fusedScore, String product, QueryContext context,
+            String headingPath, boolean identifierBoost, double coefficient, boolean leafOnly,
+            boolean includePostgres, boolean allowCicsIdentifierHeading) {
+        return adjust(fusedScore, product, context, headingPath, identifierBoost, coefficient,
+                leafOnly, includePostgres, allowCicsIdentifierHeading, true);
+    }
+
+    static double adjust(double fusedScore, String product, QueryContext context,
+            String headingPath, boolean identifierBoost, double coefficient, boolean leafOnly,
+            boolean includePostgres, boolean allowCicsIdentifierHeading, boolean includeIbm) {
+        boolean softCicsIdentifier = allowCicsIdentifierHeading
+                && "cics".equals(io.github.dkruempe.kb.search.ProductScope.normalize(product));
+        if (!appliesTo(product, includePostgres, includeIbm)
+                || (identifierBoost && context.identifierQuery && !softCicsIdentifier)
                 || !(coefficient > 0.0)) {
             // Identifier queries are already anchored by the exact-match field;
             // heading overlap must not reshuffle them.

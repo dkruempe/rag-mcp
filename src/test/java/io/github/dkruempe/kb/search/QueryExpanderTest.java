@@ -167,7 +167,18 @@ class QueryExpanderTest {
 
         assertThat(expander.expand(question, "db2")).endsWith(" truncate table");
         assertThat(expander.expand(question, "cics")).doesNotContain("truncate");
+        properties.getSearch().setUnscopedCanonicalRulesEnabled(false);
         assertThat(expander.expand(question, null)).doesNotContain("truncate");
+    }
+
+    @Test
+    void appliesCanonicalTermWithoutProductForUnscopedQueriesByDefault() {
+        QueryExpander expander = expander(List.of());
+        String question =
+                "How do I delete every row from a table without dropping the table definition?";
+
+        assertThat(expander.expand(question, null)).endsWith(" truncate table");
+        assertThat(expander.expand(question, "cics")).doesNotContain("truncate");
     }
 
     @Test
@@ -589,6 +600,35 @@ class QueryExpanderTest {
         assertThat(repository.calls()).isEqualTo(1);
     }
 
+    @Test
+    void reloadFailureKeepsTheLastGoodGlossary() throws InterruptedException {
+        properties.getSearch().setGlossaryRefreshSeconds(1);
+        FailingRepository repository = new FailingRepository(
+                List.of(new TermAlias("sperre", "lock", null)), 2);
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        assertThat(expander.expand("Sperre", null)).contains(" lock");
+        Thread.sleep(1_200L);
+
+        // The TTL expired and the repository now throws; the previous glossary
+        // must stay usable instead of aborting the search.
+        assertThat(expander.expand("Sperre", null)).contains(" lock");
+        assertThat(repository.calls()).isEqualTo(2);
+    }
+
+    @Test
+    void initialGlossaryLoadFailureContinuesWithoutAliases() {
+        properties.getSearch().setGlossaryRefreshSeconds(0);
+        FailingRepository repository = new FailingRepository(
+                List.of(new TermAlias("sperre", "lock", null)), 1);
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        // Documented choice: a failed first load degrades to no aliases rather
+        // than aborting searches; the repository is retried on the next query.
+        assertThat(expander.expand("Sperre", null)).isEqualTo("Sperre");
+        assertThat(repository.calls()).isEqualTo(1);
+    }
+
     private static long occurrences(String text, String needle) {
         return Pattern.compile(Pattern.quote(needle)).matcher(text).results().count();
     }
@@ -629,5 +669,78 @@ class QueryExpanderTest {
         int calls() {
             return calls.get();
         }
+    }
+
+    /** Repository whose {@code findAll} fails starting at {@code failFromCall}. */
+    private static final class FailingRepository implements TermAliasRepository {
+
+        private final List<TermAlias> aliases;
+        private final int failFromCall;
+        private final AtomicInteger calls = new AtomicInteger();
+
+        FailingRepository(List<TermAlias> aliases, int failFromCall) {
+            this.aliases = aliases;
+            this.failFromCall = failFromCall;
+        }
+
+        @Override
+        public List<TermAlias> findAll() {
+            int call = calls.incrementAndGet();
+            if (call >= failFromCall) {
+                throw new IllegalStateException("database unavailable");
+            }
+            return aliases;
+        }
+
+        int calls() {
+            return calls.get();
+        }
+    }
+
+    @Test
+    void evidenceExpansionIncludesProductScopedAliasesWithoutScoping() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("sortierbereich", "sort heap", "db2"),
+                new TermAlias("integrationstest", "integration test", "spring-boot")));
+
+        assertThat(expander.expandForEvidence("Wie erhöhe ich den Speicher für den Sortierbereich?"))
+                .contains("sort heap");
+        assertThat(expander.expandForEvidence("Wie schreibe ich einen Integrationstest?"))
+                .contains("integration test");
+        // The normal retrieval expansion still respects the product gate.
+        assertThat(expander.expand("Wie erhöhe ich den Speicher für den Sortierbereich?", null))
+                .doesNotContain("sort heap");
+    }
+
+    @Test
+    void matchesGermanInflectionAndCompoundsFromExistingAliases() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("eingebetteter server", "embedded server", "spring-boot"),
+                new TermAlias("kopiere", "move", "cobol"),
+                new TermAlias("datenbank", "database", null),
+                new TermAlias("verbindung", "connection", null),
+                new TermAlias("lesen", "read", null)));
+
+        assertThat(expander.expand(
+                "Wie ändere ich den Port des eingebetteten Servers?", "spring-boot"))
+                .contains("embedded server");
+        assertThat(expander.expand("Wie kopierte ich das Element?", "cobol"))
+                .contains(" move");
+        assertThat(expander.expand("Wie lese ich die Datei?", null))
+                .contains(" read");
+        assertThat(expander.expand("Wie konfiguriere ich eine Datenbankverbindung?", null))
+                .contains(" database", " connection");
+        assertThat(expander.expandForEvidence("Wie schreibe ich einen Integrationstest?"))
+                .doesNotContain("integration test");
+    }
+
+    @Test
+    void morphologyDoesNotTurnEnglishQueriesIntoGermanAliasMatches() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("tabelle", "table", null)));
+
+        assertThat(expander.expand("Tabellenspalte", null)).isEqualTo("Tabellenspalte");
+        assertThat(expander.expand("How does a database connection work?", null))
+                .isEqualTo("How does a database connection work?");
     }
 }

@@ -800,6 +800,16 @@ final class LuceneQueryFactory {
         if (command) {
             addPhrase(query, LuceneFields.TITLE, "command reference", 8.0f);
         }
+        if (lower.contains("hadr") || lower.contains("high availability disaster recovery")) {
+            addPhrase(query, LuceneFields.TITLE,
+                    "data recovery and high availability", 16.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH,
+                    "high availability disaster recovery", 16.0f);
+        }
+        if (lower.contains("pl/sql") && lower.contains("cursor")) {
+            addPhrase(query, LuceneFields.TITLE, "sql procedural languages", 8.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "opening a cursor", 16.0f);
+        }
     }
 
     /**
@@ -845,6 +855,10 @@ final class LuceneQueryFactory {
         Set<String> commands = Set.of(
                 "return", "link", "xctl", "start", "handle", "abend", "syncpoint");
         String lower = request.query().toLowerCase(Locale.ROOT);
+        if (lower.contains("define") && lower.contains("file")) {
+            addPhrase(query, LuceneFields.TITLE, "resource reference", 8.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "file resources", 16.0f);
+        }
         for (String command : commands) {
             if (!lower.matches(".*\\b" + command + "\\b.*")) {
                 continue;

@@ -99,6 +99,31 @@ class SearchResultCacheTest {
     }
 
     @Test
+    void clearIsMonotonicAndRejectsAStaleWriter() {
+        SearchResultCache cache = new SearchResultCache(4);
+        cache.put(request("a", 5, 0), "a", false, 2L, 0L, outcome(1L));
+        long epochBeforeClear = cache.epoch();
+
+        // Interleaving: a retrieval captured its epoch before clear; clear
+        // empties the cache; the stale retrieval then tries to store its old
+        // outcome under the same generation.
+        cache.clear();
+        cache.put(request("a", 5, 0), "a", false, 2L, 0L, epochBeforeClear,
+                outcome(2L), false);
+        assertThat(cache.size()).isZero();
+        assertThat(cache.get(request("a", 5, 0), "a", false, 2L, 0L)).isNull();
+
+        // The generation stays monotonic across clear: an old-generation write
+        // with a fresh epoch still cannot re-seed the cache.
+        cache.put(request("old", 5, 0), "old", false, 1L, 0L, outcome(3L));
+        assertThat(cache.size()).isZero();
+
+        SearchOutcome fresh = outcome(4L);
+        cache.put(request("a", 5, 0), "a", false, 2L, 0L, fresh);
+        assertThat(cache.get(request("a", 5, 0), "a", false, 2L, 0L)).isSameAs(fresh);
+    }
+
+    @Test
     void zeroCapacityDisablesTheCache() {
         SearchResultCache cache = new SearchResultCache(0);
 

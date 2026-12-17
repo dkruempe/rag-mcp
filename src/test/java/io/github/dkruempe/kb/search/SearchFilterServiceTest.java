@@ -34,8 +34,9 @@ class SearchFilterServiceTest {
         SearchFilterOptions options = service().options();
 
         assertThat(options.products()).extracting(FilterOption::value).containsExactly(
-                "cics", "cobol", "db2-luw", "db2-zos", "hlasm", "home-assistant", "internal",
-                "spring-batch", "spring-boot", "zos");
+                "cics", "clean-code", "cobol", "db2-luw", "db2-zos", "docker", "gradle",
+                "hlasm", "home-assistant", "internal", "junit", "kubernetes", "maven",
+                "postgresql", "spring-batch", "spring-boot", "typescript", "zos");
         assertThat(options.languages()).extracting(FilterOption::value)
                 .containsExactly("de", "en");
         assertThat(options.licenseTags()).isEmpty();
@@ -65,8 +66,10 @@ class SearchFilterServiceTest {
         // Sorted case-insensitively; stored "DB2" is still a legacy value and
         // does not duplicate the split platform defaults.
         assertThat(options.products()).extracting(FilterOption::value).containsExactly(
-                "ACME", "cics", "cobol", "DB2", "db2-luw", "db2-zos", "hlasm",
-                "home-assistant", "internal", "spring-batch", "spring-boot", "zos");
+                "ACME", "cics", "clean-code", "cobol", "DB2", "db2-luw", "db2-zos",
+                "docker", "gradle", "hlasm", "home-assistant", "internal", "junit",
+                "kubernetes", "maven", "postgresql", "spring-batch", "spring-boot",
+                "typescript", "zos");
         assertThat(options.products()).contains(
                 new FilterOption("ACME", "ACME"),
                 new FilterOption("cobol", "COBOL"),

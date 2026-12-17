@@ -679,10 +679,43 @@ public class KbProperties {
         private double evidenceSoftBoostWeight = 0.50;
         private int evidenceSoftBoostTopN = 2;
         /**
+         * Experimental: when ProductEvidence is WEAK/AMBIGUOUS and the request is
+         * unscoped, guarantee the best candidate of each top evidence product a
+         * fixed early slot in the head (same diversity rule as explicit
+         * multi-product questions). Never filters and never changes top-1.
+         */
+        private boolean evidenceProductDiversityEnabled = false;
+        private int evidenceProductDiversityTopN = 2;
+        /**
          * IBM heading-token rerank coefficient. 1.0 is the measured default
          * ({@code fused * (1 + overlap)}); 0 disables the token boost.
          */
         private double headingTokenBoost = 1.0;
+        /**
+         * Apply the heading-token overlap rerank to PostgreSQL candidates as
+         * well (IBM candidates were the only ones reranked). Enabled by
+         * default; set false to disable.
+         */
+        private boolean postgresHeadingTokenRerankEnabled = true;
+        /**
+         * Allow product-scoped canonical query rules to append their canonical
+         * term when no product is named (append-only, no product filter).
+         * Enabled by default; set false to disable.
+         */
+        private boolean unscopedCanonicalRulesEnabled = true;
+        /**
+         * Experimental: allow the heading-token rerank for CICS queries that
+         * carry an EXEC CICS identifier (the exact-match anchor is preserved;
+         * the heading overlap only breaks ties among CICS sections).
+         */
+        private boolean cicsIdentifierHeadingRerankEnabled = false;
+        /**
+         * Apply heading-token overlap rerank to IBM candidates in unscoped
+         * English queries (scoped IBM already has it). German queries are
+         * excluded because their partial glossary expansion makes heading
+         * overlap noisy. Enabled by default; set false to disable.
+         */
+        private boolean unscopedHeadingTokenRerankEnabled = true;
         /**
          * Experimental: use only the leaf heading segment (closest section)
          * instead of the whole heading path for the token overlap.
@@ -697,6 +730,16 @@ public class KbProperties {
         private boolean multiQueryEnabled = false;
         /** Extra variants besides the original; 0 disables the planner. */
         private int multiQueryMaxVariants = 3;
+        /**
+         * Multi-product retrieval for questions that name more than one
+         * product: in the single unscoped retrieval pass the best candidate of
+         * each named product is guaranteed an early slot in the head when one
+         * product would otherwise monopolise it. Measured 2026-12-16:
+         * cross-product recall@10 0.750 -> 1.000, MRR@10 0.364 -> 0.424; other
+         * evaluated sets unchanged. Enabled by default; set false to restore
+         * the unfiltered order.
+         */
+        private boolean multiProductScopeEnabled = true;
         /**
          * Opt-in: when the query contains a content token the index vocabulary
          * does not know and names no technical identifier, try one spelling
@@ -1199,12 +1242,60 @@ public class KbProperties {
             this.evidenceSoftBoostTopN = Math.max(1, evidenceSoftBoostTopN);
         }
 
+        public boolean isEvidenceProductDiversityEnabled() {
+            return evidenceProductDiversityEnabled;
+        }
+
+        public void setEvidenceProductDiversityEnabled(boolean evidenceProductDiversityEnabled) {
+            this.evidenceProductDiversityEnabled = evidenceProductDiversityEnabled;
+        }
+
+        public int getEvidenceProductDiversityTopN() {
+            return evidenceProductDiversityTopN;
+        }
+
+        public void setEvidenceProductDiversityTopN(int evidenceProductDiversityTopN) {
+            this.evidenceProductDiversityTopN = Math.max(1, evidenceProductDiversityTopN);
+        }
+
         public double getHeadingTokenBoost() {
             return headingTokenBoost;
         }
 
         public void setHeadingTokenBoost(double headingTokenBoost) {
             this.headingTokenBoost = headingTokenBoost;
+        }
+
+        public boolean isPostgresHeadingTokenRerankEnabled() {
+            return postgresHeadingTokenRerankEnabled;
+        }
+
+        public void setPostgresHeadingTokenRerankEnabled(boolean value) {
+            this.postgresHeadingTokenRerankEnabled = value;
+        }
+
+        public boolean isUnscopedCanonicalRulesEnabled() {
+            return unscopedCanonicalRulesEnabled;
+        }
+
+        public void setUnscopedCanonicalRulesEnabled(boolean value) {
+            this.unscopedCanonicalRulesEnabled = value;
+        }
+
+        public boolean isCicsIdentifierHeadingRerankEnabled() {
+            return cicsIdentifierHeadingRerankEnabled;
+        }
+
+        public void setCicsIdentifierHeadingRerankEnabled(boolean value) {
+            this.cicsIdentifierHeadingRerankEnabled = value;
+        }
+
+        public boolean isUnscopedHeadingTokenRerankEnabled() {
+            return unscopedHeadingTokenRerankEnabled;
+        }
+
+        public void setUnscopedHeadingTokenRerankEnabled(boolean value) {
+            this.unscopedHeadingTokenRerankEnabled = value;
         }
 
         public boolean isHeadingTokenLeafOnly() {
@@ -1231,7 +1322,13 @@ public class KbProperties {
             this.multiQueryMaxVariants = Math.max(0, multiQueryMaxVariants);
         }
 
+        public boolean isMultiProductScopeEnabled() {
+            return multiProductScopeEnabled;
+        }
 
+        public void setMultiProductScopeEnabled(boolean multiProductScopeEnabled) {
+            this.multiProductScopeEnabled = multiProductScopeEnabled;
+        }
 
         public int getGlossaryRefreshSeconds() {
             return glossaryRefreshSeconds;
@@ -1820,8 +1917,20 @@ public class KbProperties {
             return path;
         }
 
+        /** Normalized endpoint path: leading slash, no trailing slash, default {@code /mcp}. */
         public void setPath(String path) {
-            this.path = path;
+            if (path == null || path.isBlank()) {
+                this.path = "/mcp";
+                return;
+            }
+            String normalized = path.strip();
+            if (!normalized.startsWith("/")) {
+                normalized = "/" + normalized;
+            }
+            while (normalized.length() > 1 && normalized.endsWith("/")) {
+                normalized = normalized.substring(0, normalized.length() - 1);
+            }
+            this.path = normalized;
         }
 
         public String getToken() {
@@ -2478,6 +2587,13 @@ public class KbProperties {
      */
     public static class Health {
         private int annRecallSamples = 200;
+        /**
+         * Short-TTL cache for {@link RuntimeStatusService#status(boolean)}.
+         * {@code /ready} and actuator health poll status every few seconds; a
+         * warm cache avoids repeating Derby counts, corpus hashing and
+         * embedding-coverage scans on every probe. 0 disables the cache.
+         */
+        private long statusCacheTtlMs = 2000;
 
         public int getAnnRecallSamples() {
             return annRecallSamples;
@@ -2485,6 +2601,14 @@ public class KbProperties {
 
         public void setAnnRecallSamples(int annRecallSamples) {
             this.annRecallSamples = Math.max(0, annRecallSamples);
+        }
+
+        public long getStatusCacheTtlMs() {
+            return statusCacheTtlMs;
+        }
+
+        public void setStatusCacheTtlMs(long statusCacheTtlMs) {
+            this.statusCacheTtlMs = Math.max(0, statusCacheTtlMs);
         }
     }
 

@@ -27,13 +27,16 @@ import org.springframework.stereotype.Service;
 /**
  * Read-only capacity probe ({@code --kb.mode=load-test}): runs the real
  * {@link SearchService} from several threads and reports throughput and
- * latency percentiles. It never writes to the index, the database or the
- * query cache beyond what a normal search does; the only output is
+ * latency percentiles. It never writes to the index or the database
+ * ({@code SearchService.search(request, null, false, false)} suppresses the
+ * {@code query_log} write and live metrics), and the only output is
  * {@code $KB_HOME/eval/load-test.md}.
  *
  * <p>Measured first, optimised later: the per-call split between query
  * embedding and the remaining stages exists to locate a bottleneck, not to
- * change it.</p>
+ * change it. The explicit pre-embed timing step runs only for vector, hybrid
+ * and deep modes; keyword never embeds and auto is left un-pre-embedded
+ * because it may resolve to keyword.</p>
  */
 @Service
 public class LoadTestRunner {
@@ -100,7 +103,7 @@ public class LoadTestRunner {
 
         long warmupStart = System.nanoTime();
         for (String query : WARMUP) {
-            searchService.search(request(query, mode, product));
+            searchService.search(request(query, mode, product), null, false, false);
         }
         long warmupNanos = System.nanoTime() - warmupStart;
         log.info("Load test warmup: {} queries in {} ms", WARMUP.size(), warmupNanos / 1_000_000);
@@ -158,9 +161,12 @@ public class LoadTestRunner {
     }
 
     /**
-     * One measured call. The query vector is requested first so its share is
-     * visible; {@code SearchService} then finds it in the 256-entry query cache
-     * instead of running inference again. Every other stage is unchanged.
+     * One measured call. For vector/hybrid/deep the query vector is requested
+     * first so its share is visible; {@code SearchService} then finds it in
+     * the 256-entry query cache instead of running inference again. Keyword
+     * never embeds and auto skips the explicit pre-embed step because it may
+     * resolve to keyword. Every call suppresses the query log and live
+     * metrics.
      */
     private void call(String query, String mode, String product, boolean embeddingAvailable,
             ConcurrentLinkedQueue<LoadTestReport.Sample> samples,
@@ -168,13 +174,13 @@ public class LoadTestRunner {
         long callStart = System.nanoTime();
         long embeddingNanos = 0L;
         try {
-            if (embeddingAvailable) {
+            if (embeddingAvailable && preEmbedFor(mode)) {
                 // SearchService embeds the expanded query; embed the same string
                 // or the cache misses and inference runs twice.
                 embeddings.queryVector(expander.expand(query, product));
                 embeddingNanos = System.nanoTime() - callStart;
             }
-            searchService.search(request(query, mode, product));
+            searchService.search(request(query, mode, product), null, false, false);
             samples.add(new LoadTestReport.Sample(System.nanoTime() - callStart, embeddingNanos));
         } catch (RuntimeException e) {
             errorCount.incrementAndGet();
@@ -182,6 +188,15 @@ public class LoadTestRunner {
                 errors.add(query + ": " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Only modes whose retrieval always uses a query vector get the explicit
+     * pre-embed timing step. {@code auto} is conservative: it may resolve to
+     * keyword, so its embedding is not measured separately.
+     */
+    private static boolean preEmbedFor(String mode) {
+        return "vector".equals(mode) || "hybrid".equals(mode) || SearchService.isDeep(mode);
     }
 
     private static SearchRequest request(String query, String mode, String product) {

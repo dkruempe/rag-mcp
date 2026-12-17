@@ -36,6 +36,86 @@ export function clearApiCache(): void {
   inFlight.clear();
 }
 
+interface ParsedResponseBody {
+  text: string;
+  json: unknown;
+  jsonContent: boolean;
+  jsonParsed: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+async function readResponseBody(response: Response): Promise<ParsedResponseBody> {
+  const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    text = "";
+  }
+  if (!contentType.includes("application/json")) {
+    return { text, json: text, jsonContent: false, jsonParsed: false };
+  }
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return { text, json: null, jsonContent: true, jsonParsed: false };
+  }
+  try {
+    const json: unknown = JSON.parse(trimmed);
+    return { text, json, jsonContent: true, jsonParsed: true };
+  } catch {
+    return { text, json: null, jsonContent: true, jsonParsed: false };
+  }
+}
+
+function parseErrorEnvelope(body: ParsedResponseBody): { error?: string; message?: string } {
+  let candidate: unknown = body.jsonParsed ? body.json : null;
+  if (!body.jsonContent) {
+    const trimmed = body.text.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        candidate = JSON.parse(trimmed) as unknown;
+      } catch {
+        candidate = null;
+      }
+    }
+  }
+  if (!isRecord(candidate)) {
+    return {};
+  }
+  const error =
+    typeof candidate.error === "string" && candidate.error.trim() ? candidate.error : undefined;
+  const message =
+    typeof candidate.message === "string" && candidate.message.trim()
+      ? candidate.message
+      : undefined;
+  return { error, message };
+}
+
+function statusFallbackMessage(status: number): string {
+  switch (status) {
+    case 401:
+      return "Your session has expired or you are not signed in. Sign in again and retry.";
+    case 403:
+      return "You do not have permission for this action, or the security token is missing or stale. Refresh the page and try again.";
+    case 409:
+      return "The request conflicts with the current state. Reload the latest data and try again.";
+    default:
+      return `Request failed (${status})`;
+  }
+}
+
+function errorFromResponse(response: Response, body: ParsedResponseBody): ApiError {
+  const envelope = parseErrorEnvelope(body);
+  return new ApiError(
+    response.status,
+    envelope.error ?? "request_failed",
+    envelope.message ?? statusFallbackMessage(response.status),
+  );
+}
+
 async function ensureCsrf(): Promise<string> {
   if (csrfToken) {
     return csrfToken;
@@ -47,18 +127,23 @@ async function ensureCsrf(): Promise<string> {
   if (!response.ok) {
     throw new ApiError(response.status, "csrf_unavailable", "CSRF token unavailable");
   }
-  const data = (await response.json()) as CsrfData;
+  const parsed = await readResponseBody(response);
+  if (!parsed.jsonParsed || !isRecord(parsed.json)) {
+    throw new ApiError(response.status, "csrf_unavailable", "CSRF token unavailable");
+  }
+  const token = typeof parsed.json.token === "string" ? parsed.json.token : "";
+  if (!token) {
+    throw new ApiError(response.status, "csrf_unavailable", "CSRF token unavailable");
+  }
+  const data: CsrfData = {
+    token,
+    headerName:
+      typeof parsed.json.headerName === "string" ? parsed.json.headerName : "X-CSRF-TOKEN",
+    parameterName:
+      typeof parsed.json.parameterName === "string" ? parsed.json.parameterName : "_csrf",
+  };
   setCsrf(data);
   return data.token;
-}
-
-function errorFromResponse(response: Response, body: unknown): ApiError {
-  const candidate = body as { error?: string; message?: string } | null;
-  return new ApiError(
-    response.status,
-    candidate?.error ?? "request_failed",
-    candidate?.message ?? `Request failed (${response.status})`,
-  );
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -74,17 +159,27 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: "same-origin",
     headers,
   });
-  const contentType = response.headers.get("content-type") ?? "";
-  const body: unknown = contentType.includes("application/json")
-    ? await response.json()
-    : await response.text();
+  const parsed = await readResponseBody(response);
   if (!response.ok) {
     if (response.status === 401 && path.startsWith("/api/")) {
       window.dispatchEvent(new Event("kb:session-expired"));
     }
-    throw errorFromResponse(response, body);
+    throw errorFromResponse(response, parsed);
   }
-  return body as T;
+  if (parsed.jsonContent) {
+    if (parsed.jsonParsed) {
+      return parsed.json as T;
+    }
+    if (!parsed.text.trim()) {
+      return null as T;
+    }
+    throw new ApiError(
+      response.status,
+      "invalid_response",
+      "The server returned an unreadable response. Retry the request.",
+    );
+  }
+  return parsed.text as T;
 }
 
 export async function apiGet<T>(
@@ -147,7 +242,8 @@ export async function apiText(path: string): Promise<string> {
     headers: { Accept: "text/plain", [csrfHeader]: token },
   });
   if (!response.ok) {
-    throw new ApiError(response.status, "request_failed", `Request failed (${response.status})`);
+    const parsed = await readResponseBody(response);
+    throw errorFromResponse(response, parsed);
   }
   return response.text();
 }

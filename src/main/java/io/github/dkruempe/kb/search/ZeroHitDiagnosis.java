@@ -226,7 +226,7 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
      * anywhere in the query); the noun list covers the remaining plain-ASCII
      * German terms.
      */
-    static boolean looksGerman(String query) {
+    public static boolean looksGerman(String query) {
         if (query == null) {
             return false;
         }

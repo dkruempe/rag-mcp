@@ -78,13 +78,15 @@ After that:
 `raw/`, `logs/`, `backup/`, `models/`, three demo HTML pages and a commented
 `application.yml`.
 
-An existing database is brought to **schema 10** automatically and idempotently at startup:
+An existing database is brought to **schema 12** automatically and idempotently at startup:
 additive, idempotent steps add missing tables and columns — `admin_job`, `skipped_item`,
 the answerability columns in `query_log`,
 `chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
 `description` for diagram text, `metric_snapshot`, `ranking_profile` for per-product
-ranking overrides and the optimizer history tables; missing page ranges are backfilled from `section`. `schema_version`
-then records 9. Chunk hashes
+ranking overrides, the optimizer history tables, persisted PDF page counts/bookmarks
+(`document.page_count`, `document_outline`) and the query-log timestamp index
+(`ix_query_log_ts`); missing page ranges are backfilled from `section`. `schema_version`
+then records 12. Chunk hashes
 and embeddings stay unchanged; for the display in the Lucene index run
 `--kb.mode=rebuild-index` afterwards. Source lines, presentation, assets and diagram text
 are created while parsing and need `--kb.full-rescan=true` once for existing documents.
@@ -341,13 +343,27 @@ The shell is prepared as an iOS web app: `apple-mobile-web-app-*` meta tags,
 44px touch targets and 16px form fields prevent notch overlaps and iOS auto zoom.
 
 Search groups hits per document, shows rank chips and query transparency
-(original/expanded/mode/total/truncated) and copies the citation. Product, language and
-licence tag are dropdowns with the actually indexed values (plus known
+(original/expanded query, requested vs. effective mode, effective product scope and its
+reason, answerability status/reason, confidence basis, calibration fallback, total and
+truncated) and copies the citation. Confidence copy names its basis
+(`term_coverage_v1`, `identifier_anchor`, `calibrated_probability`) rather than claiming
+a probability of a correct answer; when `deep` is requested but no passage rerank model
+is available the UI says so instead of claiming a rerank ran. Partial multi-product
+evidence is an MCP aggregate (`partial_evidence`, `primary_answerable`,
+`sub_questions_with_hits`); the single-result web search shows the status/heading without
+inventing an aggregate. Negative answerability statuses are `no_match` (nothing
+retrieved), `query_too_generic`, `offset_exhausted`, `conflicting_evidence` and
+`insufficient_evidence` (including `low_coverage`); `partial_evidence` marks a
+multi-product question where only some products have answerable evidence. Product,
+language and licence tag are dropdowns with the actually indexed values (plus known
 products such as Spring Boot/Spring Batch). Every hit has "Open document" and the
 exact chunk link (`?chunk=…`); for PDFs additionally the physical page
 (`/document/{id}/pdf/view?page=N`). The document reader shows a sticky outline,
-section cards and page/line ranges; `?lines=` remains available as a fallback. For
-exact PDF pages a full rescan is required after parser/chunk changes.
+section cards and page/line ranges; `?lines=` remains available as a fallback. A
+`#Lx-Ly` or `#chunk-<id>` hash is mapped to that focus and, when the citation cannot be
+resolved, the reader says so instead of silently showing the full document. "Open PDF
+viewer" and "Original source" keep the focused chunk's page and source-line context.
+For exact PDF pages a full rescan is required after parser/chunk changes.
 
 ### PDF structure in search hits
 
@@ -813,13 +829,24 @@ numbers.
 
 **Where do the citations come from?**
 From `doc_id`, chunk ID and line range of the chunk. `kb_get_document` and
-`/document/{docId}?chunk=<chunkId>#chunk-<chunkId>` resolve them exactly; the target chunk
-is marked. `?lines=` remains compatible as a fallback. For PDFs `kb_search`
-additionally returns `pages` (`from`/`to`); `/document/{docId}/pdf/view?page=N` opens the
+`/document/{docId}?chunk=<chunkId>#chunk-<chunkId>` (or the legacy
+`/document/{docId}#Lx-Ly` / `?lines=Lx-Ly` fallback) resolve them exactly; the target
+chunk is marked and focused. If a requested chunk or line range does not exist, the
+reader reports that the citation was not found instead of pretending it highlighted one.
+For PDFs `kb_search` additionally returns `pages` (`from`/`to`);
+`/document/{docId}/pdf/view?page=N` opens the
 physical original page in the page-wise viewer with preserved structure and graphics;
 the full PDF remains under `/document/{docId}/pdf`. An existing database is
-migrated automatically to the current schema version at startup; missing page ranges
-are backfilled from `section` in the process.
+migrated automatically to the current schema version (12) at startup; missing page
+ranges are backfilled from `section` in the process.
+
+**Why does a low-coverage result say `insufficient_evidence` and not `no_match`?**
+`no_match` is reserved for a genuinely empty result set. When passages were retrieved but
+share too little of the question's vocabulary, the reason is `low_coverage` and the
+status is `insufficient_evidence`, so status and reason never contradict each other.
+Same-scope conflicting values additionally downgrade an otherwise answerable verdict to
+`conflicting_evidence`. Multi-product questions use `partial_evidence` when at least one
+product has answerable evidence but not all sub-questions do.
 
 **Can I test search without a server?**
 Yes: `--kb.mode=eval` against a golden set, `--kb.mode=preflight`/`preview` for sources.

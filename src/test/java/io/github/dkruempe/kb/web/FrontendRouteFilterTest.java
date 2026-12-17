@@ -68,6 +68,22 @@ class FrontendRouteFilterTest {
     }
 
     @Test
+    void customMcpPathIsKeptOutOfTheSpaFallback() throws Exception {
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/custom", "/custom")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/custom/extra", "/custom")).isFalse();
+        // The hardcoded default no longer shields a custom path; it only applies to /mcp.
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/mcp", "/custom")).isTrue();
+
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new IndexProbeController())
+                .addFilters(new FrontendRouteFilter(
+                        new ClassPathResource("static/assets/app.css"), "/custom"))
+                .build();
+
+        MvcResult result = mockMvc.perform(get("/custom")).andReturn();
+        assertThat(result.getResponse().getForwardedUrl()).isNull();
+    }
+
+    @Test
     void unknownRouteRendersTheSpaWithA404Status() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new IndexProbeController())
                 .addFilters(new FrontendRouteFilter(new ClassPathResource("static/assets/app.css")))

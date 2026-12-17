@@ -132,4 +132,15 @@ class HitMatcherTest {
         assertThat(HitMatcher.containsAllTerms("an EXCLUSIVE lock", List.of("shared"))).isFalse();
         assertThat(HitMatcher.containsAllTerms(null, List.of())).isTrue();
     }
+
+    @Test
+    void containsAllTermsIsNullSafeForTextAndTerms() {
+        assertThat(HitMatcher.containsAllTerms(null, List.of("exclusive"))).isFalse();
+        assertThat(HitMatcher.containsAllTerms("  ", List.of("exclusive"))).isFalse();
+        assertThat(HitMatcher.containsAllTerms("an exclusive lock", null)).isTrue();
+        assertThat(HitMatcher.containsAllTerms("an exclusive lock",
+                java.util.Arrays.asList("exclusive", " ", null))).isTrue();
+        assertThat(HitMatcher.containsAllTerms("an exclusive lock", List.of(" ", "shared")))
+                .isFalse();
+    }
 }

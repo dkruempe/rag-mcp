@@ -174,7 +174,7 @@ not `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--
 | `skipped_item` | Failed documents with reason and retry counter |
 | `admin_job` | Web-triggered admin jobs, status, progress and history |
 | `metric_snapshot` | Persisted status/metric values (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); dashboard/status read the last run, future sources (JUnit, HomeAssistant) write the same model |
-| `schema_version` | Schema version (currently 11), idempotent v1→v11 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot`, v7 diagram texts (`document_asset.description`), v8 query-log stage timings and v9 per-product ranking profiles (`ranking_profile`) and v10 optimizer policies/runs/candidates and v11 persisted PDF page count/bookmarks (`document.page_count`, `document_outline`), fail-fast only on a newer version |
+| `schema_version` | Schema version (currently 12), idempotent v1→v12 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot`, v7 diagram texts (`document_asset.description`), v8 query-log stage timings, v9 per-product ranking profiles (`ranking_profile`), v10 optimizer policies/runs/candidates, v11 persisted PDF page count/bookmarks (`document.page_count`, `document_outline`) and v12 the query-log timestamp index (`ix_query_log_ts` on `query_log(ts)`), fail-fast only on a newer version |
 
 Full schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 

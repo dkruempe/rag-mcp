@@ -91,7 +91,19 @@ public record EvalQuestion(
                     "exactly one of external_id or title_regex is required");
         }
         headingContains = blankToNull(headingContains);
-        mustContainTerms = mustContainTerms == null ? List.of() : List.copyOf(mustContainTerms);
+        if (mustContainTerms == null) {
+            mustContainTerms = List.of();
+        } else {
+            List<String> terms = new java.util.ArrayList<>(mustContainTerms.size());
+            for (String term : mustContainTerms) {
+                if (term == null || term.isBlank()) {
+                    throw new IllegalArgumentException(
+                            "must_contain_terms must not contain blank entries");
+                }
+                terms.add(term.strip());
+            }
+            mustContainTerms = List.copyOf(terms);
+        }
         activateVia = blankToNull(activateVia);
         if (activateVia != null && !List.of("lookup", "identifier", "cell").contains(activateVia)) {
             throw new IllegalArgumentException(

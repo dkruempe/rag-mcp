@@ -117,6 +117,14 @@ public class ModeRunner {
         this.answerReviewService = answerReviewService;
     }
 
+    /**
+     * Releases the {@code stdio} wait so the process can close the Spring
+     * context, release {@code $KB_HOME/.kb.lock} and exit after stdin EOF.
+     */
+    public void releaseStdio() {
+        stopLatch.countDown();
+    }
+
     public int run(String mode) {
         try {
             return switch (mode) {
@@ -142,15 +150,18 @@ public class ModeRunner {
                 // serve process holds the lock; the cases keep the mode contract in
                 // one place and serve direct callers/tests.
                 case "init" -> OnboardingCli.init(Path.of(properties.getHome()),
-                        properties.getMcp().getHost(), properties.getMcp().getPort(), System.out);
+                        properties.getMcp().getHost(), properties.getMcp().getPort(),
+                        properties.getMcp().getPath(), System.out);
                 case "connect" -> OnboardingCli.connect(properties.getMcp().getHost(),
                         properties.getMcp().getPort(), properties.getMcp().getToken(),
-                        Path.of(properties.getHome()), System.out);
+                        Path.of(properties.getHome()), properties.getMcp().getPath(),
+                        System.out);
                 case "probe" -> OnboardingCli.probe(properties.getMcp().getHost(),
                         properties.getMcp().getPort(), System.out);
                 case "stdio" -> {
                     log.info("MCP stdio mode active");
                     stopLatch.await();
+                    log.info("MCP stdio input closed; shutting down");
                     yield 0;
                 }
                 default -> {
@@ -531,7 +542,7 @@ public class ModeRunner {
     }
 
     private int runBackup() throws Exception {
-        String target = backupService.backup(properties.getBackupDir());
+        String target = backupService.backup(BackupService.backupTarget(properties));
         System.out.println("backup: " + target);
         log.info("Full backup (database + raw originals) written to {}", target);
         return 0;

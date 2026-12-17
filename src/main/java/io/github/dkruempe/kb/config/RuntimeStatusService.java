@@ -1,5 +1,6 @@
 package io.github.dkruempe.kb.config;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -64,6 +65,10 @@ public class RuntimeStatusService {
     private final OnnxSelfTestState selfTest;
     private final IngestScheduleState ingestSchedule;
     private final JobExplorer jobExplorer;
+    private final Object statusCacheLock = new Object();
+    private volatile Clock clock = Clock.systemUTC();
+    private volatile CacheEntry cachedWithoutAnn;
+    private volatile CacheEntry cachedWithAnn;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
             ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems,
@@ -86,14 +91,50 @@ public class RuntimeStatusService {
         return status(true);
     }
 
+    /** Test hook: deterministic TTL/checked_at without sleeping. */
+    void useClock(Clock clock) {
+        this.clock = clock;
+    }
+
     /**
+     * Status view with a short-TTL cache ({@code kb.health.status-cache-ttl-ms},
+     * default 2000 ms, 0 disables). The ANN-probe and no-probe variants are
+     * cached separately; returned DOWN errors are cached like any other result.
+     *
      * @param runAnnProbe when false the sampled ANN self-recall is reported as
      *                    {@code not_checked}; health and CLI keep using the
      *                    measured variant
      */
     public RuntimeStatus status(boolean runAnnProbe) {
+        long ttlMs = properties.getHealth().getStatusCacheTtlMs();
+        if (ttlMs <= 0) {
+            return computeStatus(runAnnProbe);
+        }
+        Instant now = Instant.now(clock);
+        CacheEntry entry = runAnnProbe ? cachedWithAnn : cachedWithoutAnn;
+        if (entry != null && now.isBefore(entry.expiresAt())) {
+            return entry.status();
+        }
+        synchronized (statusCacheLock) {
+            now = Instant.now(clock);
+            entry = runAnnProbe ? cachedWithAnn : cachedWithoutAnn;
+            if (entry != null && now.isBefore(entry.expiresAt())) {
+                return entry.status();
+            }
+            RuntimeStatus computed = computeStatus(runAnnProbe);
+            CacheEntry fresh = new CacheEntry(now.plusMillis(ttlMs), computed);
+            if (runAnnProbe) {
+                cachedWithAnn = fresh;
+            } else {
+                cachedWithoutAnn = fresh;
+            }
+            return computed;
+        }
+    }
+
+    private RuntimeStatus computeStatus(boolean runAnnProbe) {
         Map<String, Object> details = new LinkedHashMap<>();
-        details.put("checked_at", Instant.now().toString());
+        details.put("checked_at", Instant.now(clock).toString());
         details.put("build_sha", BuildInfo.commit());
         details.put("build_dirty", BuildInfo.dirty());
         details.put("build_time", BuildInfo.builtAt());
@@ -431,5 +472,8 @@ public class RuntimeStatusService {
 
     private static String detailOr(OnnxSelfTestState.Result result) {
         return result.detail().isBlank() ? result.status() : result.detail();
+    }
+
+    private record CacheEntry(Instant expiresAt, RuntimeStatus status) {
     }
 }

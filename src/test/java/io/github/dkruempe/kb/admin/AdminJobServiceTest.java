@@ -535,6 +535,19 @@ class AdminJobServiceTest {
     }
 
     @Test
+    void backupPassesConfiguredBackupDirToTheBackupService() throws Exception {
+        properties.setBackupDir("/tmp/explicit-backup");
+        when(backups.backup("/tmp/explicit-backup")).thenReturn("/tmp/explicit-backup");
+
+        AdminJob started = service.start(AdminJobType.BACKUP, Map.of(), "tester");
+        AdminJob finished = awaitFinished(service, started.id());
+
+        assertThat(finished.status()).isEqualTo(AdminJobStatus.COMPLETED);
+        assertThat(finished.detail()).isEqualTo("/tmp/explicit-backup");
+        verify(backups).backup("/tmp/explicit-backup");
+    }
+
+    @Test
     void previewPassesPreviewChunksWhilePreflightDoesNot() throws Exception {
         when(preflight.inspect(any(), anyInt(), anyInt())).thenReturn(EMPTY_REPORT);
 

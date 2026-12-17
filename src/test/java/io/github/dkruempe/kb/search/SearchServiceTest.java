@@ -128,7 +128,9 @@ class SearchServiceTest {
         assertThat(effective.query()).isEqualTo("lock table");
         assertThat(effective.offset()).isEqualTo(3);
         assertThat(effective.version()).isEqualTo("11.5");
-        assertThat(effective.retrievalSize()).isEqualTo(8);
+        // Retrieval widens the window to the fixed ten-hit answerability head
+        // while preserving the requested offset.
+        assertThat(effective.retrievalSize()).isEqualTo(10);
 
         assertThat(result.hits()).isEmpty();
         assertThat(result.offset()).isEqualTo(3);
@@ -243,7 +245,7 @@ class SearchServiceTest {
                         "EVALUATE statement WHEN OTHER performs the default action.")),
                 1, "keyword"));
         SearchService service = service(index, expander());
-        String query = "EVALUATE statement syntax and WHEN clause";
+        String query = "syntax statement WHEN clause default";
 
         SearchResult scoped = service.search(new SearchRequest(
                 query, 5, "keyword", "cobol", null, null, 200));
@@ -314,14 +316,17 @@ class SearchServiceTest {
         SearchService service = service(index, expander());
 
         SearchResult result = service.search(request(
-                "How do I configure TLS termination for a Kubernetes ingress?", 5, 0, null));
+                "How do I configure TLS termination for a reverse proxy?", 5, 0, null));
 
         // The hits and their scores are returned unchanged; only the verdict differs.
         assertThat(result.hits()).hasSize(2);
         assertThat(result.hits().get(0).score()).isEqualTo(1.0);
         assertThat(result.answerable()).isFalse();
         assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
-        assertThat(result.answerabilityStatus()).isEqualTo(SearchResult.STATUS_NO_MATCH);
+        // Zero coverage is still low_coverage, not no_match: the status and
+        // reason must describe the same decision.
+        assertThat(result.answerabilityStatus())
+                .isEqualTo(SearchResult.STATUS_INSUFFICIENT_EVIDENCE);
         assertThat(result.confidence()).isZero();
     }
 
@@ -410,6 +415,174 @@ class SearchServiceTest {
                 assertThat(narrow.answerabilityReason()).isEqualTo(wide.answerabilityReason());
             }
         }
+    }
+
+    @Test
+    void strictVerdictSeesTheFixedTenHitHeadIndependentOfTopKAndOffset() throws Exception {
+        List<SearchHit> allHits = entityAtRankSevenFixture();
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            int size = Math.min(allHits.size(), request.retrievalSize());
+            return new SearchOutcome(allHits.subList(0, size), allHits.size(), "keyword");
+        });
+        SearchService service = serviceWith(index, expander(), new KbProperties());
+
+        SearchResult narrow = service.search(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 5, "keyword", null,
+                        null, null, 200, 0, null));
+        SearchResult wide = service.search(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 10, "keyword", null,
+                        null, null, 200, 0, null));
+        SearchResult offset = service.search(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 5, "keyword", null,
+                        null, null, 200, 3, null));
+
+        assertThat(narrow.hits()).hasSize(5);
+        assertThat(wide.hits()).hasSize(10);
+        assertThat(offset.hits()).hasSize(5);
+        assertThat(narrow.totalMatches()).isEqualTo(12);
+        assertThat(narrow.returned()).isEqualTo(5);
+        assertThat(narrow.truncated()).isTrue();
+        for (SearchResult result : List.of(narrow, wide, offset)) {
+            assertThat(result.answerable()).isTrue();
+            assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+            assertThat(result.answerabilityMethod()).isEqualTo(Answerability.METHOD_STRICT);
+        }
+
+        ArgumentCaptor<SearchRequest> fetched = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index, times(3)).search(fetched.capture(), any());
+        assertThat(fetched.getAllValues())
+                .allSatisfy(request -> assertThat(request.retrievalSize()).isEqualTo(10));
+    }
+
+    @Test
+    void strictChecksProperNounsAgainstTheTopFiveCoverageWindow() throws Exception {
+        String query = "How does a Bazel remote cache share action outputs?";
+        List<SearchHit> hits = new ArrayList<>();
+        for (int index = 0; index < 10; index++) {
+            boolean bazelHit = index == 7;
+            hits.add(new SearchHit(100L + index, 10L + index,
+                    bazelHit ? "Build Support" : "Gradle Build Cache", "uri", "gradle", "1.0",
+                    "PUBLIC_WEB", "Apache-2.0", "en",
+                    bazelHit ? "Build Support > Bazel" : "Build Cache > Remote Cache", 1.0,
+                    bazelHit ? "Run bazel test to execute the tests."
+                            : "A remote cache shares action outputs between builds.",
+                    1, 20));
+        }
+        String coverage = "gradle build cache remote cache shares action outputs between builds";
+        SearchOutcome outcome = new SearchOutcome(hits, hits.size(), hits.size(), "keyword",
+                new SearchOutcome.Evidence(coverage, coverage), java.util.Map.of());
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(outcome);
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoScope(false);
+        properties.getSearch().setProductEvidenceEnabled(false);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(new SearchRequest(query, 10, "keyword", null,
+                null, null, 1000));
+
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+        assertThat(result.answerable()).isFalse();
+    }
+
+    @Test
+    void calibratedFeaturesAndVerdictUseTheFixedTenHitHead() throws Exception {
+        List<SearchHit> allHits = entityAtRankSevenFixture();
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            int size = Math.min(allHits.size(), request.retrievalSize());
+            return new SearchOutcome(allHits.subList(0, size), allHits.size(), "keyword");
+        });
+        java.util.Map<String, Integer> df = new java.util.LinkedHashMap<>();
+        for (String token : List.of("spring.jpa.ddl-auto", "spring.jpa", "spring", "jpa",
+                "ddl", "auto")) {
+            df.put(token, 50);
+        }
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new SearchIndex.TermStats(1000, df));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("calibrated");
+        SearchService service = serviceWith(index, expander(), properties);
+        service.useCalibratedModel(new AnswerabilityModel(
+                new double[8], new double[] {1, 1, 1, 1, 1, 1, 1, 1},
+                new double[] {2.0, 2.0, 0, 0, 0, 0, 0, 0},
+                0.0, 1.0, 0.0, 0.5, null));
+
+        SearchService.SearchExplanation narrow = service.explain(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 5, "keyword", null,
+                        null, null, 200, 0, null));
+        SearchService.SearchExplanation wide = service.explain(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 10, "keyword", null,
+                        null, null, 200, 0, null));
+        SearchService.SearchExplanation offset = service.explain(
+                new SearchRequest("What does spring.jpa.ddl-auto do?", 5, "keyword", null,
+                        null, null, 200, 3, null));
+
+        assertThat(narrow.features()).isNotNull();
+        assertThat(narrow.features()).isEqualTo(wide.features());
+        assertThat(narrow.features()).isEqualTo(offset.features());
+        assertThat(narrow.result().answerable()).isEqualTo(wide.result().answerable());
+        assertThat(narrow.result().answerable()).isEqualTo(offset.result().answerable());
+        assertThat(narrow.result().answerabilityReason())
+                .isEqualTo(wide.result().answerabilityReason());
+        assertThat(narrow.result().answerabilityMethod())
+                .isEqualTo(AnswerabilityModel.METHOD);
+        assertThat(narrow.result().calibrationDegraded()).isFalse();
+    }
+
+    @Test
+    void sameScopeConflictingValuesDowngradeAnOtherwiseAnswerableResult() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(conflictHit(1L, 1L, "db2-luw", "11.5",
+                                "The maximum length is 255 bytes for a key."),
+                        conflictHit(2L, 2L, "db2-luw", "11.5",
+                                "The maximum length is 32767 bytes for a key.")),
+                2, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(new SearchRequest(
+                "maximum length", 5, "keyword", "db2-luw", null, null, 200));
+
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.answerabilityReason())
+                .isEqualTo(Answerability.REASON_CONFLICTING_EVIDENCE);
+        assertThat(result.answerabilityStatus())
+                .isEqualTo(SearchResult.STATUS_CONFLICTING_EVIDENCE);
+        assertThat(result.confidence()).isZero();
+    }
+
+    @Test
+    void crossProductConflictingValuesStayAnswerable() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(conflictHit(1L, 1L, "db2-luw", "11.5",
+                                "The maximum length is 255 bytes for a key."),
+                        conflictHit(2L, 2L, "db2-zos", "11.5",
+                                "The maximum length is 32767 bytes for a key.")),
+                2, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(new SearchRequest(
+                "maximum length", 5, "keyword", null, null, null, 200));
+
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
+    void crossProductValueConflictIsDetectedCrossScopeAndNotAsSameScopeValue() {
+        List<SearchHit> hits = List.of(
+                conflictHit(1L, 1L, "db2-luw", "11.5",
+                        "The maximum length is 255 bytes for a key."),
+                conflictHit(2L, 2L, "db2-zos", "11.5",
+                        "The maximum length is 32767 bytes for a key."));
+
+        assertThat(EvidenceClusters.hasUnresolvedSameScopeValueConflict(hits, "maximum length"))
+                .isFalse();
     }
 
 
@@ -530,21 +703,89 @@ class SearchServiceTest {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
                 List.of(productHit(804L, "cics",
-                        "LOCK TABLE acquires an exclusive lock for the transaction.")),
+                        "LOCK TABLE acquires an exclusive lock in CICS and Db2.")),
                 1, "keyword"));
         // The test exercises product detection, not the exact-entity gate; the
-        // CICS hit intentionally does not mention Db2.
+        // CICS hit intentionally does not mention Db2 specifics.
         KbProperties properties = new KbProperties();
         properties.getSearch().setAnswerabilityRule("mixed");
         SearchService service = serviceWith(index, expander(), properties);
-        String query = "How do I lock a table in Db2 for z/OS?";
+        String query = "How do I lock a table in CICS and Db2?";
 
         SearchResult result = service.search(request(query, 5, 0, null));
 
         // Two products named: no silent pick, so no mismatch override.
-        assertThat(ProductScope.detectProducts(query)).containsExactlyInAnyOrder("db2", "zos");
+        assertThat(ProductScope.detectProducts(query))
+                .containsExactlyInAnyOrder("cics", "db2");
         assertThat(result.answerable()).isTrue();
         assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
+    void concreteDb2PlatformQuestionRejectsAForeignProductHit() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(806L, "cics",
+                        "LOCK TABLE acquires an exclusive lock for the transaction.")),
+                1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("mixed");
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result =
+                service.search(request("How do I lock a table in Db2 for z/OS?", 5, 0, null));
+
+        assertThat(ProductScope.detectProducts("How do I lock a table in Db2 for z/OS?"))
+                .containsExactly("db2-zos");
+        assertThat(result.effectiveProduct()).isEqualTo("db2-zos");
+        assertThat(result.scopeStrategy()).isEqualTo(SearchResult.SCOPE_NAMED_PRODUCT);
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
+    }
+
+    @Test
+    void productMismatchVerdictIsIndependentOfTheRequestedOffset() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        List<SearchHit> hits = List.of(
+                productHit(807L, "cics",
+                        "LOCK TABLE acquires an exclusive lock for the transaction."),
+                productHit(808L, "db2-luw",
+                        "LOCK TABLE acquires an exclusive lock in Db2 for the transaction."));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                hits, hits.size(), "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("mixed");
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult first = service.search(request("How do I lock a table in Db2?", 1, 0, null));
+        SearchResult second = service.search(request("How do I lock a table in Db2?", 1, 1, null));
+
+        assertThat(first.hits().get(0).product()).isEqualTo("cics");
+        assertThat(second.hits().get(0).product()).isEqualTo("db2-luw");
+        assertThat(first.answerabilityReason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
+        assertThat(second.answerabilityReason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
+        assertThat(second.answerable()).isEqualTo(first.answerable()).isFalse();
+    }
+
+    @Test
+    void exposesTheScopeDecisionOnTheResult() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult named = service.search(request("How do I lock a table in Db2?", 5, 0, null));
+        SearchResult explicit = service.search(new SearchRequest(
+                "How do I lock a table in Db2?", 5, "keyword", "cics", null, null, 200));
+        SearchResult multi = service.search(request("Spring Batch with Db2", 5, 0, null));
+        SearchResult generic = service.search(request("How do I lock a table?", 5, 0, null));
+
+        assertThat(named.effectiveProduct()).isEqualTo("db2");
+        assertThat(named.scopeStrategy()).isEqualTo(SearchResult.SCOPE_NAMED_PRODUCT);
+        assertThat(named.scopeReason()).isEqualTo("single_product_named");
+        assertThat(explicit.scopeStrategy()).isEqualTo(SearchResult.SCOPE_EXPLICIT);
+        assertThat(multi.scopeStrategy()).isEqualTo(SearchResult.SCOPE_MULTI_SCOPE);
+        assertThat(generic.scopeStrategy()).isEqualTo(SearchResult.SCOPE_UNSCOPED);
     }
 
     @Test
@@ -1032,6 +1273,25 @@ class SearchServiceTest {
         service.useCalibratedModel(null);
         SearchResult fallback = service.search(request("alpha", 5, 0, null));
         assertThat(fallback.answerabilityMethod()).isEqualTo(Answerability.METHOD_V1);
+        assertThat(fallback.calibrationDegraded()).isTrue();
+        assertThat(result.calibrationDegraded()).isFalse();
+    }
+
+    @Test
+    void calibratedFallbackIsFlaggedWhenStatisticsAreUnavailable() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(602L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(SearchIndex.TermStats.UNAVAILABLE);
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("calibrated");
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult fallback = service.search(request("alpha", 5, 0, null));
+
+        assertThat(fallback.answerabilityMethod()).isEqualTo(Answerability.METHOD_V1);
+        assertThat(fallback.calibrationDegraded()).isTrue();
     }
 
     @Test
@@ -1403,6 +1663,53 @@ class SearchServiceTest {
     }
 
     @Test
+    void cacheDisabledConcurrentIdenticalSearchesStillCoalesceAndAreNotCached() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setResultCacheSize(0);
+        SearchIndex index = mock(SearchIndex.class);
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            calls.incrementAndGet();
+            entered.countDown();
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return new SearchOutcome(
+                    List.of(hit(951L, 42L, 1.0, "alpha passage")), 1, "keyword");
+        });
+        SearchService service = serviceWith(index, expander(), properties);
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<SearchResult> leader = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            java.util.concurrent.Future<SearchResult> follower = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            long deadline = System.nanoTime()
+                    + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (service.coalescedSearches() == 0 && System.nanoTime() < deadline) {
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+            }
+            assertThat(service.coalescedSearches()).isEqualTo(1);
+            release.countDown();
+            assertThat(follower.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(951L);
+            assertThat(leader.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(951L);
+            assertThat(calls.get()).isEqualTo(1);
+
+            // No entry was stored: a later identical call retrieves again.
+            service.search(request("alpha", 5, 0, null));
+            assertThat(calls.get()).isEqualTo(2);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void failedRetrievalIsNotCached() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any()))
@@ -1460,6 +1767,86 @@ class SearchServiceTest {
         SearchResult result = service.search(request("What does SQLCODE -803 mean?", 5, 0, null));
 
         assertThat(result.hits().get(0).variantProvenance()).isNull();
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void rankingProfileChangeDuringRetrievalPreventsCachingTheStaleOutcome() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        java.util.concurrent.CountDownLatch entered =
+                new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release =
+                new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            int call = calls.incrementAndGet();
+            if (call == 1) {
+                entered.countDown();
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return new SearchOutcome(
+                        List.of(hit(700L, 42L, 1.0, "alpha stale passage")), 1, "keyword");
+            }
+            return new SearchOutcome(
+                    List.of(hit(701L, 42L, 1.0, "alpha fresh passage")), 1, "keyword");
+        });
+        RankingProfileResolver resolver = mock(RankingProfileResolver.class);
+        KbProperties.ProductProfile profile = new KbProperties.ProductProfile();
+        when(resolver.resolve(org.mockito.ArgumentMatchers.nullable(String.class)))
+                .thenReturn(new EffectiveProductProfile(null, null, null, profile),
+                        new EffectiveProductProfile(null, null, "db2", profile));
+        QueryExpander expander = expander();
+        when(expander.expand(anyString(), any(), any())).thenAnswer(
+                invocation -> invocation.getArgument(0));
+        SearchService service = service(index, expander);
+        service.setRankingProfiles(resolver);
+
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<SearchResult> first = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            service.onRankingProfileChanged(new RankingProfileChangedEvent("db2"));
+            release.countDown();
+
+            assertThat(first.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(700L);
+            SearchResult second = service.search(request("alpha", 5, 0, null));
+            assertThat(second.hits()).extracting(SearchHit::chunkId).containsExactly(701L);
+            verify(index, times(2)).search(any(SearchRequest.class), any());
+            verify(resolver, times(2))
+                    .resolve(org.mockito.ArgumentMatchers.nullable(String.class));
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void explicitProductIsCanonicalizedForResultsCacheAndQueryLog() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        QueryLogRepository queryLog = mock(QueryLogRepository.class);
+        SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                expander(), mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                queryLog, mock(KbMetrics.class), new KbProperties());
+
+        SearchResult spaced = service.search(new SearchRequest(
+                "How do I lock a table in Db2?", 5, "keyword", " DB2 ", null, null, 200));
+
+        assertThat(spaced.effectiveProduct()).isEqualTo("db2");
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().product()).isEqualTo("db2");
+        ArgumentCaptor<QueryLogEntry> entry = ArgumentCaptor.forClass(QueryLogEntry.class);
+        verify(queryLog).log(entry.capture());
+        assertThat(entry.getValue().product()).isEqualTo("db2");
+
+        SearchResult canonical = service.search(new SearchRequest(
+                "How do I lock a table in Db2?", 5, "keyword", "db2", null, null, 200));
+        assertThat(canonical.effectiveProduct()).isEqualTo("db2");
         verify(index, times(1)).search(any(SearchRequest.class), any());
     }
 
@@ -1557,5 +1944,34 @@ class SearchServiceTest {
     private static SearchHit productHit(long chunkId, String product, String snippet) {
         return new SearchHit(chunkId, chunkId * 10, "Documentation", "uri", product, "1.0",
                 "PUBLIC_WEB", "APACHE2", "en", "Manual > Documentation", 1.0, snippet, 1, 20);
+    }
+
+    private static SearchHit conflictHit(long chunkId, long docId, String product,
+            String version, String snippet) {
+        return new SearchHit(chunkId, docId, "Limits", "uri", product, version, "PUBLIC_WEB",
+                "APACHE2", "en", "Manual > Limits", 1.0, snippet, 1, 20);
+    }
+
+    /**
+     * Twelve hits with the query terms everywhere, but the exact dotted key
+     * only in rank 7 (snippet). Keyword/vector ranks are ordered and reversed
+     * across the tail so the Kendall-tau feature differs between a five-hit and
+     * a ten-hit feature window.
+     */
+    private static List<SearchHit> entityAtRankSevenFixture() {
+        List<SearchHit> hits = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            String snippet = index == 6
+                    ? "Set spring.jpa.ddl-auto to update the schema."
+                    : "spring jpa ddl auto configuration";
+            int keywordRank = index + 1;
+            int vectorRank = index < 5 ? index + 1 : 12 - index;
+            hits.add(new SearchHit(100L + index, 10L + index, "Spring Boot Reference",
+                    "uri", "spring-boot", "3.5", "PUBLIC_WEB", "APACHE2", "en",
+                    "Spring Boot > Externalized Configuration", 1.0, snippet, 1, 20,
+                    null, null, keywordRank, vectorRank, "prose", 0, 1.0, 1.0, null, null,
+                    null));
+        }
+        return hits;
     }
 }

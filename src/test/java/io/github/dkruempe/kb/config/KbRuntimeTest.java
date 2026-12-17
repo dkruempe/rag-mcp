@@ -2,7 +2,11 @@ package io.github.dkruempe.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class KbRuntimeTest {
 
@@ -78,6 +82,84 @@ class KbRuntimeTest {
                 new String[] {"--kb.db.url=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE"});
         assertThat(h2).isEqualTo("jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE");
         assertThat(KbRuntime.isDerbyUrl(h2)).isFalse();
+    }
+
+    @Test
+    void defaultDbUrlIsDerivedFromTheResolvedHome(@TempDir Path home) {
+        String url = KbRuntime.resolveDbUrl(new String[] {"--kb.home=" + home});
+
+        assertThat(url).isEqualTo("jdbc:derby:" + home + "/derby/kb;create=true");
+        assertThat(KbRuntime.isDerbyUrl(url)).isTrue();
+    }
+
+    @Test
+    void additionalConfigCanSelectH2ForThePreSpringGuard(@TempDir Path home) throws Exception {
+        Path config = home.resolve("kb-extra.yml");
+        Files.writeString(config, """
+                kb:
+                  db:
+                    url: jdbc:h2:file:/tmp/kb-h2;AUTO_SERVER=TRUE
+                """);
+
+        String url = KbRuntime.resolveDbUrl(new String[] {
+                "--kb.home=" + home,
+                "--spring.config.additional-location=file:" + config});
+
+        assertThat(url).isEqualTo("jdbc:h2:file:/tmp/kb-h2;AUTO_SERVER=TRUE");
+        assertThat(KbRuntime.isDerbyUrl(url)).isFalse();
+    }
+
+    @Test
+    void additionalConfigPlaceholdersResolveFromHome(@TempDir Path home) throws Exception {
+        Path config = home.resolve("kb-placeholder.yml");
+        Files.writeString(config, """
+                kb:
+                  db:
+                    url: ${KB_DB_URL:jdbc:derby:${kb.home}/derby/kb;create=true}
+                """);
+
+        String url = KbRuntime.resolveDbUrl(new String[] {
+                "--kb.home=" + home,
+                "--spring.config.additional-location=file:" + config});
+
+        assertThat(url).isEqualTo("jdbc:derby:" + home + "/derby/kb;create=true");
+    }
+
+    @Test
+    void mcpPathDefaultsToSlashMcpAndAcceptsFlagAndEnvironment() {
+        assertThat(KbRuntime.resolveMcpPath(new String[] {})).isEqualTo("/mcp");
+        assertThat(KbRuntime.resolveMcpPath(new String[] {"--kb.mcp.path=api/mcp/"}))
+                .isEqualTo("/api/mcp");
+        assertThat(KbRuntime.resolveMcpPath(new String[] {"--kb.mcp.path="})).isEqualTo("/mcp");
+
+        String previous = System.getProperty("KB_MCP_PATH");
+        System.setProperty("KB_MCP_PATH", "/env/mcp");
+        try {
+            assertThat(KbRuntime.resolveMcpPath(new String[] {})).isEqualTo("/env/mcp");
+            assertThat(KbRuntime.resolveMcpPath(new String[] {"--kb.mcp.path=/flag/mcp"}))
+                    .isEqualTo("/flag/mcp");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("KB_MCP_PATH");
+            } else {
+                System.setProperty("KB_MCP_PATH", previous);
+            }
+        }
+    }
+
+    @Test
+    void mcpPathCanComeFromAdditionalConfigWithPlaceholders(@TempDir Path home) throws Exception {
+        Path config = home.resolve("kb-path.yml");
+        Files.writeString(config, """
+                kb:
+                  mcp:
+                    path: /tenant/mcp
+                """);
+
+        assertThat(KbRuntime.resolveMcpPath(new String[] {
+                "--kb.home=" + home,
+                "--spring.config.additional-location=file:" + config}))
+                .isEqualTo("/tenant/mcp");
     }
 
     @Test

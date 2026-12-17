@@ -590,6 +590,29 @@ class AnswerabilityTest {
                         && entity.value().equalsIgnoreCase("Helidon"));
     }
 
+    @Test
+    void strictRequiresProperNounsInTheCoverageWindowNotOnlyTheWiderHead() {
+        List<SearchHit> hits = List.of(hit(1L, "Gradle Build Cache", "Build Cache > Remote",
+                "A remote cache shares action outputs between builds."));
+        String query = "How does a Bazel remote cache share action outputs?";
+        Answerability.Verdict mixed = GATE.evaluateMixed(query, hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        String coverageWindow = "gradle build cache remote cache shares action outputs";
+        String widerHead = coverageWindow + "\nbuild support bazel";
+        Answerability.Verdict verdict = GATE.evaluateStrict(query, hits, coverageWindow,
+                widerHead, coverageWindow, mixed, null, false, false);
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+
+        Answerability.Verdict technicalKey = GATE.evaluateStrict(
+                "What does spring.jpa.ddl-auto do?", hits, coverageWindow,
+                widerHead + "\nset spring.jpa.ddl-auto", coverageWindow, mixed, null,
+                false, false);
+        assertThat(technicalKey.answerable()).isTrue();
+    }
+
     // --- v2: corpus statistics -------------------------------------------
 
     private static SearchIndex.TermStats stats(int docCount, java.util.Map<String, Integer> df) {

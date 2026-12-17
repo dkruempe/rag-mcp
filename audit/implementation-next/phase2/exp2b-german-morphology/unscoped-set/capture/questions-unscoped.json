@@ -1,0 +1,1853 @@
+[ {
+  "id" : "unscoped-db2-lock-table",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1058703, 1058700, 1020408, 1014672, 1020433, 1014669, 1014503, 1036805, 1013749, 1013752 ],
+  "scores" : [ 0.052023460410557186, 0.05195094760312152, 0.04918032786885246, 0.047619047619047616, 0.046875, 0.045454545454545456, 0.04411764705882353, 0.04285714285714286, 0.043478260869565216, 0.0410958904109589 ],
+  "keywordRanks" : [ 2, 5, 1, 3, 4, 6, 8, 10, 9, 13 ],
+  "vectorRanks" : [ 50, 9, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I lock a table explicitly?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1058703,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Examples",
+    "score" : 0.052023460410557186,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058700,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Parameters",
+    "score" : 0.05195094760312152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014672,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock > Good to know",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014669,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014503,
+    "docId" : 969,
+    "title" : "Lock keys",
+    "product" : "home-assistant",
+    "headingPath" : "Lock keys",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1036805,
+    "docId" : 3958,
+    "title" : "To-do item completed",
+    "product" : "home-assistant",
+    "headingPath" : "To-do item completed > Good to know > Automation: lock the front door after the last evening task is finished",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013749,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013752,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do > Options in YAML",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-db2-sqlcode-803",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1046323, 1046324 ],
+  "scores" : [ 0.09836065573770492, 0.0967741935483871 ],
+  "keywordRanks" : [ 1, 2 ],
+  "vectorRanks" : [ 1, 2 ],
+  "expandedQuery" : "What does SQLCODE -803 mean?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "hits" : [ {
+    "chunkId" : 1046323,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX IN INDEX SPACE indexspace-name CONSTRAINS COLUMNS OF THE TABLE SO NO TWO ROWS CAN CONTAIN DUPLICATE VALUES IN THOSE COLUMNS. RID OF EXISTING ROW IS X record-id",
+    "score" : 0.09836065573770492,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046324,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX IN INDEX SPACE indexspace-name CONSTRAINS COLUMNS OF THE TABLE SO NO TWO ROWS CAN CONTAIN DUPLICATE VALUES IN THOSE COLUMNS. RID OF EXISTING ROW IS X record-id",
+    "score" : 0.0967741935483871,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-cics-return",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975518, 975519, 975761, 977916, 977910, 977915, 977914, 975498, 979140, 979138 ],
+  "scores" : [ 2.4590163934426226, 2.4193548387096775, 1.998751937471694, 1.685651525056434, 1.6489640702858641, 1.6337853242854667, 1.5947960640197603, 1.503192237127707, 1.1687800624843407, 1.1376417495176538 ],
+  "keywordRanks" : [ 1, 2, 10, 3, 33, 5, 6, 11, 15, 20 ],
+  "vectorRanks" : [ null, null, null, null, 22, null, null, null, null, null ],
+  "expandedQuery" : "How do I return control from a CICS program?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 975518,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using RETURN to pass data",
+    "score" : 2.4590163934426226,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975519,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using RETURN to pass data",
+    "score" : 2.4193548387096775,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975761,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS services for application programs > Terminal control > Terminal control commands > Send/receive mode > RETURN IMMEDIATE",
+    "score" : 1.998751937471694,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977916,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.5 Compiling and link-editing a CICS program > 9.5.1 Compiling a CICS program",
+    "score" : 1.685651525056434,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977910,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.3 What is a CICS application > 9.3.2 Program control",
+    "score" : 1.6489640702858641,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977915,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.5 Compiling and link-editing a CICS program > 9.5.1 Compiling a CICS program",
+    "score" : 1.6337853242854667,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977914,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.5 Compiling and link-editing a CICS program",
+    "score" : 1.5947960640197603,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975498,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating pseudoconversational COMMAREAs on RETURN commands",
+    "score" : 1.503192237127707,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979140,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 13. Setting up and configuring CICS ONC RPC > Defining CICS ONC RPC resources to CICS > Program definitions for remote CICS programs",
+    "score" : 1.1687800624843407,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979138,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 13. Setting up and configuring CICS ONC RPC > Defining CICS ONC RPC resources to CICS > Program definitions for user-written programs",
+    "score" : 1.1376417495176538,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-cics-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975516, 976529, 975508, 975518 ],
+  "scores" : [ 0.09711872826626924, 0.09523809523809523, 0.09451844262295082, 0.09493087557603687 ],
+  "keywordRanks" : [ 1, 3, 4, 2 ],
+  "vectorRanks" : [ 6, 3, 1, 10 ],
+  "expandedQuery" : "How do I pass data with DFHCOMMAREA?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "hits" : [ {
+    "chunkId" : 975516,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using LINK to pass data",
+    "score" : 0.09711872826626924,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976529,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 8. Developing COBOL applications > Nested COBOL programs",
+    "score" : 0.09523809523809523,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975508,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Passing data to other programs > COMMAREA",
+    "score" : 0.09451844262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975518,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using RETURN to pass data",
+    "score" : 0.09493087557603687,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-cics-de-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975508, 975510, 975509, 977959, 977209, 977967, 977965, 975420, 977961, 978399 ],
+  "scores" : [ 2.152481473164159, 1.8913686285553364, 1.7875, 1.6639445920822153, 1.5760485807089395, 1.4803312629399583, 1.408450704225352, 1.384149175688781, 1.3518233981228336, 0.19021739130434784 ],
+  "keywordRanks" : [ 1, 7, 12, 10, 13, 24, 11, 3, 17, null ],
+  "vectorRanks" : [ 13, 46, 40, 5, 37, 9, null, 23, 10, 32 ],
+  "expandedQuery" : "übergebe Daten COMMAREA zwischen CICS-Programmen? passing data",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 975508,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Passing data to other programs > COMMAREA",
+    "score" : 2.152481473164159,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975510,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Passing data to other programs > COMMAREA",
+    "score" : 1.8913686285553364,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975509,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Passing data to other programs > COMMAREA",
+    "score" : 1.7875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977959,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.1 COMMAREA",
+    "score" : 1.6639445920822153,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977209,
+    "docId" : 91,
+    "title" : "Architect's Guide to IBM CICS on System z",
+    "product" : "cics",
+    "headingPath" : "Architect's Guide to IBM CICS on System z > Chapter 4. CICS application modernization > 4.4 Reusing business logic from CICS applications > 4.4.1 Migration from COMMAREAs to channels and containers",
+    "score" : 1.5760485807089395,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977967,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 1.4803312629399583,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977965,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 1.408450704225352,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975420,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Sharing data across transactions > Using the COMMAREA in RETURN commands",
+    "score" : 1.384149175688781,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977961,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.3 Limitations and latest developments",
+    "score" : 1.3518233981228336,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978399,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Processing system initialization parameters > Using system initialization control keywords > Processing the console entries > Entering corrections to initialization parameters through the console",
+    "score" : 0.19021739130434784,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-chunk-db2-lock-table-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1002919, 1045821, 1002920, 996961, 997057, 1046756, 1046068, 1000961, 1046482, 1003091 ],
+  "scores" : [ 2.512720156555773, 2.2131147540983607, 2.17741935483871, 1.368402662226645, 1.1909640160347557, 0.9915926329100729, 0.922615299904112, 0.7787118326262149, 0.7621041046116921, 0.7155549546705375 ],
+  "keywordRanks" : [ 3, 1, 2, 7, 40, 6, 18, 9, 30, 11 ],
+  "vectorRanks" : [ 13, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "What is the syntax of the Db2 LOCK TABLE statement?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1002919,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
+    "score" : 2.512720156555773,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045821,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -240 THE PARTITION CLAUSE OF A LOCK TABLE STATEMENT IS INVALID",
+    "score" : 2.2131147540983607,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002920,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
+    "score" : 2.17741935483871,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996961,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Lock granularity",
+    "score" : 1.368402662226645,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997057,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Locking behavior on partitioned tables",
+    "score" : 1.1909640160347557,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046756,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -20422 A CREATE TABLE, DECLARE GLOBAL TEMPORARY TABLE, or ALTER TABLE STATEMENT FOR table-name WOULD RESULT IN A TABLE WITH ALL THE COLUMNS DEFINED AS HIDDEN",
+    "score" : 0.9915926329100729,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046068,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -544 THE CHECK CONSTRAINT SPECIFIED IN THE ALTER TABLE STATEMENT CANNOT BE ADDED BECAUSE AN EXISTING ROW VIOLATES THE CHECK CONSTRAINT",
+    "score" : 0.922615299904112,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000961,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Queries > select-statement > lock-request-clause",
+    "score" : 0.7787118326262149,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046482,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -4747 THE CREATE OR ALTER TABLE STATEMENT FAILED BECAUSE SOME FUNCTIONALITY WAS SPECIFIED IN THE TABLE DEFINITION THAT IS NOT SUPPORTED WITH THE TABLE TYPE. UNSUPPORTED FUNCTIONALITY:functionality- keyword.",
+    "score" : 0.7621041046116921,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1003091,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > SET CURRENT LOCK TIMEOUT",
+    "score" : 0.7155549546705375,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-chunk-db2-merge-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1046312, 1046311, 1046381, 1002939, 1002933, 1002923, 1045735, 1002937, 993165, 993248 ],
+  "scores" : [ 2.571514423076923, 2.5698636262016543, 1.9980811506340383, 1.8442622950819672, 1.8728583666476297, 1.8317597895062685, 1.7923356382823779, 1.7307692307692308, 1.3414409434309933, 1.2075050417747046 ],
+  "keywordRanks" : [ 4, 3, 2, 1, 8, 11, 27, 5, 21, 29 ],
+  "vectorRanks" : [ 5, 11, null, null, 43, 31, 4, null, 7, 18 ],
+  "expandedQuery" : "How do I merge rows into a Db2 table with the MERGE statement?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1046312,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -788 THE SAME ROW OF TARGET TABLE table-name WAS IDENTIFIED MORE THAN ONCE FOR AN UPDATE, DELETE, OR CHANGE OPERATION OF THE MERGE STATEMENT",
+    "score" : 2.571514423076923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046311,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -788 THE SAME ROW OF TARGET TABLE table-name WAS IDENTIFIED MORE THAN ONCE FOR AN UPDATE, DELETE, OR CHANGE OPERATION OF THE MERGE STATEMENT",
+    "score" : 2.5698636262016543,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046381,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -907 AN ATTEMPT WAS MADE TO MODIFY THE TARGET TABLE, table-name, OF THE MERGE STATEMENT BY CONSTRAINT OR TRIGGER trigger-name.",
+    "score" : 1.9980811506340383,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002939,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8442622950819672,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002933,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8728583666476297,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002923,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8317597895062685,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045735,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -150 THE OBJECT OF THE INSERT, DELETE, UPDATE, MERGE, OR TRUNCATE STATEMENT IS A VIEW, SYSTEM-MAINTAINED MATERIALIZED QUERY TABLE, OR TRANSITION TABLE FOR WHICH THE REQUESTED OPERATION IS NOT PERMITTED",
+    "score" : 1.7923356382823779,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002937,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.7307692307692308,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993165,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > INGEST",
+    "score" : 1.3414409434309933,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993248,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > INGEST",
+    "score" : 1.2075050417747046,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-chunk-cics-file-attributes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981132, 981133, 981587, 981165, 981588, 978282, 978878, 978894, 978879, 977555 ],
+  "scores" : [ 0.15997117636461902, 0.1596774193548387, 0.13921725773058172, 0.13392857142857145, 0.12880562060889927, 0.12880562060889927, 0.10822510822510822, 0.08818342151675485, 0.08710801393728224, 0.02197802197802198 ],
+  "keywordRanks" : [ 5, 2, 9, null, null, 1, 6, 21, 22, null ],
+  "vectorRanks" : [ 1, 20, 2, null, null, null, null, null, null, 5 ],
+  "expandedQuery" : "Which attributes does a CICS FILE resource definition support?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 981132,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources",
+    "score" : 0.15997117636461902,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981133,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources",
+    "score" : 0.1596774193548387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981587,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > Obsolete attributes retained for compatibility",
+    "score" : 0.13921725773058172,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981165,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources > FILE attributes",
+    "score" : 0.13392857142857145,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 981588,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > Obsolete attributes retained for compatibility",
+    "score" : 0.12880562060889927,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 978282,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS > Using the DSNAME and DISP file resource definition parameters",
+    "score" : 0.12880562060889927,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978878,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 0.10822510822510822,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978894,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Installing a LIBRARY resource definition by using CEDA",
+    "score" : 0.08818342151675485,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978879,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 0.08710801393728224,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977555,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.2 Defining my resources to CICS > 2.2.2 Where are my resource definitions are held",
+    "score" : 0.02197802197802198,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-chunk-cics-link-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975516, 975496, 975517, 975328, 979601, 979591, 982644, 977955, 977965, 983029 ],
+  "scores" : [ 0.0947296683325761, 0.09407096171802054, 0.09346146598831731, 0.08891547049441786, 0.08324304803178043, 0.0794821616739425, 0.0796157603386519, 0.07862903225806452, 0.08152958152958152, 0.07441184245307957 ],
+  "keywordRanks" : [ 2, 3, 1, 6, 11, 13, 14, 20, 10, 18 ],
+  "vectorRanks" : [ 11, 8, 27, 16, 18, 31, 23, 2, 39, 37 ],
+  "expandedQuery" : "How do I pass a COMMAREA with EXEC CICS LINK?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "hits" : [ {
+    "chunkId" : 975516,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using LINK to pass data",
+    "score" : 0.0947296683325761,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975496,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating LINK commands that pass COMMAREAs",
+    "score" : 0.09407096171802054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975517,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using LINK to pass data",
+    "score" : 0.09346146598831731,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975328,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Separating business and presentation logic",
+    "score" : 0.08891547049441786,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979601,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Dynamically routing DPL requests > Which requests can be dynamically routed?",
+    "score" : 0.08324304803178043,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979591,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Overview of DPL",
+    "score" : 0.0794821616739425,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982644,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Implementing MRO security > Distributed program link security with MRO",
+    "score" : 0.0796157603386519,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977955,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.20 Separating business and presentation logic",
+    "score" : 0.07862903225806452,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977965,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.08152958152958152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983029,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 17. Security for the CICS-MQ bridge",
+    "score" : 0.07441184245307957,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-chunk-cobol-initialize",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983803, 983805, 983804, 984831, 983800, 984706, 985736, 985826 ],
+  "scores" : [ 2.151639344262295, 2.1169354838709675, 2.0833333333333335, 1.7884615384615383, 1.7075512519106264, 0.92874844693826, 0.250729991027516, 0.1774089490831354 ],
+  "keywordRanks" : [ 1, 2, 3, 18, 4, 24, null, null ],
+  "vectorRanks" : [ null, null, null, 5, null, null, 11, 2 ],
+  "expandedQuery" : "What is the syntax of the COBOL INITIALIZE statement?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 983803,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.151639344262295,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983805,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.1169354838709675,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983804,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.0833333333333335,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 984831,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 4. Handling tables > Putting values into a table > Initializing a table (INITIALIZE)",
+    "score" : 1.7884615384615383,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983800,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement",
+    "score" : 1.7075512519106264,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984706,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 2. Using data > Assigning values to data items > Initializing a structure (INITIALIZE)",
+    "score" : 0.92874844693826,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985736,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 21. Debugging > Debugging with source language > Moving, initializing or setting uninitialized data",
+    "score" : 0.250729991027516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985826,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 21. Debugging > Getting listings > Reading LIST output > Example: Program initialization code",
+    "score" : 0.1774089490831354,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-config-import",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084023, 1084025, 1083916, 1084772, 1084435, 1083988, 1084436, 1084109, 1084742, 1083990 ],
+  "scores" : [ 0.03278688524590164, 0.031024531024531024, 0.02877846790890269, 0.028665028665028666, 0.024475524475524476, 0.024562989752863168, 0.014925373134328358, 0.014492753623188406, 0.014084507042253521, 0.0136986301369863 ],
+  "keywordRanks" : [ 1, 6, 9, 14, 50, 19, 7, null, null, 13 ],
+  "vectorRanks" : [ 1, 3, 10, 6, 5, 24, null, 9, 11, null ],
+  "expandedQuery" : "How do I load an extra configuration file with spring.config.import?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084023,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Importing Additional Data > Using \"Fixed\" and \"Import Relative\" Locations",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084025,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Importing Extensionless Files",
+    "score" : 0.031024531024531024,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083916,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > Cassandra > Connecting to Cassandra",
+    "score" : 0.02877846790890269,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084772,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Change the Location of External Properties of an Application",
+    "score" : 0.028665028665028666,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084435,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing Additional Configuration Classes",
+    "score" : 0.024475524475524476,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083988,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Locating Auto-configuration Candidates",
+    "score" : 0.024562989752863168,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084436,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing XML Configuration",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084109,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Logback Extensions",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084742,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging > Use Composite Configuration to Configure Log4j 2",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083990,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Locating Auto-configuration Candidates > Deprecating and Replacing Auto-configuration Classes",
+    "score" : 0.0136986301369863,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-lazy-init",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084674, 1084124, 1084683, 1084522, 1084407, 1084008, 1084354, 1084122, 1084507, 1083947 ],
+  "scores" : [ 0.03007688828584351, 0.02938045560996381, 0.0288981288981289, 0.02227361246348588, 0.019803921568627453, 0.019424799622819428, 0.018648018648018648, 0.016129032258064516, 0.015625, 0.015384615384615385 ],
+  "keywordRanks" : [ 7, 17, 5, 19, 42, 45, 57, null, null, null ],
+  "vectorRanks" : [ 6, 1, 14, 44, 40, 41, 39, 2, 4, 5 ],
+  "expandedQuery" : "What does spring.main.lazy-initialization do?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084674,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Initialize a Spring Batch Database",
+    "score" : 0.03007688828584351,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084124,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Lazy Initialization",
+    "score" : 0.02938045560996381,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084683,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Depend Upon an Initialized Database",
+    "score" : 0.0288981288981289,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084522,
+    "docId" : 85,
+    "title" : "Servlet Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Servlet Web Applications > Embedded Servlet Container Support > Servlet Context Initialization",
+    "score" : 0.02227361246348588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084407,
+    "docId" : 70,
+    "title" : "Test Utilities",
+    "product" : "spring-boot",
+    "headingPath" : "Test Utilities > ConfigDataApplicationContextInitializer",
+    "score" : 0.019803921568627453,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084008,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Creating Your Own Starter > Starter Module",
+    "score" : 0.019424799622819428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084354,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.018648018648018648,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084122,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084507,
+    "docId" : 85,
+    "title" : "Servlet Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Servlet Web Applications > The \"Spring Web MVC Framework\" > ConfigurableWebBindingInitializer",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083947,
+    "docId" : 16,
+    "title" : "SQL Databases",
+    "product" : "spring-boot",
+    "headingPath" : "SQL Databases > JPA and Spring Data JPA > Open EntityManager in View",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-structured-logging",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084102, 1084100, 1084741, 1084736, 1062193, 1068976, 1069077, 1062194, 1068971, 1084073 ],
+  "scores" : [ 0.08360655737704918, 0.08195564516129032, 0.06, 0.056249999999999994, 0.048995695839311335, 0.04782738992982366, 0.048132822271454705, 0.04714798564020742, 0.04675261712241189, 0.04245283018867925 ],
+  "keywordRanks" : [ 1, 2, 15, 20, 8, 27, 41, 9, 29, 46 ],
+  "vectorRanks" : [ 1, 4, null, null, 22, null, 20, 49, null, null ],
+  "expandedQuery" : "How do I enable JSON structured logging in the Elastic Common Schema format?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084102,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging > Elastic Common Schema",
+    "score" : 0.08360655737704918,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084100,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging",
+    "score" : 0.08195564516129032,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084741,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging > Use YAML or JSON to Configure Log4j 2",
+    "score" : 0.06,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084736,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.056249999999999994,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062193,
+    "docId" : 5714,
+    "title" : "JSON File logging driver | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "JSON File logging driver | Docker Docs",
+    "score" : 0.048995695839311335,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1068976,
+    "docId" : 6741,
+    "title" : "Logging Architecture",
+    "product" : "kubernetes",
+    "headingPath" : "Logging Architecture > Cluster-level logging architectures > Using a sidecar container with the logging agent > Note:",
+    "score" : 0.04782738992982366,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069077,
+    "docId" : 6748,
+    "title" : "System Logs",
+    "product" : "kubernetes",
+    "headingPath" : "System Logs > Klog > JSON log format > Warning:",
+    "score" : 0.048132822271454705,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062194,
+    "docId" : 5714,
+    "title" : "JSON File logging driver | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "JSON File logging driver | Docker Docs > Usage",
+    "score" : 0.04714798564020742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1068971,
+    "docId" : 6741,
+    "title" : "Logging Architecture",
+    "product" : "kubernetes",
+    "headingPath" : "Logging Architecture > Cluster-level logging architectures > Using a sidecar container with the logging agent > Streaming sidecar container",
+    "score" : 0.04675261712241189,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084073,
+    "docId" : 23,
+    "title" : "JSON",
+    "product" : "spring-boot",
+    "headingPath" : "JSON > JSON-B",
+    "score" : 0.04245283018867925,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-de-placeholders",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084030, 1084045, 1084770, 1084769, 1084436, 1084435, 1084425, 1084423, 1034787, 1034788 ],
+  "scores" : [ 0.07430703624733476, 0.06923076923076923, 0.06818181818181818, 0.0661764705882353, 0.056962025316455694, 0.0548780487804878, 0.05357142857142857, 0.05232558139534883, 0.04918032786885246, 0.04838709677419355 ],
+  "keywordRanks" : [ 7, 5, 6, 8, 19, 22, 24, 26, 1, 2 ],
+  "vectorRanks" : [ 24, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "funktionieren Platzhalter ${...} Konfigurationswerten? configuration placeholder",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084030,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Property Placeholders",
+    "score" : 0.07430703624733476,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084045,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > Type-safe Configuration Properties > Default Values",
+    "score" : 0.06923076923076923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084770,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Automatically Expand Properties at Build Time > Automatic Property Expansion Using Gradle",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084769,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Automatically Expand Properties at Build Time > Automatic Property Expansion Using Maven",
+    "score" : 0.0661764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084436,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing XML Configuration",
+    "score" : 0.056962025316455694,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084435,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing Additional Configuration Classes",
+    "score" : 0.0548780487804878,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084425,
+    "docId" : 72,
+    "title" : "Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Auto-configuration > Auto-configuration Packages",
+    "score" : 0.05357142857142857,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084423,
+    "docId" : 72,
+    "title" : "Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Auto-configuration > Gradually Replacing Auto-configuration",
+    "score" : 0.05232558139534883,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034787,
+    "docId" : 3668,
+    "title" : "Generate placeholder text: lipsum",
+    "product" : "home-assistant",
+    "headingPath" : "Generate placeholder text: lipsum",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034788,
+    "docId" : 3668,
+    "title" : "Generate placeholder text: lipsum",
+    "product" : "home-assistant",
+    "headingPath" : "Generate placeholder text: lipsum > Function parameters",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-de-log-rotation",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084090, 1084736, 1084737, 1084109, 1083785, 1083817, 1083784, 1084625, 1083720, 1012187 ],
+  "scores" : [ 0.03278688524590164, 0.03200204813108039, 0.031054405392392875, 0.030090497737556562, 0.028404512489927477, 0.02758751902587519, 0.0251821349382325, 0.013157894736842105, 0.01282051282051282, 0.012477718360071301 ],
+  "keywordRanks" : [ 1, 3, 2, 5, 8, 13, 22, null, null, 42 ],
+  "vectorRanks" : [ 1, 2, 7, 8, 13, 12, 17, 16, 18, 6 ],
+  "expandedQuery" : "konfiguriere Rotation Logdateien Logback? configure",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084090,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > File Rotation",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084736,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084737,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.031054405392392875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084109,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Logback Extensions",
+    "score" : 0.030090497737556562,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083785,
+    "docId" : 8,
+    "title" : "Loggers",
+    "product" : "spring-boot",
+    "headingPath" : "Loggers > OpenTelemetry",
+    "score" : 0.028404512489927477,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083817,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Supported Metrics and Meters > Logger Metrics",
+    "score" : 0.02758751902587519,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083784,
+    "docId" : 8,
+    "title" : "Loggers",
+    "product" : "spring-boot",
+    "headingPath" : "Loggers > Configure a Logger",
+    "score" : 0.0251821349382325,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084625,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.013157894736842105,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1083720,
+    "docId" : 4,
+    "title" : "Endpoints",
+    "product" : "spring-boot",
+    "headingPath" : "Endpoints",
+    "score" : 0.01282051282051282,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1012187,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Server Properties",
+    "score" : 0.012477718360071301,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-sb-chunk-model",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011926, 1011882, 1011785, 1011637, 1011631, 1011888, 1012017, 1011875, 1012016, 1011911 ],
+  "scores" : [ 0.030999197158813756, 1.421267360975094E-4, 4.919374407652322E-5, 3.830910905424406E-5, 2.9226880078339517E-5, 0.015384615384615385, 0.014925373134328358, 0.014705882352941176, 0.015151515151515152, 0.014084507042253521 ],
+  "keywordRanks" : [ null, null, null, 1, null, null, null, null, null, null ],
+  "vectorRanks" : [ 2, 1, 10, 3, 4, 5, 7, 8, 6, 11 ],
+  "expandedQuery" : "How does chunk-oriented processing work in Spring Batch?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.030999197158813756,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011882,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 1.421267360975094E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011785,
+    "docId" : 236,
+    "title" : "Item Reader and Writer Implementations",
+    "product" : "spring-batch",
+    "headingPath" : "Item Reader and Writer Implementations > Specialized Processors",
+    "score" : 4.919374407652322E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011637,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > How can messaging be used to scale batch architectures?",
+    "score" : 3.830910905424406E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011631,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > Is it possible to execute jobs in multiple threads or multiple processes?",
+    "score" : 2.9226880078339517E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011888,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012017,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > SEDA style with Spring Integration message channels",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012016,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Local chunking support",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-sb-chunk-model-de",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011926, 1012007, 1012002, 1011911, 1011875, 1011830, 1011912, 1011863, 1011882, 1011870 ],
+  "scores" : [ 0.09784022898776996, 0.09175627240143369, 0.0900297619047619, 0.0876139188069594, 0.0878057685286601, 0.08210267229254571, 0.08142857142857142, 0.07246376811594203, 0.0725732179038497, 0.06756756756756757 ],
+  "keywordRanks" : [ 1, 2, 4, 8, 6, 12, 10, 9, 29, 14 ],
+  "vectorRanks" : [ 3, 30, 24, 11, 23, 19, 40, null, 1, null ],
+  "expandedQuery" : "funktioniert chunk-orientierte Verarbeitung Spring Batch? chunk-oriented processing",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.09784022898776996,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012007,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 0.09175627240143369,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012002,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6",
+    "score" : 0.0900297619047619,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.0876139188069594,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.0878057685286601,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011830,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.08210267229254571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.08142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011863,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.07246376811594203,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011882,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 0.0725732179038497,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011870,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.06756756756756757,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-sb-commit-interval",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011927, 1011926, 1012007, 1011830, 1011689, 1011942, 1011831, 1011955, 1011928, 1012008 ],
+  "scores" : [ 0.006605804513065698, 0.003124153479029209, 8.417613297180092E-5, 4.251310305731996E-5, 3.748382352253598E-5, 0.08482905982905983, 0.08126619770455387, 0.07880242903544697, 0.07936507936507936, 0.07692307692307693 ],
+  "keywordRanks" : [ 2, 1, 4, 8, 11, 12, 14, 13, 3, 5 ],
+  "vectorRanks" : [ 8, 4, 30, 7, 3, 5, 13, 37, null, null ],
+  "expandedQuery" : "How does the commit interval control chunk processing?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011927,
+    "docId" : 264,
+    "title" : "The Commit Interval",
+    "product" : "spring-batch",
+    "headingPath" : "The Commit Interval",
+    "score" : 0.006605804513065698,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.003124153479029209,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012007,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 8.417613297180092E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011830,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 4.251310305731996E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011689,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Fault Tolerance",
+    "score" : 3.748382352253598E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011942,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > ChunkListener",
+    "score" : 0.08482905982905983,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011831,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.08126619770455387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011955,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.07880242903544697,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011928,
+    "docId" : 264,
+    "title" : "The Commit Interval",
+    "product" : "spring-batch",
+    "headingPath" : "The Commit Interval",
+    "score" : 0.07936507936507936,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012008,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 0.07692307692307693,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-sb-skip",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011932, 1011967, 1011943, 1011935, 1011930, 1011956, 1011972, 1011953, 1011934, 1011948 ],
+  "scores" : [ 0.006344567760128242, 6.996131362349965E-4, 6.430920379406367E-4, 3.1034055593142306E-4, 1.1354177215576976E-4, 0.07890981735159817, 0.07730496453900709, 0.07575757575757576, 0.07692307692307693, 0.07467532467532467 ],
+  "keywordRanks" : [ 2, 8, 7, 3, 1, 13, 15, 6, 5, 24 ],
+  "vectorRanks" : [ 2, 19, 41, null, 10, 36, 34, null, null, 6 ],
+  "expandedQuery" : "How do I skip failed items during a step?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011932,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic > Skipping Write Failures and Chunk Scanning",
+    "score" : 0.006344567760128242,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011967,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow > Batch Status Versus Exit Status",
+    "score" : 6.996131362349965E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011943,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > ChunkListener",
+    "score" : 6.430920379406367E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 3.1034055593142306E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011930,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic",
+    "score" : 1.1354177215576976E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011956,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.07890981735159817,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011972,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop > Failing a Step",
+    "score" : 0.07730496453900709,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011934,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07692307692307693,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011948,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > SkipListener > SkipListeners and Transactions",
+    "score" : 0.07467532467532467,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "unscoped-sb-jdbc-repository",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011665, 1011671, 1011625, 1011954, 1012004, 1011933, 1011654, 1011656, 1011935, 1011661 ],
+  "scores" : [ 0.992706380327435, 0.5192379129038049, 8.144873508122318E-4, 3.407241888313584E-5, 2.5862251222063518E-5, 0.08072546230440968, 0.07743506493506493, 0.07386363636363637, 0.07031778228532792, 0.07042253521126761 ],
+  "keywordRanks" : [ 1, 4, 15, 12, 16, 14, 17, 20, 25, 11 ],
+  "vectorRanks" : [ 7, 4, 6, 11, 3, 16, 20, 28, 27, null ],
+  "expandedQuery" : "How do I configure a JDBC JobRepository?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011665,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Configuring a JDBC JobRepository",
+    "score" : 0.992706380327435,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011671,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Non-standard Database Types in a Repository",
+    "score" : 0.5192379129038049,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011625,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > JobRepository",
+    "score" : 8.144873508122318E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011954,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 3.407241888313584E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012004,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Batch infrastructure configuration improvements > New annotations and classes for batch infrastructure configuration",
+    "score" : 2.5862251222063518E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011933,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.08072546230440968,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011654,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job",
+    "score" : 0.07743506493506493,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.07386363636363637,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07031778228532792,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011661,
+    "docId" : 225,
+    "title" : "Configuring a JobOperator",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobOperator",
+    "score" : 0.07042253521126761,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

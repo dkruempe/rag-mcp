@@ -64,6 +64,15 @@ public class IndexMaintenanceService {
 
     private int catchUpInternal() throws IOException {
         IndexState state = indexState.load();
+        long activeChunks = chunks.countActive();
+        Long indexedCount = luceneChunkCount();
+        if (indexedCount != null && indexedCount != activeChunks) {
+            log.warn("Lucene index has {} chunks but Derby has {} active chunks; "
+                    + "rebuilding the index before catch-up",
+                    indexedCount < 0 ? "unreadable" : indexedCount, activeChunks);
+            long rebuilt = rebuildInternal();
+            return (int) Math.min(Integer.MAX_VALUE, rebuilt);
+        }
         List<DocumentRecord> changed = documents.findChangedSince(state.derbyRev());
         long maxRev = state.derbyRev();
         int indexedChunks = 0;
@@ -116,7 +125,27 @@ public class IndexMaintenanceService {
         return indexedChunks;
     }
 
+    /**
+     * Current Lucene document count, {@code -1} when the index cannot be read,
+     * or {@code null} when the index implementation supplies no statistics
+     * (test doubles that predate {@link SearchIndex#stats()}).
+     */
+    private Long luceneChunkCount() {
+        try {
+            SearchIndex.IndexStats stats = index.stats();
+            return stats == null ? null : stats.chunkCount();
+        } catch (IOException | RuntimeException e) {
+            log.warn("Lucene index statistics unavailable ({}); scheduling a full rebuild",
+                    e.getMessage());
+            return -1L;
+        }
+    }
+
     public synchronized long rebuild() throws IOException {
+        return rebuildInternal();
+    }
+
+    private long rebuildInternal() throws IOException {
         long maxRev = documents.maxRev();
         long chunkCount = chunks.countActive();
         if (progress != null) {

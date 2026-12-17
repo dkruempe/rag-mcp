@@ -67,7 +67,7 @@ public final class SearchPageRenderer {
             String error, Map<Long, String> presentations,
             Map<Long, List<DocumentAsset>> diagramsByDoc) {
         String q = query == null ? "" : query;
-        String mode = requestedMode == null || requestedMode.isBlank() ? "hybrid" : requestedMode;
+        String mode = requestedMode == null || requestedMode.isBlank() ? "auto" : requestedMode;
         SearchFilterOptions filters = options == null ? SearchFilterOptions.defaults() : options;
         StringBuilder html = new StringBuilder(12288);
         html.append(PageChrome.head("kb search"));
@@ -130,7 +130,8 @@ public final class SearchPageRenderer {
 
         html.append("<label class=\"field field-compact\" for=\"filter-mode\">Mode\n")
                 .append("<select id=\"filter-mode\" name=\"mode\" aria-describedby=\"mode-hint\">\n");
-        modeOption(html, "hybrid", "Hybrid (recommended)", mode);
+        modeOption(html, "auto", "Auto (recommended)", mode);
+        modeOption(html, "hybrid", "Hybrid", mode);
         modeOption(html, "keyword", "Keyword", mode);
         modeOption(html, "vector", "Vector", mode);
         modeOption(html, "deep", "Deep", mode);
@@ -159,6 +160,8 @@ public final class SearchPageRenderer {
 
     private static String modeHint(String mode) {
         return switch (mode == null ? "" : mode.toLowerCase(Locale.ROOT)) {
+            case "auto" -> "Auto picks keyword for exact identifiers and hybrid otherwise. "
+                    + "The product scope is inferred from the question; no filter is required.";
             case "keyword" -> "Keyword runs BM25 only and works even when the embedding model "
                     + "is unavailable.";
             case "vector" -> "Vector search compares embeddings. It needs the embedding model "
@@ -166,7 +169,7 @@ public final class SearchPageRenderer {
             case "deep" -> "Deep starts from hybrid and adds the passage rerank cascade; it is "
                     + "slower and aimed at precision.";
             default -> "Hybrid combines BM25 and vector search, fuses the ranks and reranks "
-                    + "headings. It is the best default.";
+                    + "headings.";
         };
     }
 
@@ -190,7 +193,8 @@ public final class SearchPageRenderer {
             chips.add(chip("License: " + licenseTag,
                     searchHref(query, mode, product, lang, null)));
         }
-        if (mode != null && !mode.isBlank() && !"hybrid".equalsIgnoreCase(mode)) {
+        if (mode != null && !mode.isBlank() && !"hybrid".equalsIgnoreCase(mode)
+                && !"auto".equalsIgnoreCase(mode)) {
             chips.add(chip("Mode: " + mode,
                     searchHref(query, "hybrid", product, lang, licenseTag)));
         }
@@ -237,7 +241,7 @@ public final class SearchPageRenderer {
             href.append(separator).append("license_tag=").append(encode(licenseTag));
             separator = "&";
         }
-        if (mode != null && !mode.isBlank()) {
+        if (mode != null && !mode.isBlank() && !"auto".equalsIgnoreCase(mode)) {
             href.append(separator).append("mode=").append(encode(mode));
         }
         return href.toString();

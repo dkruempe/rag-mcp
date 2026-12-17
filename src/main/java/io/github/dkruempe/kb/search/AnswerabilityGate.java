@@ -12,6 +12,8 @@ import io.github.dkruempe.kb.domain.SearchHit;
 import io.github.dkruempe.kb.domain.SearchResult;
 import io.github.dkruempe.kb.index.SearchOutcome;
 import io.github.dkruempe.kb.index.SearchIndex.TermStats;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Answerability evaluation extracted from {@link SearchService}.
@@ -22,13 +24,19 @@ import io.github.dkruempe.kb.index.SearchIndex.TermStats;
  * paging and logging stay in the service.</p>
  *
  * <p>All verdicts are properties of the query and the reachable evidence, not of the
- * requested page: the gate reads the same first hits regardless of {@code offset} or
- * {@code top_k}.</p>
+ * requested page: SearchService retrieves a head of at least ten reachable hits
+ * regardless of {@code offset} or {@code top_k}, and the gate reads that fixed
+ * window. Strict entity checks use the top-5 full bodies plus the snippets of the
+ * top-10 ranked head.</p>
  */
 public final class AnswerabilityGate {
 
+    private static final Logger log = LoggerFactory.getLogger(AnswerabilityGate.class);
+
     /** Fixed feature window: ten matches the window the calibrated model was fitted on. */
     private static final int FEATURE_WINDOW = 10;
+    /** Ranked head inspected for product consistency. */
+    private static final int PRODUCT_WINDOW = 5;
 
     private final Answerability answerability;
     private final KbProperties properties;
@@ -60,7 +68,7 @@ public final class AnswerabilityGate {
             return new Result(offset, offset, null, null, null, null, null,
                     Answerability.METHOD_V1, offset.confidence(),
                     SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, offset.confidence(),
-                    SearchResult.STATUS_OFFSET_EXHAUSTED);
+                    SearchResult.STATUS_OFFSET_EXHAUSTED, false);
         }
         if (input.page().isEmpty()) {
             Answerability.Verdict empty = answerability.evaluate(
@@ -68,7 +76,7 @@ public final class AnswerabilityGate {
             return new Result(empty, empty, null, null, null, null, null,
                     Answerability.METHOD_V1, empty.confidence(),
                     SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, empty.confidence(),
-                    statusOf(empty));
+                    statusOf(empty), false);
         }
         return evaluatePage(input, rule);
     }
@@ -88,12 +96,11 @@ public final class AnswerabilityGate {
         if (!input.effectiveQuery().equals(input.query())) {
             // German questions are expanded to English before retrieval. The
             // evidence is English, the question is not, so keep the better
-            // supported verdict.
+            // supported verdict. Answerable-first: an unanswerable expanded
+            // phrasing must never veto an answerable original.
             v1Expanded = answerability.evaluate(input.effectiveQuery(), input.page(), topHit,
                     window, expandedThreshold, input.product());
-            if (v1Expanded.confidence() > v1.confidence()) {
-                v1 = v1Expanded;
-            }
+            v1 = preferAnswerable(v1Original, v1Expanded);
         }
         Answerability.Verdict mixed = answerability.evaluateMixed(
                 input.query(), input.page(), topHit, window, v1Original);
@@ -101,24 +108,28 @@ public final class AnswerabilityGate {
         if (v1Expanded != null) {
             expandedMixed = answerability.evaluateMixed(input.effectiveQuery(), input.page(),
                     topHit, window, expandedThreshold, v1Expanded);
-            if (expandedMixed.confidence() > mixed.confidence()) {
-                mixed = expandedMixed;
-            }
+            mixed = preferAnswerable(mixed, expandedMixed);
         }
         Answerability.Verdict strict = null;
         if ("strict".equals(rule) || input.explain()) {
-            // Entity checks read the full body of the five-chunk coverage window
-            // plus the snippets of the reachable ten-hit head: a key can sit past
-            // the snippet in a top-5 body, and a command's parameters can sit in
-            // the sixth hit.
+            // Exact technical identifiers may be proven by the top-5 coverage
+            // bodies plus the snippets of the reachable ten-hit head: a key can
+            // sit past the snippet in a top-5 body, and a command's parameters
+            // can sit in the sixth hit. SearchService guarantees the ten-hit
+            // head independently of the caller's top_k/offset. Proper nouns are
+            // checked against the top-5 evidence window only: a product name in
+            // an unrelated lower-ranked hit must not validate a generic top-5
+            // passage. Strict keeps the v1/mixed confidence scalar
+            // (term_coverage_v1).
             String entityText = (window == null ? "" : window) + "\n"
                     + entityWindow(input.ranked());
+            String properWindow = window != null ? window : entityText;
             strict = answerability.evaluateStrict(input.query(), input.page(), topHit,
-                    entityText, mixed, stats, !input.german(), input.german());
+                    entityText, properWindow, mixed, stats, !input.german(), input.german());
             if (expandedMixed != null) {
                 Answerability.Verdict expandedStrict = answerability.evaluateStrict(
-                        input.effectiveQuery(), input.page(), topHit, entityText, expandedMixed,
-                        stats, true, input.german());
+                        input.effectiveQuery(), input.page(), topHit, entityText, properWindow,
+                        expandedMixed, stats, true, input.german());
                 strict = preferAnswerable(strict, expandedStrict);
             }
         }
@@ -131,9 +142,7 @@ public final class AnswerabilityGate {
                 Answerability.Verdict expandedV2 = answerability.evaluateRanked(
                         input.effectiveQuery(), input.page(), topHit, window,
                         expandedThreshold, stats, v1Expanded);
-                if (expandedV2.confidence() > v2.confidence()) {
-                    v2 = expandedV2;
-                }
+                v2 = preferAnswerable(v2, expandedV2);
             }
             features = AnswerabilityFeatures.extract(input.query(), featureWindow(input.ranked()),
                     topHit, window, stats, input.vectorScores(), input.german());
@@ -152,6 +161,7 @@ public final class AnswerabilityGate {
         Answerability.Verdict verdict;
         Double calibratedProbability = null;
         String method = Answerability.METHOD_V1;
+        boolean calibrationDegraded = false;
         if ("calibrated".equals(rule)) {
             Optional<AnswerabilityModel> model = calibratedModel;
             if (model.isPresent() && features != null) {
@@ -164,6 +174,11 @@ public final class AnswerabilityGate {
                         answerable ? Answerability.REASON_CONFIDENT
                                 : Answerability.REASON_LOW_COVERAGE);
             } else {
+                calibrationDegraded = true;
+                log.warn("Answerability rule 'calibrated' selected but {}; falling back to {}",
+                        model.isEmpty() ? "no usable model is available"
+                                : "no feature row is available",
+                        Answerability.METHOD_V1);
                 verdict = v1;
             }
         } else if ("v2".equals(rule) && v2 != null) {
@@ -186,13 +201,23 @@ public final class AnswerabilityGate {
         if (!Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())
                 && !Answerability.REASON_TOO_GENERIC.equals(verdict.reason())) {
             List<String> detected = ProductScope.detectProducts(input.query());
-            if (detected.size() == 1) {
-                String topProduct = ProductScope.normalize(input.page().get(0).product());
-                if (topProduct != null
-                        && !ProductScope.filterValues(detected.get(0)).contains(topProduct)) {
+            if (detected.size() == 1 && !input.ranked().isEmpty()) {
+                // The mismatch rule is a property of the reachable ranked head,
+                // not of the requested page: paging must not flip the verdict.
+                if (productMismatch(detected.get(0), input.ranked())) {
                     verdict = Answerability.productMismatch(verdict);
                 }
             }
+        }
+
+        // Unresolved same-scope value conflicts are a trust failure, not a
+        // context difference: the evidence contradicts itself for the same
+        // product/version scope. Cross-product and cross-version conflicts stay
+        // answerable because the manuals may legitimately differ.
+        if (verdict.answerable()
+                && EvidenceClusters.hasUnresolvedSameScopeValueConflict(
+                        input.ranked(), input.query())) {
+            verdict = Answerability.conflictingEvidence(verdict);
         }
 
         // The reported scalar must be the score the decision was based on. An
@@ -210,7 +235,45 @@ public final class AnswerabilityGate {
             confidenceBasis = SearchResult.CONFIDENCE_BASIS_CALIBRATED;
         }
         return new Result(verdict, v1, v2, mixed, strict, features, calibratedProbability,
-                method, reportedConfidence, confidenceBasis, coverageV1, statusOf(verdict));
+                method, reportedConfidence, confidenceBasis, coverageV1, statusOf(verdict),
+                calibrationDegraded);
+    }
+
+    /**
+     * Conservative product-consistency rule over the fixed ranked head. A
+     * detected single product is mismatched when the top hit belongs to a
+     * foreign product, when the five-hit evidence window has product-bearing
+     * hits but none matching the detected product, or when the top hit matches
+     * while every other product-bearing hit in that window is foreign. Hits
+     * without a product never trigger the override on their own.
+     */
+    private static boolean productMismatch(String detectedProduct, List<SearchHit> ranked) {
+        List<String> allowed = ProductScope.filterValues(detectedProduct);
+        String topProduct = ProductScope.normalize(ranked.get(0).product());
+        if (topProduct != null && !allowed.contains(topProduct)) {
+            return true;
+        }
+        int window = Math.min(PRODUCT_WINDOW, ranked.size());
+        boolean anyProduct = topProduct != null;
+        boolean anyMatch = topProduct != null;
+        boolean lowerAny = false;
+        boolean lowerMatch = false;
+        for (int index = 1; index < window; index++) {
+            String product = ProductScope.normalize(ranked.get(index).product());
+            if (product == null) {
+                continue;
+            }
+            anyProduct = true;
+            lowerAny = true;
+            if (allowed.contains(product)) {
+                anyMatch = true;
+                lowerMatch = true;
+            }
+        }
+        if (anyProduct && !anyMatch) {
+            return true;
+        }
+        return topProduct != null && lowerAny && !lowerMatch;
     }
 
     /** Title, heading and snippet of the reachable head, for exact-entity checks. */
@@ -267,7 +330,18 @@ public final class AnswerabilityGate {
             Answerability.Verdict v2, Answerability.Verdict mixed,
             Answerability.Verdict strict, AnswerabilityFeatures features,
             Double calibratedProbability, String method, double reportedConfidence,
-            String confidenceBasis, double coverageV1, String status) {
+            String confidenceBasis, double coverageV1, String status,
+            boolean calibrationDegraded) {
+
+        /** Compatibility constructor for callers that predate the degraded flag. */
+        public Result(Answerability.Verdict verdict, Answerability.Verdict v1,
+                Answerability.Verdict v2, Answerability.Verdict mixed,
+                Answerability.Verdict strict, AnswerabilityFeatures features,
+                Double calibratedProbability, String method, double reportedConfidence,
+                String confidenceBasis, double coverageV1, String status) {
+            this(verdict, v1, v2, mixed, strict, features, calibratedProbability, method,
+                    reportedConfidence, confidenceBasis, coverageV1, status, false);
+        }
     }
 
     /** Maps the gate verdict to the stable UI/API status. */
@@ -282,12 +356,13 @@ public final class AnswerabilityGate {
             case Answerability.REASON_NO_MATCH -> SearchResult.STATUS_NO_MATCH;
             case Answerability.REASON_TOO_GENERIC -> SearchResult.STATUS_TOO_GENERIC;
             case Answerability.REASON_OFFSET_EXHAUSTED -> SearchResult.STATUS_OFFSET_EXHAUSTED;
+            case Answerability.REASON_CONFLICTING_EVIDENCE ->
+                    SearchResult.STATUS_CONFLICTING_EVIDENCE;
             // Retrieval returns nearest neighbours even when none of them share
-            // a query term. Zero coverage is "no relevant hit", not "weak hit".
-            case Answerability.REASON_LOW_COVERAGE ->
-                    verdict.confidence() <= 0.0
-                            ? SearchResult.STATUS_NO_MATCH
-                            : SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
+            // a query term. The status stays insufficient_evidence so it cannot
+            // contradict the low_coverage reason; no_match is reserved for a
+            // genuinely empty result set (REASON_NO_MATCH).
+            case Answerability.REASON_LOW_COVERAGE -> SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
             default -> SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
         };
     }

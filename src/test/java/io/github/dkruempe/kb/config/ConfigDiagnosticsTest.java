@@ -86,6 +86,52 @@ class ConfigDiagnosticsTest {
     }
 
     @Test
+    void doesNotReportAnH2SwitchForAnEmptyDerbyDirectory() throws Exception {
+        Files.createDirectories(home.resolve("derby"));
+        KbProperties properties = properties("127.0.0.1", "");
+        properties.getDb().setUrl("jdbc:h2:file:" + home.resolve("h2/kb")
+                + ";AUTO_SERVER=TRUE");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .noneMatch(finding -> finding.code().equals("db-switched-to-h2"));
+    }
+
+    @Test
+    void reportsAnH2SwitchWhenARealDerbyPayloadExists() throws Exception {
+        Path derby = home.resolve("derby/kb");
+        Files.createDirectories(derby);
+        Files.writeString(derby.resolve("service.properties"), "derby");
+        KbProperties properties = properties("127.0.0.1", "");
+        properties.getDb().setUrl("jdbc:h2:file:" + home.resolve("h2/kb")
+                + ";AUTO_SERVER=TRUE");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("db-switched-to-h2"));
+    }
+
+    @Test
+    void oauthWithPasswordIsNotReportedAsAnExposedMcpError() {
+        KbProperties properties = properties("0.0.0.0", "");
+        properties.getMcp().getOauth().setEnabled(true);
+        properties.getMcp().getOauth().setPassword("consent-secret");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .noneMatch(finding -> finding.code().equals("mcp-exposed")
+                        && finding.severity() == ConfigDiagnostics.Severity.ERROR);
+    }
+
+    @Test
+    void oauthWithoutPasswordStillReportsAnExposedMcpError() {
+        KbProperties properties = properties("0.0.0.0", "");
+        properties.getMcp().getOauth().setEnabled(true);
+        properties.getMcp().getOauth().setPassword("");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("mcp-exposed")
+                        && finding.severity() == ConfigDiagnostics.Severity.ERROR);
+    }
+
+    @Test
     void warnsWhenTheLatestBackupIsOlderThanSevenDays() throws Exception {
         writeBackup("kb-2026-11-25", "2026-11-25T10:00:00Z");
         KbProperties properties = properties("127.0.0.1", "");

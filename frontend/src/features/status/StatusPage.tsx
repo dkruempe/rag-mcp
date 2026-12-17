@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { fetchStatus } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
-import { formatDate, formatNumber, formatPercent } from "../../utils/format";
+import { formatAge, formatDate, formatNumber, formatPercent } from "../../utils/format";
 import { Callout, ErrorState, LoadingState, StatusBadge } from "../../components/ui";
 import { MetricCard } from "../../components/tables/MetricCard";
 import { PageHeader } from "../../components/layout/PageHeader";
@@ -155,10 +155,19 @@ export function StatusPage() {
         <div className="status-facts">
           <StatusBadge status={runtime.status} />
           {stale && <StatusBadge status="STALE" tone="warning" />}
+          {stale && (
+            <span className="text-muted">
+              Counts {formatAge(capturedAt)} old · cached snapshot; the runtime status above is
+              current.
+            </span>
+          )}
         </div>
       </section>
       {runtime.reasons.length > 0 && (
-        <Callout tone="warning" title="Reasons">
+        <Callout
+          tone={runtime.status === "DOWN" ? "danger" : "warning"}
+          title={`Runtime is ${runtime.status.toLowerCase()}`}
+        >
           <ul>
             {runtime.reasons.map((reason) => (
               <li key={reason}>{reason}</li>
@@ -202,8 +211,10 @@ export function StatusPage() {
         <div className="card-header">
           <div>
             <h2 id="details-heading">Diagnostic details</h2>
-            <p className="card-subtitle">
-              {detailCount} values grouped by subsystem. Empty values are shown as “–”.
+            <p className="card-subtitle" role="status" aria-live="polite">
+              {filter.trim()
+                ? `${grouped.reduce((count, [, rows]) => count + rows.length, 0)} of ${detailCount} detail values match “${filter.trim()}”.`
+                : `${detailCount} values grouped by subsystem. Empty values are shown as “–”.`}
             </p>
           </div>
           <label className="field status-filter">

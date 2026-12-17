@@ -32,6 +32,12 @@ jobs:
       - name: Check evaluation fixtures
         run: scripts/check-eval-fixtures.sh
 
+      - name: Check frozen holdout manifest
+        run: scripts/check-holdout.sh
+
+      - name: Report evaluation set overlap (non-blocking)
+        run: scripts/check-eval-overlap.sh
+
   build:
     name: build
     runs-on: ubuntu-latest
@@ -213,7 +219,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile scripts/mcp-probe.py
-          scripts/render-server-json.sh https://rag-mcp.example.org 0.2.0 /tmp/server.json
+          version="$(python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          print(ET.parse("pom.xml").getroot().find("m:version", ns).text)
+          PY
+          )"
+          version="${version%-SNAPSHOT}"
+          scripts/render-server-json.sh https://rag-mcp.example.org "$version" /tmp/server.json
           python3 -m json.tool /tmp/server.json >/dev/null
           grep -q 'io.github.dkruempe/rag-mcp' /tmp/server.json
 

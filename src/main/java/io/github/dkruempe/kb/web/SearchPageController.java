@@ -35,7 +35,7 @@ public class SearchPageController {
     static final int DEFAULT_TOP_K = 8;
     static final int MAX_TOP_K = 20;
     static final int DEFAULT_SNIPPET_TOKENS = 300;
-    private static final String DEFAULT_MODE = "hybrid";
+    private static final String DEFAULT_MODE = "auto";
 
     private final SearchService searchService;
     private final SearchFilterService filterService;
@@ -200,7 +200,7 @@ public class SearchPageController {
         }
         String normalized = mode.strip().toLowerCase(Locale.ROOT);
         return switch (normalized) {
-            case "keyword", "hybrid", "vector", "deep" -> normalized;
+            case "auto", "keyword", "hybrid", "vector", "deep" -> normalized;
             default -> DEFAULT_MODE;
         };
     }

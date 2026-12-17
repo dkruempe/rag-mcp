@@ -210,8 +210,18 @@ export interface SearchResult {
   coverageV1: number;
   confidenceBasis: string;
   /** Stable decision: answerable | no_match | insufficient_evidence |
-      query_too_generic | offset_exhausted. */
+      query_too_generic | offset_exhausted | conflicting_evidence |
+      partial_evidence. */
   answerabilityStatus: string;
+  /** Product scope retrieval actually applied, including automatic scope. */
+  effectiveProduct?: string | null;
+  effectiveVersion?: string | null;
+  /** How scope was chosen: explicit | named_product | evidence_product |
+      multi_scope | unscoped | fallback_unscoped. */
+  scopeStrategy?: string | null;
+  scopeReason?: string | null;
+  /** True when the calibrated rule fell back to term coverage. */
+  calibrationDegraded?: boolean;
 }
 
 export interface SearchData {
@@ -324,6 +334,10 @@ export interface DocumentData {
   assets: DocumentAsset[];
   pdf: { available: boolean; pageCount: number | null };
   source: { available: boolean; lineCount: number | null };
+  /** True when a requested chunk/lines focus was actually resolved. */
+  focusFound?: boolean;
+  /** Requested focus token, e.g. {@code chunk:123} or {@code lines:L10-L20}. */
+  requestedFocus?: string | null;
 }
 
 export interface SourceData {

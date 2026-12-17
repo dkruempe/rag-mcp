@@ -9,7 +9,11 @@ const TERMS: Array<[string, string]> = [
   ],
   [
     "Confidence / evidence coverage",
-    "The share of the question's content terms that the retrieved evidence contains. It describes the evidence, not the probability that a generated answer would be correct.",
+    "The confidence scalar describes evidence support, not the probability that a generated answer would be correct. Its basis is shown with it: question-term coverage, IDF-weighted evidence coverage, an exact identifier anchor, or a calibrated answerability probability.",
+  ],
+  [
+    "Answerability statuses",
+    "The banner reports a stable status with the same reason. insufficient_evidence means passages were found but do not support a reliable answer; partial_evidence means some evidence is available but part of the question is missing; no_match means no passage matched; query_too_generic means the question has only generic syntax words; offset_exhausted means the page is past the last match; conflicting_evidence means passages disagree within the same scope.",
   ],
   [
     "Chunk",
@@ -29,7 +33,15 @@ const TERMS: Array<[string, string]> = [
   ],
   [
     "Deep mode",
-    "Hybrid retrieval plus a passage rerank cascade for one request. It trades latency for precision.",
+    "Hybrid retrieval plus a passage rerank cascade for one request. It trades latency for precision; when passage rerank is unavailable the response falls back to hybrid and says so.",
+  ],
+  [
+    "Automatic product scope",
+    "Without an explicit product filter, search may scope to a single product named in the question or clearly supported by corpus term evidence. The answerability panel and Query transparency show the effective product and version plus the technical scope reason; an explicit product filter always wins. If the automatically selected product has no hits, retrieval falls back to all products.",
+  ],
+  [
+    "Partial evidence (multi-product)",
+    "A question that names several products is split into product-scoped sub-questions in MCP search. Partial evidence means at least one part has answerable evidence while another product or sub-question is missing; it is never presented as a complete answer. The web search page shows one scoped result; multi-product aggregation detail is available through MCP.",
   ],
   [
     "Truncated",
@@ -65,8 +77,12 @@ export function HelpPage() {
             Ask a normal question in English when possible; English ranks best in this corpus.
           </li>
           <li>
-            Read the answerability banner. A negative verdict means the passages are weak evidence,
-            not necessarily that the words are absent.
+            Read the answerability banner and its status. Only <code>insufficient_evidence</code>{" "}
+            and <code>partial_evidence</code> mean weak or incomplete evidence; other negative
+            verdicts say something specific: <code>no_match</code> (no passage matched),{" "}
+            <code>query_too_generic</code> (add a product, command or code),{" "}
+            <code>offset_exhausted</code> (this page is past the last match) or{" "}
+            <code>conflicting_evidence</code> (sources disagree within the same scope).
           </li>
           <li>
             Open a cited passage to see the highlighted chunk with its section and line range.
@@ -80,16 +96,29 @@ export function HelpPage() {
 
       <Card title="Search tips">
         <ul className="link-list">
+          <li>
+            Product filters are optional. Without one, search automatically scopes to a product
+            named in the question or strongly supported by corpus term evidence; the effective scope
+            and scope reason are shown after the search, and an explicit product filter wins.
+          </li>
           <li>Use product filters when a term exists in several manuals.</li>
           <li>Use keyword mode for exact commands, error codes and identifiers.</li>
-          <li>Use deep mode when precision matters more than response time.</li>
+          <li>
+            Use deep mode when precision matters more than response time; if passage rerank is
+            unavailable, the result says that it fell back to hybrid.
+          </li>
           <li>
             German questions are expanded with a technical glossary; the expansion is shown under
-            Query transparency.
+            Query transparency as Expanded query.
           </li>
           <li>
             Very general statements such as “SELECT * FROM table” are reported as too general
             instead of being answered from common words.
+          </li>
+          <li>
+            Questions that name several products can return partial evidence: one product or
+            sub-question is covered while another is missing. Partial evidence is never labelled as
+            a complete answer.
           </li>
         </ul>
       </Card>

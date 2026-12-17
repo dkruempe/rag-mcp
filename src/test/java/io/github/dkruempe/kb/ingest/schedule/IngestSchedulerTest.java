@@ -17,6 +17,7 @@ import java.time.ZoneOffset;
 import java.util.Map;
 
 import io.github.dkruempe.kb.admin.AdminJob;
+import io.github.dkruempe.kb.admin.AdminJobConflictException;
 import io.github.dkruempe.kb.admin.AdminJobService;
 import io.github.dkruempe.kb.admin.AdminJobStatus;
 import io.github.dkruempe.kb.admin.AdminJobType;
@@ -138,6 +139,22 @@ class IngestSchedulerTest {
         assertThat(snapshot.lastError()).contains("Ingest ended with status FAILED");
         assertThat(snapshot.lastFinishedAt()).isEqualTo(NOW);
         assertThat(snapshot.nextRun()).isEqualTo(Instant.parse("2026-11-03T03:00:00Z"));
+    }
+
+    @Test
+    void atomicConflictAtStartIsSkippedNotFailed() {
+        when(jobs.start(eq(AdminJobType.INGEST), anyMap(), eq("scheduler")))
+                .thenThrow(new AdminJobConflictException("Another job is already running: ingest:x"));
+
+        IngestScheduler.RunResult result = scheduler.runNow();
+
+        assertThat(result.status()).isEqualTo(IngestScheduleState.Status.SKIPPED);
+        assertThat(result.message()).contains("another admin job");
+        IngestScheduleState.Snapshot snapshot = state.snapshot();
+        assertThat(snapshot.lastStatus()).isEqualTo(IngestScheduleState.Status.SKIPPED);
+        assertThat(snapshot.lastStartedAt()).isNull();
+        assertThat(snapshot.lastError()).contains("another admin job");
+        assertThat(properties.getEmbedding().getBatchSize()).isEqualTo(16);
     }
 
     @Test

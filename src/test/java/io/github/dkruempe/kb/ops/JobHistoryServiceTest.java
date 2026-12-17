@@ -8,7 +8,10 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import io.github.dkruempe.kb.admin.AdminJob;
 import io.github.dkruempe.kb.admin.AdminJobRepository;
@@ -107,6 +110,51 @@ class JobHistoryServiceTest {
         assertThat(first.items().get(0).id()).isEqualTo("new");
         assertThat(first.total()).isEqualTo(2);
         assertThat(second.items().get(0).id()).isEqualTo("old");
+    }
+
+    @Test
+    void offeredTypesCoverEveryAdminJobTypeAndEveryFilterWorks() {
+        List<AdminJob> jobs = new ArrayList<>();
+        int index = 0;
+        for (AdminJobType type : AdminJobType.values()) {
+            jobs.add(admin("job-" + index, AdminJobStatus.COMPLETED, type,
+                    Instant.parse("2026-12-13T10:00:00Z").minusSeconds(index),
+                    null, null, 1, 1, null));
+            index++;
+        }
+        when(adminJobs.findRecent(anyInt())).thenReturn(jobs);
+
+        JobHistoryService.History history = service.history(200, 0, null, null);
+
+        List<String> expected = Arrays.stream(AdminJobType.values())
+                .map(type -> type.name().toLowerCase(Locale.ROOT)).toList();
+        assertThat(history.types()).containsExactlyElementsOf(expected);
+        for (AdminJobType type : AdminJobType.values()) {
+            String filter = type.name().toLowerCase(Locale.ROOT);
+            assertThat(service.history(200, 0, null, filter).total())
+                    .as("filter for %s", filter).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aStartedBatchExecutionCountsAsRunning() {
+        JobExplorer explorer = mock(JobExplorer.class);
+        when(explorerProvider.getIfAvailable()).thenReturn(explorer);
+        JobInstance instance = new JobInstance(1L, "ingestJob");
+        JobExecution started = execution(9L, instance, BatchStatus.STARTED);
+        when(explorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
+                .thenReturn(List.of(instance));
+        when(explorer.getJobExecutions(instance)).thenReturn(List.of(started));
+        when(adminJobs.findRecent(anyInt())).thenReturn(List.of());
+
+        JobHistoryService.History history = service.history(10, 0, null, null);
+
+        assertThat(history.items()).singleElement().satisfies(run -> {
+            assertThat(run.status()).isEqualTo("started");
+            assertThat(run.running()).isTrue();
+        });
+        assertThat(history.types()).contains("ingest");
+        assertThat(service.history(10, 0, "started", "ingest").total()).isEqualTo(1);
     }
 
     @Test

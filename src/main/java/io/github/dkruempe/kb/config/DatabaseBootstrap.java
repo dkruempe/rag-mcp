@@ -35,7 +35,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 11;
+    public static final int CURRENT_SCHEMA_VERSION = 12;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -168,7 +168,9 @@ public class DatabaseBootstrap implements InitializingBean {
                         connection -> {
                             ensureDocumentPageCount(connection);
                             ensureDocumentOutlineTable(connection);
-                        }));
+                        }),
+                new MigrationStep(12, "query log timestamp index",
+                        this::ensureQueryLogTimestampIndex));
     }
 
     /** One additive, idempotent schema step. */
@@ -361,6 +363,24 @@ public class DatabaseBootstrap implements InitializingBean {
         addColumnIfMissing(connection, "QUERY_LOG", "EXPANDED_QUERY", "VARCHAR(2000)");
         addColumnIfMissing(connection, "QUERY_LOG", "TOP_SCORE", "DOUBLE");
         addColumnIfMissing(connection, "QUERY_LOG", "RESULT_MODE", "VARCHAR(16)");
+    }
+
+    /**
+     * Additive v12 migration: index on {@code query_log(ts)} so retention and
+     * status aggregates over old rows do not scan the whole table. Fresh
+     * databases get the index from {@code db/schema.sql}; existing databases
+     * get it here idempotently.
+     */
+    private void ensureQueryLogTimestampIndex(Connection connection) throws SQLException {
+        if (!tableExists(connection, "QUERY_LOG")) {
+            return;
+        }
+        if (!indexExists(connection, "QUERY_LOG", "IX_QUERY_LOG_TS")) {
+            log.info("Creating query_log timestamp index");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("CREATE INDEX ix_query_log_ts ON query_log (ts)");
+            }
+        }
     }
 
     /**

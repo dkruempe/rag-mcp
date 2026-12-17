@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-17
 supersedes: []
 ---
 
@@ -73,7 +73,11 @@ $KB_HOME/
   http://127.0.0.1:8080/ready` is the readiness probe (store/index consistency,
   no ANN self-recall; 503 only on DOWN). The detailed diagnostic endpoint remains
   `/actuator/health` (`serve` only). Container healthchecks use `/live`; a load
-  balancer should use `/ready`.
+  balancer should use `/ready`. Both `/ready` and `/actuator/health` reuse the
+  `RuntimeStatusService` short-TTL status cache
+  (`kb.health.status-cache-ttl-ms`, default `2000`, `0` disables; the with-ANN
+  and without-ANN variants are cached separately), so warm probes do not repeat
+  the Derby counts, corpus hashing and embedding-coverage scan.
 - Backpressure: POST `/mcp` is bounded by `kb.concurrency.max-in-flight` (8) and
   `kb.concurrency.queue-capacity` (32). Over capacity returns HTTP **429** with
   `Retry-After: 1`; the response body names `too_many_requests`. This bounds an
@@ -142,10 +146,11 @@ status/statistics values. After expiry the GUI first reads the last persisted
 recomputes live; the new run is written. A run older than 30 s is marked
 `STALE`. A click therefore does not repeat the expensive Derby queries; the
 page keeps showing `checked_at` from the snapshot. The GUI snapshot skips
-the ANN probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status` and
-`kb_health` still measure it. The `metric_snapshot` table is deliberately
-source-agnostic: JUnit or HomeAssistant adapters write `source`/`scope`/
-`metric` and need no schema upgrade.
+the ANN probe (`ann_recall: not_checked`); `/ready`, `/actuator/health`,
+`/status` and `/dashboard` also use the no-ANN variant. `doctor`, CLI
+`status`, admin API status and `kb_health` use the measured variant. The
+`metric_snapshot` table is deliberately source-agnostic: JUnit or HomeAssistant
+adapters write `source`/`scope`/`metric` and need no schema upgrade.
 
 ### Expected PDFBox warnings
 
@@ -176,7 +181,7 @@ the graph was built; the probe is purely read-only.
 
 | Field | Meaning |
 |---|---|
-| `ann_recall` | `hits / samples` (0…1) or `disabled`/`unavailable`/`not_checked` (GUI) |
+| `ann_recall` | `hits / samples` (0…1) or `disabled`/`unavailable`/`not_checked` (GUI, `/ready`, `/actuator/health`) |
 | `ann_recall_hits` | hits among the completed samples |
 | `ann_recall_samples` | samples actually measured (may be below the configuration) |
 | `ann_recall_ci_low` / `ann_recall_ci_high` | Wilson 95 % interval |
@@ -388,7 +393,8 @@ writers against one `KB_HOME`.
 `--kb.mode=retention` is implemented and **dry-run by default**
 (`kb.retention.apply=false`). It covers two things only:
 
-- `query_log` rows older than `kb.retention.query-log-days` (default 90),
+- `query_log` rows older than `kb.retention.query-log-days` (default 90); the
+  `ix_query_log_ts` index (schema v12) supports the age-range scans and count,
 - raw blobs under `$KB_HOME/raw` that are **not referenced by any document** and older
   than `kb.retention.raw-days` (default 180), by file mtime.
 
@@ -426,7 +432,9 @@ deliberately.
 - `GET /api/dashboard` (public read-only) adds `backup`, `health`, `retention`,
   `failedJobs` and `runningJobs` to the existing status/stats payload. The dashboard
   warns when the latest manifest backup is older than seven days; the threshold is
-  `BackupStatus.STALE_AFTER_DAYS`.
+  `BackupStatus.STALE_AFTER_DAYS`. The expensive `backup` manifest scan and the
+  `retention` raw-tree plan are cached for 30 s; jobs, progress and status stay live
+  (use `/api/dashboard/progress` for the live ingest snapshot).
 
 ## Answer review (optional)
 
@@ -463,12 +471,14 @@ independently of the backend.
 
 ## Schema-Upgrade
 
-`schema_version` is at **11**. `DatabaseBootstrap` keeps an ordered, append-only list of
+`schema_version` is at **12**. `DatabaseBootstrap` keeps an ordered, append-only list of
 idempotent `MigrationStep`s (initial schema, chunk page ranges + backfill, admin jobs,
 query-log answerability columns, source locators/presentation/document assets, metric
-snapshots, asset descriptions, query-log stage timings, per-product ranking profiles, optimizer policies/runs/candidates). Every step runs on every start,
-which heals an interrupted migration; each version that has not been recorded is inserted
-exactly once. The binary aborts **fail-fast** when the stored version is newer.
+snapshots, asset descriptions, query-log stage timings, per-product ranking profiles,
+optimizer policies/runs/candidates, persisted PDF page count/bookmarks, and since v12 the
+`ix_query_log_ts` index on `query_log(ts)`). Every step runs on every start, which heals
+an interrupted migration; each version that has not been recorded is inserted exactly
+once. The binary aborts **fail-fast** when the stored version is newer.
 
 The full update and rollback procedure, including the step table, is in
 [UPGRADING.md](UPGRADING.md#schema-migrations).
@@ -524,10 +534,14 @@ real `SearchService` in-process (top-8, snippet budget 300, default `hybrid`),
 warmup 5 queries, then `kb.load.queries` searches distributed over `kb.load.clients`
 threads. The mode takes the normal instance lock, writes
 `$KB_HOME/eval/load-test.md` and changes no defaults, thread counts or
-cache sizes. Attention: every measurement call goes through the real `SearchService` and
-writes a `query_log` row (plus 5 warmup rows). A load test therefore distorts
-`query_count`, the verdict fill rate and every later `pi` sample; for
-clean measurements use a separate `KB_HOME`.
+cache sizes. Warmup and measurement calls use
+`SearchService.search(request, null, false, false)`: they do not write `query_log`
+rows or live metrics, so `query_count`, verdict fill rate and `pi` samples stay
+clean. The explicit per-call embedding split is pre-embedded only for `vector`,
+`hybrid` and `deep`; `keyword` never embeds and `auto` skips pre-embedding because
+it may resolve to keyword (`auto` may still embed inside `SearchService` when it
+resolves to hybrid, but that time stays in the total rather than the embedding
+column).
 
 ```bash
 KB_HOME=/path/to/data java -jar target/kb.jar \
@@ -536,7 +550,9 @@ KB_HOME=/path/to/data java -jar target/kb.jar \
 
 Measurement 2026-10-31, IBM corpus in the dev data directory (`multilingual-e5-base`,
 ONNX threads 2, query cache 256, 4-core host). Three runs per variant; the median is
-given, the range in parentheses.
+given, the range in parentheses. These numbers predate the `query_log`/metrics
+suppression and only pre-embed the modes listed above; absolute throughput may be
+slightly higher now, so re-measure after changes rather than comparing blindly.
 
 | Run | distinct questions | qps | p50 | p95 | p99 | Errors | Embedding share |
 |---|---|---|---|---|---|---|---|
@@ -553,8 +569,9 @@ p99 365 ms, 0 errors, embedding share 21 %. Raw report:
   (8 parallel MCP calls, wall 2,9 s, p95 2,5–2,9 s, ~2,7 qps) contrasts with 24–33 qps
   (cold) and 49–54 qps (warm) and p95 ≤ 0,52 s in the search core.
 - **No single bottleneck.** With 40 distinct questions the time splits roughly in
-  half: query embedding (ONNX) 48–51 %, rest (Lucene, answerability, query log)
-  49–52 %. Neither ONNX nor Lucene dominates alone.
+  half: query embedding (ONNX) 48–51 %, rest (Lucene, answerability, result
+  construction; older runs also included the query-log write) 49–52 %. Neither ONNX
+  nor Lucene dominates alone.
 - **Repeated questions are cheaper.** The 256-entry query vector cache lowers the
   embedding share to 20–24 % and doubles throughput (25,7 → 51,8 qps).
   Cold inference costs, but is not the only cause.

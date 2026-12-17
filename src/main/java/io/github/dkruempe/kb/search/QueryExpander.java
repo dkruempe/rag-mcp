@@ -201,6 +201,8 @@ public class QueryExpander {
         List<AliasPattern> aliases = aliases();
         String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC)
                 .toLowerCase(Locale.ROOT);
+        boolean allowMorphology = ZeroHitDiagnosis.looksGerman(normalized);
+        List<String> tokens = allowMorphology ? queryTokens(normalized) : List.of();
         StringBuilder additions = new StringBuilder();
         Set<String> added = new HashSet<>();
         int maxTerms = Math.max(0, properties.getSearch().getGlossaryMaxTerms());
@@ -219,13 +221,14 @@ public class QueryExpander {
                 // glossary keeps working after the LUW/z/OS split.
                 continue;
             }
-            if (!entry.germanPattern().matcher(normalized).find()) {
+            if (!matchesGerman(entry, normalized, tokens, allowMorphology)) {
                 continue;
             }
             if (entry.englishPattern().matcher(normalized).find()) {
                 continue;
             }
-            if (!added.add(alias.termEn().toLowerCase(Locale.ROOT))) {
+            String englishKey = alias.termEn().toLowerCase(Locale.ROOT);
+            if (subsumedByAdded(englishKey, added) || !added.add(englishKey)) {
                 continue;
             }
             additions.append(' ').append(alias.termEn());
@@ -235,11 +238,13 @@ public class QueryExpander {
         // concept can trigger through either its German wording or the English
         // alias the glossary just appended.
         String conceptText = normalized + additions.toString().toLowerCase(Locale.ROOT);
+        boolean allowUnscopedRules = (product == null || product.isBlank())
+                && properties.getSearch().isUnscopedCanonicalRulesEnabled();
         for (CanonicalRule rule : CANONICAL_RULES) {
             if (added.size() >= maxTerms) {
                 break;
             }
-            if (!rule.appliesTo(product, conceptText)) {
+            if (!rule.appliesTo(product, conceptText, allowUnscopedRules)) {
                 continue;
             }
             String canonical = rule.canonicalTerm();
@@ -293,6 +298,164 @@ public class QueryExpander {
             log.debug("Expanded query '{}' to '{}'", query, filtered);
         }
         return filtered;
+    }
+
+    /**
+     * Matches an alias either literally (all languages) or, for German queries,
+     * with deterministic inflection and compound handling. German compounds
+     * and inflected forms are common in real questions ("Datenbankverbindung",
+     * "eingebetteten Servers", "kopierte"), while the glossary stores citation
+     * forms ("Datenbank", "eingebetteter Server", "kopiere"). The morphology
+     * step uses the existing glossary data and never invents new synonyms.
+     */
+    /** Avoids appending "buffer" after the longer phrase "buffer pool" was added. */
+    private static boolean subsumedByAdded(String english, Set<String> added) {
+        for (String existing : added) {
+            if (existing.equals(english)) {
+                return true;
+            }
+            if (existing.contains(english)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesGerman(AliasPattern entry, String normalized,
+            List<String> queryTokens, boolean allowMorphology) {
+        if (entry.germanPattern().matcher(normalized).find()) {
+            return true;
+        }
+        if (!allowMorphology || entry.germanStems().isEmpty()) {
+            return false;
+        }
+        List<String> aliasStems = entry.germanStems();
+        if (aliasStems.size() == 1) {
+            String aliasStem = aliasStems.get(0);
+            if (aliasStem.length() < 3) {
+                return false;
+            }
+            for (String token : queryTokens) {
+                String tokenStem = germanStem(token);
+                if (tokenStem.equals(aliasStem)) {
+                    return true;
+                }
+                if (aliasStem.length() >= 4 && token.length() >= aliasStem.length() + 4
+                        && (token.startsWith(aliasStem) || token.endsWith(aliasStem))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (int start = 0; start + aliasStems.size() <= queryTokens.size(); start++) {
+            boolean allMatch = true;
+            for (int offset = 0; offset < aliasStems.size(); offset++) {
+                String token = queryTokens.get(start + offset);
+                String aliasStem = aliasStems.get(offset);
+                if (!token.startsWith(aliasStem) && !token.endsWith(aliasStem)
+                        && !germanStem(token).equals(aliasStem)) {
+                    allMatch = false;
+                    break;
+                }
+            }
+            if (allMatch) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> germanStems(String term) {
+        List<String> stems = new ArrayList<>();
+        for (String word : term.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (!word.isBlank()) {
+                stems.add(germanStem(word));
+            }
+        }
+        return List.copyOf(stems);
+    }
+
+    private static List<String> queryTokens(String normalized) {
+        List<String> tokens = new ArrayList<>();
+        for (String word : normalized.split("[^\\p{L}\\p{N}]+")) {
+            if (!word.isBlank() && !Answerability.isStopword(word)) {
+                tokens.add(word);
+            }
+        }
+        return tokens;
+    }
+
+    /**
+     * Light German suffix normalization shared by both alias and query side.
+     * It is deliberately symmetric, not a linguistic stemmer: equal stems are
+     * all that matters for matching an existing alias row.
+     */
+    static String germanStem(String word) {
+        if (word == null || word.isBlank()) {
+            return "";
+        }
+        String stem = word.toLowerCase(Locale.ROOT);
+        boolean changed = true;
+        while (changed && stem.length() >= 4) {
+            changed = false;
+            for (String suffix : List.of("ern", "ten", "en", "er", "es", "em",
+                    "te", "e", "n", "s")) {
+                if (stem.endsWith(suffix) && stem.length() - suffix.length() >= 3) {
+                    stem = stem.substring(0, stem.length() - suffix.length());
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return stem;
+    }
+
+    /**
+     * Product-agnostic expansion for the product-evidence layer.
+     *
+     * <p>The normal query expansion deliberately skips product-scoped aliases
+     * when the request names no product. That is right for retrieval (an alias
+     * such as {@code kopiere -> copy/move} would otherwise add both CICS and
+     * COBOL vocabulary to an unscoped query), but it hides the strongest
+     * evidence signal from product inference: the German term itself has no
+     * English postings. This method appends the English translation of every
+     * matching alias, including product-scoped ones, so ProductEvidence can test
+     * whether those translations are concentrated in one product. The returned
+     * text is used only for the statistical decision, never as the retrieval
+     * query; a non-CLEAR decision leaves the search unscoped.</p>
+     */
+    public String expandForEvidence(String query) {
+        if (query == null || query.isBlank() || !properties.getSearch().isGlossaryEnabled()) {
+            return query;
+        }
+        String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT);
+        boolean allowMorphology = ZeroHitDiagnosis.looksGerman(normalized);
+        List<String> tokens = allowMorphology ? queryTokens(normalized) : List.of();
+        StringBuilder additions = new StringBuilder();
+        Set<String> added = new HashSet<>();
+        int maxTerms = Math.max(0, properties.getSearch().getGlossaryMaxTerms());
+        for (AliasPattern entry : aliases()) {
+            if (added.size() >= maxTerms) {
+                break;
+            }
+            TermAlias alias = entry.alias();
+            if (!matchesGerman(entry, normalized, tokens, allowMorphology)) {
+                continue;
+            }
+            if (entry.englishPattern().matcher(normalized).find()) {
+                continue;
+            }
+            String english = alias.termEn().toLowerCase(Locale.ROOT);
+            if (subsumedByAdded(english, added) || !added.add(english)) {
+                continue;
+            }
+            additions.append(' ').append(alias.termEn());
+        }
+        if (additions.isEmpty()) {
+            return query;
+        }
+        return filterFunctionWords(query + additions);
     }
 
     /**
@@ -437,16 +600,32 @@ public class QueryExpander {
             return cached;
         }
         synchronized (this) {
-            if (!isStale(refreshSeconds)) {
-                return cache;
+            cached = cache;
+            if (cached != null && !isStale(refreshSeconds)) {
+                return cached;
             }
             List<AliasPattern> loaded = new ArrayList<>();
-            for (TermAlias alias : repository.findAll()) {
-                if (alias.termDe() == null || alias.termDe().isBlank()
-                        || alias.termEn() == null || alias.termEn().isBlank()) {
-                    continue;
+            try {
+                for (TermAlias alias : repository.findAll()) {
+                    if (alias.termDe() == null || alias.termDe().isBlank()
+                            || alias.termEn() == null || alias.termEn().isBlank()) {
+                        continue;
+                    }
+                    loaded.add(new AliasPattern(alias, pattern(alias.termDe()),
+                            pattern(alias.termEn()), germanStems(alias.termDe())));
                 }
-                loaded.add(new AliasPattern(alias, pattern(alias.termDe()), pattern(alias.termEn())));
+            } catch (RuntimeException e) {
+                if (cached != null) {
+                    log.warn("Query glossary reload failed ({}); keeping {} cached terms",
+                            e.getMessage(), cached.size());
+                    // Defer the next retry by one TTL so a DB outage does not
+                    // trigger a reload attempt on every single search.
+                    loadedAtNanos = System.nanoTime();
+                    return cached;
+                }
+                log.warn("Query glossary initial load failed ({}); continuing without aliases",
+                        e.getMessage());
+                return List.of();
             }
             // Longest German term first, so "buffer pool" wins over "pool"
             // when glossary-max-terms cuts the list short.
@@ -484,15 +663,23 @@ public class QueryExpander {
                 + "(?![\\p{L}\\p{N}])");
     }
 
-    private record AliasPattern(TermAlias alias, Pattern germanPattern, Pattern englishPattern) {
+    private record AliasPattern(TermAlias alias, Pattern germanPattern, Pattern englishPattern,
+            List<String> germanStems) {
     }
 
     private record CanonicalRule(String product, String canonicalTerm, List<Pattern> required,
             Pattern forbidden) {
 
         boolean appliesTo(String queryProduct, String text) {
-            if (queryProduct == null || queryProduct.isBlank()
-                    || !ProductScope.appliesToScope(product, queryProduct)) {
+            return appliesTo(queryProduct, text, false);
+        }
+
+        boolean appliesTo(String queryProduct, String text, boolean allowUnscoped) {
+            if (queryProduct == null || queryProduct.isBlank()) {
+                if (!allowUnscoped) {
+                    return false;
+                }
+            } else if (!ProductScope.appliesToScope(product, queryProduct)) {
                 return false;
             }
             if (pattern(canonicalTerm).matcher(text).find()) {

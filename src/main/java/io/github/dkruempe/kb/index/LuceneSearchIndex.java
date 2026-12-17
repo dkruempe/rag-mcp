@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Stream;
 
 import org.apache.lucene.analysis.Analyzer;
@@ -98,6 +100,13 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private static final int EVIDENCE_WINDOW = 5;
 
     /**
+     * Fixed head window for multi-product coverage. A named product missing
+     * from the first ten reachable hits is promoted into the fixed early slot,
+     * independent of the caller's requested offset/page size.
+     */
+    private static final int MULTI_PRODUCT_HEAD_WINDOW = 10;
+
+    /**
      * Self-recall asks whether a chunk's own vector returns that chunk. Exact
      * cosine ranks the chunk first (score 1.0); near-duplicate chunk text can
      * tie, so the failure mode we care about is an approximate graph miss, not
@@ -123,6 +132,13 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private final int commitIntervalDocs;
     private final int vectorDim;
     private final LuceneBoostPolicy boostPolicy;
+    /**
+     * Guards searcher acquire/use/release against the rebuild/close swap. Read
+     * operations hold the read lock for the whole searcher lifetime; rebuild
+     * and close hold the write lock while closing/swapping the index.
+     */
+    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
+    private final IndexOpenCheck openCheck;
     private volatile io.github.dkruempe.kb.search.RankingProfileResolver rankingProfiles;
 
     private Directory directory;
@@ -158,13 +174,25 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         this.rankingProfiles = resolver;
     }
 
+    /** Package-private test seam for deterministic open-failure simulation. */
+    @FunctionalInterface
+    interface IndexOpenCheck {
+        void beforeOpen(Path directory) throws IOException;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public LuceneSearchIndex(KbProperties properties) {
+        this(properties, directory -> { });
+    }
+
+    LuceneSearchIndex(KbProperties properties, IndexOpenCheck openCheck) {
         this.properties = properties;
         this.path = Path.of(properties.getIndex().getPath()).toAbsolutePath().normalize();
         this.analyzer = createAnalyzer();
         this.commitIntervalDocs = Math.max(100, properties.getIndex().getCommitIntervalDocs());
         this.vectorDim = Math.max(1, properties.getEmbedding().getDim());
         this.boostPolicy = new LuceneBoostPolicy(properties);
+        this.openCheck = openCheck == null ? directory -> { } : openCheck;
         try {
             open();
         } catch (IOException e) {
@@ -175,6 +203,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     @Override
     public synchronized void indexChunks(List<IndexedChunk> chunks) throws IOException {
+        if (writer == null) {
+            throw new IOException("Lucene index is closed");
+        }
         for (IndexedChunk chunk : chunks) {
             validateVectors(chunk);
             writer.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
@@ -202,6 +233,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     @Override
     public synchronized void deleteDocument(long docId) throws IOException {
+        if (writer == null) {
+            throw new IOException("Lucene index is closed");
+        }
         writer.deleteDocuments(new Term(LuceneFields.DOC_ID, Long.toString(docId)));
         uncommittedWrites++;
     }
@@ -217,8 +251,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             return;
         }
         writer.commit();
-        searcherManager.maybeRefreshBlocking();
-        generation.incrementAndGet();
+        if (searcherManager != null) {
+            searcherManager.maybeRefreshBlocking();
+            generation.incrementAndGet();
+        }
         uncommittedWrites = 0;
     }
 
@@ -249,39 +285,49 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     public SearchOutcome search(SearchRequest request, float[] queryVector,
             io.github.dkruempe.kb.search.TableIntent.Decision tableIntent,
             io.github.dkruempe.kb.search.EffectiveProductProfile override) throws IOException {
-        IndexSearcher searcher = searcherManager.acquire();
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            io.github.dkruempe.kb.search.EffectiveProductProfile effective = override != null
-                    ? override
-                    : rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
-            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties, effective);
-            boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
-            String mode = effectiveMode(request.mode(), vectorUsable);
-            String requestedMode = request.mode() == null
-                    ? "keyword"
-                    : request.mode().strip().toLowerCase(Locale.ROOT);
-            if (!vectorUsable && ("hybrid".equals(requestedMode) || "deep".equals(requestedMode)
-                    || "vector".equals(requestedMode))
-                    && !vectorFallbackLogged) {
-                vectorFallbackLogged = true;
-                log.warn("Search mode '{}' requested but no query vector is available "
-                        + "(embedding model missing or not loaded); using keyword", requestedMode);
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                throw new IOException("Lucene index is closed");
             }
+            IndexSearcher searcher = manager.acquire();
             try {
-                return switch (mode) {
-                    case "vector" -> vectorOnly(searcher, request, queryVector, queries);
-                    case "hybrid" -> hybrid(searcher, request, queryVector, queries,
-                            tableIntent);
-                    default -> keywordOnly(searcher, request, queries);
-                };
-            } catch (IllegalArgumentException e) {
-                // Upgrade path: an index built before vectors existed, or a model
-                // with a different dimension. Keyword still works; rebuild fixes it.
-                log.warn("Vector search unavailable ({}); falling back to keyword", e.getMessage());
-                return keywordOnly(searcher, request, queries);
+                io.github.dkruempe.kb.search.EffectiveProductProfile effective = override != null
+                        ? override
+                        : rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
+                LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties, effective);
+                boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
+                String mode = effectiveMode(request.mode(), vectorUsable);
+                String requestedMode = request.mode() == null
+                        ? "keyword"
+                        : request.mode().strip().toLowerCase(Locale.ROOT);
+                if (!vectorUsable && ("hybrid".equals(requestedMode) || "deep".equals(requestedMode)
+                        || "vector".equals(requestedMode))
+                        && !vectorFallbackLogged) {
+                    vectorFallbackLogged = true;
+                    log.warn("Search mode '{}' requested but no query vector is available "
+                            + "(embedding model missing or not loaded); using keyword", requestedMode);
+                }
+                try {
+                    return switch (mode) {
+                        case "vector" -> vectorOnly(searcher, request, queryVector, queries);
+                        case "hybrid" -> hybrid(searcher, request, queryVector, queries,
+                                tableIntent);
+                        default -> keywordOnly(searcher, request, queries);
+                    };
+                } catch (IllegalArgumentException e) {
+                    // Upgrade path: an index built before vectors existed, or a model
+                    // with a different dimension. Keyword still works; rebuild fixes it.
+                    log.warn("Vector search unavailable ({}); falling back to keyword", e.getMessage());
+                    return keywordOnly(searcher, request, queries);
+                }
+            } finally {
+                manager.release(searcher);
             }
         } finally {
-            searcherManager.release(searcher);
+            readLock.unlock();
         }
     }
 
@@ -580,6 +626,16 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product())
                 || (unscoped && properties.getSearch().isUnscopedHeadingRerank()
                         && !hasNonIbmSignal(request.query()));
+        boolean unscopedHeadingTokenRerank = unscoped
+                && properties.getSearch().isUnscopedHeadingTokenRerankEnabled()
+                && !io.github.dkruempe.kb.search.ZeroHitDiagnosis.looksGerman(
+                        request.query());
+        boolean postgresHeadingTokenRerank =
+                properties.getSearch().isPostgresHeadingTokenRerankEnabled()
+                && unscoped
+                && !io.github.dkruempe.kb.search.ZeroHitDiagnosis.looksGerman(
+                        request.query());
+        boolean headingTokenIbm = ibmScope || unscopedHeadingTokenRerank;
         io.github.dkruempe.kb.search.EffectiveProductProfile effective =
                 queries.effectiveProfile();
         boolean headingTokens = effective == null
@@ -587,7 +643,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 || effective.profile().getHeadingTokenRerank();
         // Query tokenisation, stemming and identifier detection are the same for
         // every candidate; do them once, not ~93 times.
-        HeadingTokenRerank.QueryContext headingQuery = ibmScope && headingTokens
+        HeadingTokenRerank.QueryContext headingQuery =
+                (headingTokenIbm || postgresHeadingTokenRerank) && headingTokens
                 ? HeadingTokenRerank.prepareQuery(request.query(), !identifiers.isEmpty())
                 : null;
         // Heading signal: exact cosine between the query and the stored heading
@@ -673,7 +730,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                         candidate.document().get(LuceneFields.HEADING_PATH),
                         properties.getSearch().isIdentifierBoost(),
                         properties.getSearch().getHeadingTokenBoost(),
-                        properties.getSearch().isHeadingTokenLeafOnly());
+                        properties.getSearch().isHeadingTokenLeafOnly(),
+                        postgresHeadingTokenRerank,
+                        properties.getSearch().isCicsIdentifierHeadingRerankEnabled(),
+                        headingTokenIbm);
             }
             if (applyHeadingBoost && candidate != null
                     && isIbmProduct(candidate.document().get(LuceneFields.PRODUCT))) {
@@ -704,20 +764,24 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                         anchorChunks.contains(candidate.chunkId())));
             }
         }
-        // The page only needs max(retrievalSize, evidence window) selections:
-        // greedy MMR is prefix-stable, so the first N selections equal the first
-        // N of the full run. total_matches still reports the full reachable
-        // order, counted exactly (bounded by MAX_RESULTS) instead of selecting
-        // up to 200 chunks. Only the requested window gets snippets.
+        // The page only needs max(retrievalSize, evidence window) selections,
+        // except multi-product promotion which must see the full reachable
+        // ranking so its head slot and duplicate removal do not depend on the
+        // requested page. total_matches still reports the exact reachable
+        // count (bounded by MAX_RESULTS).
         double mmrLambda = effective != null && effective.profile().getMmrLambda() != null
                 ? effective.profile().getMmrLambda()
                 : properties.getSearch().getMmrLambda();
         int maxChunksPerDoc = maxChunksPerDoc(request, queries.effectiveProfile());
-        int selectionLimit = Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
+        List<String> promotionProducts = multiProductHeadProducts(request);
+        int selectionLimit = promotionProducts.size() > 1
+                ? SearchRequest.MAX_RESULTS
+                : Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
         MmrDiversifier.Selection selection = MmrDiversifier.selectWithReachable(
                 mmrCandidates, mmrLambda, maxChunksPerDoc, selectionLimit);
+        List<Long> diversified = ensureMultiProductHead(promotionProducts,
+                selection.chunkIds(), reranked, byChunkId);
         long totalMatches = selection.reachableCount();
-        List<Long> diversified = selection.chunkIds();
         int window = (int) Math.min(diversified.size(), request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
@@ -743,6 +807,105 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     /**
+     * Products whose coverage the head promotion must guarantee, or an empty
+     * list when promotion is disabled, the request is explicitly scoped, or
+     * fewer than two products are involved. Computing it before selection lets
+     * the hybrid path select the full reachable ranking only when promotion can
+     * actually reorder it.
+     */
+    private List<String> multiProductHeadProducts(SearchRequest request) {
+        if (!properties.getSearch().isMultiProductScopeEnabled()
+                || (request.product() != null && !request.product().isBlank())) {
+            return List.of();
+        }
+        List<String> products = new ArrayList<>(
+                ProductScope.detectProducts(request.query()));
+        if (products.isEmpty() && properties.getSearch().isEvidenceProductDiversityEnabled()) {
+            io.github.dkruempe.kb.search.ProductEvidence.Decision decision =
+                    evidenceDecision(request);
+            if (decision != null && (decision.strength()
+                    == io.github.dkruempe.kb.search.ProductEvidence.Strength.WEAK
+                    || decision.strength()
+                            == io.github.dkruempe.kb.search.ProductEvidence.Strength.AMBIGUOUS)) {
+                int topN = Math.max(1,
+                        properties.getSearch().getEvidenceProductDiversityTopN());
+                int added = 0;
+                for (io.github.dkruempe.kb.search.ProductEvidence.ProductScore score
+                        : decision.scores()) {
+                    if (added >= topN) {
+                        break;
+                    }
+                    if (score.product() != null && !products.contains(score.product())) {
+                        products.add(score.product());
+                        added++;
+                    }
+                }
+            }
+        }
+        return List.copyOf(products);
+    }
+
+    /**
+     * When a query explicitly names several products, the fused head must not
+     * be monopolised by one corpus. The full reachable ranking is stable across
+     * offsets and top_k; promotion is applied to that full order before any
+     * page is sliced. For every named product missing from the fixed top-10
+     * head, its best-scoring reachable candidate is moved into a fixed early
+     * slot (rank 3/4), removing its later occurrence so no duplicate or gap is
+     * introduced. The selection already respects the per-document cap.
+     */
+    private List<Long> ensureMultiProductHead(List<String> products, List<Long> selected,
+            Map<Long, Double> scores, Map<Long, Candidate> byChunkId) {
+        if (products.size() <= 1 || selected.size() <= 1) {
+            return selected;
+        }
+        List<Long> ordered = new ArrayList<>(selected);
+        int insertionBase = Math.min(2, Math.max(0, ordered.size() - 1));
+        int slot = 0;
+        for (String product : products) {
+            List<String> values = ProductScope.filterValues(product);
+            int head = Math.min(MULTI_PRODUCT_HEAD_WINDOW, ordered.size());
+            boolean present = false;
+            for (int index = 0; index < head; index++) {
+                Candidate candidate = byChunkId.get(ordered.get(index));
+                if (candidate != null && values.contains(ProductScope.normalize(
+                        candidate.document().get(LuceneFields.PRODUCT)))) {
+                    present = true;
+                    break;
+                }
+            }
+            if (present) {
+                continue;
+            }
+            Long bestChunk = null;
+            double bestScore = Double.NEGATIVE_INFINITY;
+            for (Long chunkId : ordered) {
+                Candidate candidate = byChunkId.get(chunkId);
+                Double score = scores.get(chunkId);
+                if (candidate == null || score == null || score <= bestScore
+                        || !values.contains(ProductScope.normalize(
+                                candidate.document().get(LuceneFields.PRODUCT)))) {
+                    continue;
+                }
+                bestChunk = chunkId;
+                bestScore = score;
+            }
+            if (bestChunk == null) {
+                continue;
+            }
+            int existingIndex = ordered.indexOf(bestChunk);
+            if (existingIndex < 0 || existingIndex < head) {
+                continue;
+            }
+            ordered.remove(existingIndex);
+            int position = Math.min(insertionBase + slot, head - 1);
+            ordered.add(Math.min(position, ordered.size()), bestChunk);
+            slot++;
+        }
+        return List.copyOf(ordered);
+    }
+
+    /**
      * Experimental soft product boost for unscoped WEAK/AMBIGUOUS evidence.
      * The top-N evidence products multiply candidate scores by
      * {@code 1 + weight * normalizedScore}; it never filters and defaults off.
@@ -753,9 +916,43 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (!(weight > 0.0) || (request.product() != null && !request.product().isBlank())) {
             return;
         }
+        io.github.dkruempe.kb.search.ProductEvidence.Decision decision =
+                evidenceDecision(request);
+        if (decision == null
+                || (decision.strength()
+                        != io.github.dkruempe.kb.search.ProductEvidence.Strength.WEAK
+                    && decision.strength()
+                            != io.github.dkruempe.kb.search.ProductEvidence.Strength.AMBIGUOUS)) {
+            return;
+        }
+        int topN = Math.max(1, properties.getSearch().getEvidenceSoftBoostTopN());
+        List<io.github.dkruempe.kb.search.ProductEvidence.ProductScore> top =
+                decision.scores().stream().limit(topN).toList();
+        if (top.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null) {
+                continue;
+            }
+            String product = candidate.document().get(LuceneFields.PRODUCT);
+            for (io.github.dkruempe.kb.search.ProductEvidence.ProductScore score : top) {
+                if (ProductScope.appliesToScope(score.product(), product)) {
+                    double multiplier = 1.0 + weight * score.score();
+                    entry.setValue(entry.getValue() * multiplier);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** ProductEvidence for the effective query, or null when unavailable. */
+    private io.github.dkruempe.kb.search.ProductEvidence.Decision evidenceDecision(
+            SearchRequest request) {
         List<String> tokens = new ArrayList<>(Answerability.contentTokens(request.query()));
         if (tokens.isEmpty()) {
-            return;
+            return null;
         }
         try {
             double headingWeight = properties.getSearch().getProductEvidenceHeadingWeight();
@@ -770,36 +967,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                             properties.getSearch().getProductEvidenceMinCoverage(),
                             properties.getSearch().getProductEvidenceSmoothingDocs(),
                             properties.getSearch().getProductEvidenceMaxDocFreqRatio());
-            io.github.dkruempe.kb.search.ProductEvidence.Decision decision =
-                    io.github.dkruempe.kb.search.ProductEvidence.analyze(null, tokens, stats,
-                            config, headingWeight);
-            if (decision.strength() != io.github.dkruempe.kb.search.ProductEvidence.Strength.WEAK
-                    && decision.strength()
-                            != io.github.dkruempe.kb.search.ProductEvidence.Strength.AMBIGUOUS) {
-                return;
-            }
-            int topN = Math.max(1, properties.getSearch().getEvidenceSoftBoostTopN());
-            List<io.github.dkruempe.kb.search.ProductEvidence.ProductScore> top =
-                    decision.scores().stream().limit(topN).toList();
-            if (top.isEmpty()) {
-                return;
-            }
-            for (Map.Entry<Long, Double> entry : scores.entrySet()) {
-                Candidate candidate = byChunkId.get(entry.getKey());
-                if (candidate == null) {
-                    continue;
-                }
-                String product = candidate.document().get(LuceneFields.PRODUCT);
-                for (io.github.dkruempe.kb.search.ProductEvidence.ProductScore score : top) {
-                    if (ProductScope.appliesToScope(score.product(), product)) {
-                        double multiplier = 1.0 + weight * score.score();
-                        entry.setValue(entry.getValue() * multiplier);
-                        break;
-                    }
-                }
-            }
+            return io.github.dkruempe.kb.search.ProductEvidence.analyze(null, tokens, stats,
+                    config, headingWeight);
         } catch (IOException | RuntimeException e) {
-            log.debug("Evidence soft boost unavailable: {}", e.getMessage());
+            log.debug("Evidence decision unavailable: {}", e.getMessage());
+            return null;
         }
     }
 
@@ -1145,13 +1317,23 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     @Override
     public IndexStats stats() throws IOException {
-        IndexSearcher searcher = searcherManager.acquire();
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            return new IndexStats(
-                    searcher.getIndexReader().numDocs(),
-                    searcher.getIndexReader().leaves().size());
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                throw new IOException("Lucene index is closed");
+            }
+            IndexSearcher searcher = manager.acquire();
+            try {
+                return new IndexStats(
+                        searcher.getIndexReader().numDocs(),
+                        searcher.getIndexReader().leaves().size());
+            } finally {
+                manager.release(searcher);
+            }
         } finally {
-            searcherManager.release(searcher);
+            readLock.unlock();
         }
     }
 
@@ -1174,8 +1356,27 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             return AnnRecall.DISABLED;
         }
         long started = System.nanoTime();
-        IndexSearcher searcher = searcherManager.acquire();
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                throw new IOException("Lucene index is closed");
+            }
+            IndexSearcher searcher = manager.acquire();
+            try {
+                return annSelfRecall(searcher, samples, started);
+            } finally {
+                manager.release(searcher);
+            }
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    private AnnRecall annSelfRecall(IndexSearcher searcher, int samples, long started)
+            throws IOException {
+        {
             List<LeafReaderContext> leaves = searcher.getIndexReader().leaves();
             FloatVectorValues[] vectorLeaves = new FloatVectorValues[leaves.size()];
             org.apache.lucene.util.Bits[] liveDocsByLeaf =
@@ -1250,8 +1451,6 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             return new AnnRecall(completed, hits,
                     round4((double) hits / completed),
                     round4(interval.low()), round4(interval.high()), durationMs, "measured");
-        } finally {
-            searcherManager.release(searcher);
         }
     }
 
@@ -1285,35 +1484,45 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (tokens == null || tokens.isEmpty()) {
             return List.of();
         }
-        IndexSearcher searcher;
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            searcher = searcherManager.acquire();
-        } catch (IOException e) {
-            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
-            return List.of();
-        }
-        try {
-            Map<String, Integer> frequencies = new LinkedHashMap<>();
-            for (String token : tokens) {
-                if (token == null || token.isBlank()) {
-                    continue;
-                }
-                String folded = bodyTerm(token);
-                if (folded.length() < 2) {
-                    continue;
-                }
-                String prefix = folded.substring(0, 2);
-                collectVocabulary(searcher.getIndexReader(), LuceneFields.TITLE, prefix,
-                        folded.length(), frequencies);
-                collectVocabulary(searcher.getIndexReader(), LuceneFields.HEADING_PATH, prefix,
-                        folded.length(), frequencies);
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                return List.of();
             }
-            return List.copyOf(frequencies.keySet());
-        } catch (IOException e) {
-            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
-            return List.of();
+            IndexSearcher searcher;
+            try {
+                searcher = manager.acquire();
+            } catch (IOException e) {
+                log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+                return List.of();
+            }
+            try {
+                Map<String, Integer> frequencies = new LinkedHashMap<>();
+                for (String token : tokens) {
+                    if (token == null || token.isBlank()) {
+                        continue;
+                    }
+                    String folded = bodyTerm(token);
+                    if (folded.length() < 2) {
+                        continue;
+                    }
+                    String prefix = folded.substring(0, 2);
+                    collectVocabulary(searcher.getIndexReader(), LuceneFields.TITLE, prefix,
+                            folded.length(), frequencies);
+                    collectVocabulary(searcher.getIndexReader(), LuceneFields.HEADING_PATH, prefix,
+                            folded.length(), frequencies);
+                }
+                return List.copyOf(frequencies.keySet());
+            } catch (IOException e) {
+                log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+                return List.of();
+            } finally {
+                releaseQuietly(manager, searcher);
+            }
         } finally {
-            releaseQuietly(searcher);
+            readLock.unlock();
         }
     }
 
@@ -1344,23 +1553,33 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (term == null || term.isBlank()) {
             return 0;
         }
-        IndexSearcher searcher;
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            searcher = searcherManager.acquire();
-        } catch (IOException e) {
-            log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
-            return 0;
-        }
-        try {
-            IndexReader reader = searcher.getIndexReader();
-            String folded = bodyTerm(term);
-            return reader.docFreq(new Term(LuceneFields.TITLE, folded))
-                    + reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded));
-        } catch (IOException e) {
-            log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
-            return 0;
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                return 0;
+            }
+            IndexSearcher searcher;
+            try {
+                searcher = manager.acquire();
+            } catch (IOException e) {
+                log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
+                return 0;
+            }
+            try {
+                IndexReader reader = searcher.getIndexReader();
+                String folded = bodyTerm(term);
+                return reader.docFreq(new Term(LuceneFields.TITLE, folded))
+                        + reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded));
+            } catch (IOException e) {
+                log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
+                return 0;
+            } finally {
+                releaseQuietly(manager, searcher);
+            }
         } finally {
-            releaseQuietly(searcher);
+            readLock.unlock();
         }
     }
 
@@ -1373,30 +1592,40 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (term == null || term.isBlank()) {
             return true;
         }
-        IndexSearcher searcher;
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            searcher = searcherManager.acquire();
-        } catch (IOException e) {
-            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
-            return true;
-        }
-        try {
-            String folded = bodyTerm(term);
-            IndexReader reader = searcher.getIndexReader();
-            return reader.docFreq(new Term(LuceneFields.TITLE, folded)) > 0
-                    || reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded)) > 0
-                    || reader.docFreq(new Term(LuceneFields.BODY, folded)) > 0;
-        } catch (IOException e) {
-            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
-            return true;
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                return true;
+            }
+            IndexSearcher searcher;
+            try {
+                searcher = manager.acquire();
+            } catch (IOException e) {
+                log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+                return true;
+            }
+            try {
+                String folded = bodyTerm(term);
+                IndexReader reader = searcher.getIndexReader();
+                return reader.docFreq(new Term(LuceneFields.TITLE, folded)) > 0
+                        || reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded)) > 0
+                        || reader.docFreq(new Term(LuceneFields.BODY, folded)) > 0;
+            } catch (IOException e) {
+                log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+                return true;
+            } finally {
+                releaseQuietly(manager, searcher);
+            }
         } finally {
-            releaseQuietly(searcher);
+            readLock.unlock();
         }
     }
 
-    private void releaseQuietly(IndexSearcher searcher) {
+    private void releaseQuietly(SearcherManager manager, IndexSearcher searcher) {
         try {
-            searcherManager.release(searcher);
+            manager.release(searcher);
         } catch (IOException e) {
             log.debug("Could not release vocabulary searcher: {}", e.getMessage());
         }
@@ -1412,26 +1641,36 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (tokens == null || tokens.isEmpty()) {
             return TermStats.UNAVAILABLE;
         }
-        IndexSearcher searcher = searcherManager.acquire();
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            int docCount = searcher.getIndexReader().numDocs();
-            Map<String, Integer> frequencies = new LinkedHashMap<>();
-            for (String token : tokens) {
-                if (token == null || token.isBlank()) {
-                    continue;
-                }
-                String term = bodyTerm(token);
-                if (term.isEmpty()
-                        || term.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
-                    frequencies.put(token, 0);
-                    continue;
-                }
-                frequencies.put(token,
-                        searcher.getIndexReader().docFreq(new Term(LuceneFields.BODY, term)));
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                throw new IOException("Lucene index is closed");
             }
-            return new TermStats(docCount, frequencies);
+            IndexSearcher searcher = manager.acquire();
+            try {
+                int docCount = searcher.getIndexReader().numDocs();
+                Map<String, Integer> frequencies = new LinkedHashMap<>();
+                for (String token : tokens) {
+                    if (token == null || token.isBlank()) {
+                        continue;
+                    }
+                    String term = bodyTerm(token);
+                    if (term.isEmpty()
+                            || term.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+                        frequencies.put(token, 0);
+                        continue;
+                    }
+                    frequencies.put(token,
+                            searcher.getIndexReader().docFreq(new Term(LuceneFields.BODY, term)));
+                }
+                return new TermStats(docCount, frequencies);
+            } finally {
+                manager.release(searcher);
+            }
         } finally {
-            searcherManager.release(searcher);
+            readLock.unlock();
         }
     }
 
@@ -1460,9 +1699,24 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // while the searcher is held. A refresh that publishes a new searcher
         // between the two reads is retried, so stale statistics can never be
         // cached under a newer generation (or returned for a newer snapshot).
+        Lock readLock = lifecycleLock.readLock();
+        readLock.lock();
+        try {
+            SearcherManager manager = searcherManager;
+            if (manager == null) {
+                throw new IOException("Lucene index is closed");
+            }
+            return productTermStats(manager, tokens, includeHeading);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    private ProductTermStats productTermStats(SearcherManager manager,
+            java.util.Collection<String> tokens, boolean includeHeading) throws IOException {
         for (int attempt = 0; attempt < 3; attempt++) {
             long current = generation.get();
-            IndexSearcher searcher = searcherManager.acquire();
+            IndexSearcher searcher = manager.acquire();
             try {
                 if (generation.get() != current) {
                     continue;
@@ -1550,7 +1804,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 return new ProductTermStats(reader.numDocs(), productDocs, frequencies,
                         headingFrequencies);
             } finally {
-                searcherManager.release(searcher);
+                manager.release(searcher);
             }
         }
         return ProductTermStats.UNAVAILABLE;
@@ -1677,12 +1931,57 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             tempWriter.commit();
         }
 
-        closeInternal();
-        move(path, oldPath);
-        move(newPath, path);
-        deleteRecursively(oldPath);
-        open();
-        log.info("Lucene index rebuild complete ({} chunks)", stats().chunkCount());
+        Lock writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            closeInternal();
+            boolean oldMoved = false;
+            boolean newMoved = false;
+            try {
+                move(path, oldPath);
+                oldMoved = true;
+                move(newPath, path);
+                newMoved = true;
+                open();
+            } catch (IOException | RuntimeException e) {
+                restoreAfterFailedSwap(oldPath, oldMoved, newMoved, e);
+                throw e;
+            }
+            try {
+                deleteRecursively(oldPath);
+            } catch (IOException e) {
+                log.warn("Could not remove previous Lucene index at {}: {}", oldPath,
+                        e.getMessage());
+            }
+            log.info("Lucene index rebuild complete ({} chunks)", stats().chunkCount());
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    /**
+     * Best-effort rollback when swapping in a freshly built index fails. The
+     * previous directory is moved back and reopened, so a failed rebuild leaves
+     * the old index searchable instead of leaving the reader without an index.
+     */
+    private void restoreAfterFailedSwap(Path oldPath, boolean oldMoved, boolean newMoved,
+            Exception failure) {
+        try {
+            closeInternal();
+            if (newMoved || (oldMoved && Files.exists(path))) {
+                deleteRecursively(path);
+            }
+            if (oldMoved && Files.exists(oldPath)) {
+                move(oldPath, path);
+            }
+            open();
+            log.warn("Lucene rebuild failed; restored the previous index: {}",
+                    failure.getMessage());
+        } catch (IOException | RuntimeException restoreError) {
+            log.error("Lucene rebuild failed and the previous index could not be restored",
+                    restoreError);
+            failure.addSuppressed(restoreError);
+        }
     }
 
     private static void move(Path from, Path to) throws IOException {
@@ -1706,28 +2005,92 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private void open() throws IOException {
         Files.createDirectories(path);
-        directory = FSDirectory.open(path);
-        writer = new IndexWriter(directory, writerConfig());
-        searcherManager = new SearcherManager(writer, null);
-        searcherManager.maybeRefreshBlocking();
+        openCheck.beforeOpen(path);
+        Directory openedDirectory = null;
+        IndexWriter openedWriter = null;
+        SearcherManager openedManager = null;
+        try {
+            openedDirectory = FSDirectory.open(path);
+            openedWriter = new IndexWriter(openedDirectory, writerConfig());
+            openedManager = new SearcherManager(openedWriter, null);
+            openedManager.maybeRefreshBlocking();
+        } catch (IOException | RuntimeException e) {
+            closeQuietly(openedManager, openedWriter, openedDirectory, e);
+            throw e;
+        }
+        directory = openedDirectory;
+        writer = openedWriter;
+        searcherManager = openedManager;
         // The initial open publishes generation 1; every later refresh advances it.
         generation.incrementAndGet();
         uncommittedWrites = 0;
     }
 
+    private static void closeQuietly(SearcherManager manager, IndexWriter indexWriter,
+            Directory indexDirectory, Exception failure) {
+        if (manager != null) {
+            try {
+                manager.close();
+            } catch (IOException e) {
+                failure.addSuppressed(e);
+            }
+        }
+        if (indexWriter != null) {
+            try {
+                indexWriter.close();
+            } catch (IOException e) {
+                failure.addSuppressed(e);
+            }
+        }
+        if (indexDirectory != null) {
+            try {
+                indexDirectory.close();
+            } catch (IOException e) {
+                failure.addSuppressed(e);
+            }
+        }
+    }
+
     private void closeInternal() throws IOException {
-        if (searcherManager != null) {
-            searcherManager.close();
-            searcherManager = null;
+        SearcherManager manager = searcherManager;
+        IndexWriter indexWriter = writer;
+        Directory indexDirectory = directory;
+        searcherManager = null;
+        writer = null;
+        directory = null;
+        IOException failure = null;
+        if (manager != null) {
+            try {
+                manager.close();
+            } catch (IOException e) {
+                failure = e;
+            }
         }
-        if (writer != null) {
-            writer.close();
-            writer = null;
+        if (indexWriter != null) {
+            try {
+                indexWriter.close();
+            } catch (IOException e) {
+                failure = addCloseFailure(failure, e);
+            }
         }
-        if (directory != null) {
-            directory.close();
-            directory = null;
+        if (indexDirectory != null) {
+            try {
+                indexDirectory.close();
+            } catch (IOException e) {
+                failure = addCloseFailure(failure, e);
+            }
         }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    private static IOException addCloseFailure(IOException current, IOException next) {
+        if (current == null) {
+            return next;
+        }
+        current.addSuppressed(next);
+        return current;
     }
 
     private IndexWriterConfig writerConfig() {
@@ -1758,7 +2121,13 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     @Override
     public synchronized void close() throws IOException {
-        closeInternal();
+        Lock writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            closeInternal();
+        } finally {
+            writeLock.unlock();
+        }
     }
 
     private record Candidate(long chunkId, long docId, Document document, ScoreDoc scoreDoc,

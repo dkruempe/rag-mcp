@@ -12,9 +12,11 @@ import io.github.dkruempe.kb.domain.SearchResult;
  * <p>Each sub-question gets its own scoped retrieval, its own verdict and its
  * own references. The aggregate is only {@code complete} when the primary
  * question is answerable <em>and</em> every sub-question is answerable; partial
- * evidence is reported as partial, never as a full answer. This is the single
- * place that decides that, so the MCP response, the follow-up suggestions and
- * any later synthesis see the same coverage state.</p>
+ * evidence is reported as partial, never as a full answer. {@code covered}
+ * counts answerable sub-questions, while {@code withHits} separately records
+ * sub-questions that merely returned references. This is the single place that
+ * decides coverage state, so the MCP response, follow-up suggestions and any
+ * later synthesis agree.</p>
  */
 public final class MultiProductEvidence {
 
@@ -43,14 +45,17 @@ public final class MultiProductEvidence {
 
     /**
      * @param complete         every sub-question and the primary question are answerable
-     * @param covered          sub-questions with at least one reference
+     * @param covered          sub-questions with an answerable verdict (not merely hits)
      * @param total            sub-questions evaluated
      * @param missingProducts  sub-questions without answerable evidence
      * @param status           {@link #STATUS_COMPLETE}, {@link #STATUS_PARTIAL} or
      *                         {@link #STATUS_INSUFFICIENT}
+     * @param primaryAnswerable whether the primary question itself is answerable
+     * @param withHits         sub-questions with at least one reference, answerable or not
      */
     public record Aggregate(boolean complete, int covered, int total,
-            List<String> missingProducts, List<SubEvidence> subQuestions, String status) {
+            List<String> missingProducts, List<SubEvidence> subQuestions, String status,
+            boolean primaryAnswerable, int withHits) {
 
         public Aggregate {
             missingProducts = missingProducts == null ? List.of()
@@ -58,10 +63,30 @@ public final class MultiProductEvidence {
             subQuestions = subQuestions == null ? List.of() : List.copyOf(subQuestions);
         }
 
-        /** True when at least one sub-question has evidence but the answer is not complete. */
-        public boolean partial() {
-            return !complete && covered > 0;
+        /** Compatibility constructor for callers that predate the diagnostic fields. */
+        public Aggregate(boolean complete, int covered, int total,
+                List<String> missingProducts, List<SubEvidence> subQuestions, String status) {
+            this(complete, covered, total, missingProducts, subQuestions, status, false,
+                    countWithHits(subQuestions));
         }
+
+        /** True when some answerable evidence exists but the answer is not complete. */
+        public boolean partial() {
+            return !complete && (primaryAnswerable || covered > 0);
+        }
+    }
+
+    private static int countWithHits(List<SubEvidence> subQuestions) {
+        if (subQuestions == null) {
+            return 0;
+        }
+        int count = 0;
+        for (SubEvidence sub : subQuestions) {
+            if (sub != null && sub.hasEvidence()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private MultiProductEvidence() {
@@ -93,11 +118,14 @@ public final class MultiProductEvidence {
         List<SubEvidence> subs = subQuestions == null ? List.of() : List.copyOf(subQuestions);
         List<String> missing = new ArrayList<>();
         int covered = 0;
+        int withHits = 0;
         for (SubEvidence sub : subs) {
             if (sub.hasEvidence()) {
-                covered++;
+                withHits++;
             }
-            if (!sub.answerable()) {
+            if (sub.answerable()) {
+                covered++;
+            } else {
                 missing.add(sub.product());
             }
         }
@@ -105,11 +133,12 @@ public final class MultiProductEvidence {
         String status;
         if (complete) {
             status = STATUS_COMPLETE;
-        } else if (covered > 0) {
+        } else if (primaryAnswerable || covered > 0) {
             status = STATUS_PARTIAL;
         } else {
             status = STATUS_INSUFFICIENT;
         }
-        return new Aggregate(complete, covered, subs.size(), missing, subs, status);
+        return new Aggregate(complete, covered, subs.size(), missing, subs, status,
+                primaryAnswerable, withHits);
     }
 }

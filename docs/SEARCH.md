@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-16
 supersedes: []
 ---
 
@@ -207,17 +207,29 @@ in the page-wise viewer; the complete PDF stays reachable under `/document/{docI
 
 `kb_search` returns `answerable`, `confidence`, `answerability_reason` and the
 stable `answerability_status` (`answerable`, `no_match`, `insufficient_evidence`,
-`query_too_generic`, `offset_exhausted`). Reasons additionally include
-`identifier_absent`, `entity_absent`, `product_mismatch` and
-`query_too_generic`; a refusal whose evidence shares no query term reports
-`no_match`, not `insufficient_evidence`.
-The `confidence` scalar is the score the decision was actually compared
-against. It is **not** replaced by an IDF view for display: doing that made a
-refusal with zero coverage report 100 % and a positive German verdict 48 %
-report 22 %. `coverage_v1` remains available separately.
+`query_too_generic`, `offset_exhausted`, `conflicting_evidence`; multi-product MCP
+responses additionally use `partial_evidence`). Reasons additionally include
+`identifier_absent`, `entity_absent`, `product_mismatch`, `low_coverage`,
+`multi_product_partial` and `multi_product_insufficient`. `no_match` is reserved for a
+genuinely empty result set; when passages were retrieved but share too little of the
+question's vocabulary the reason stays `low_coverage` and the status is
+`insufficient_evidence`, so status and reason never contradict each other.
 
-The verdict is a property of the **query plus the evidence of the first five
-reachable hits**, independent of `top_k` and `offset`. Only a page that is
+`conflicting_evidence` downgrades an otherwise answerable verdict when two passages state
+different values for the same entity within the same product/version scope. Conflicts
+across products or versions remain legitimate context differences and do not downgrade
+the verdict. A multi-product question is split into per-product sub-questions; if at
+least one product has answerable evidence but not all do, the MCP aggregate reports
+`partial_evidence` with `answerable=false`, `primary_answerable=false`,
+`sub_questions_with_hits` and `missing_sub_questions` — partial evidence is never a
+complete answer.
+
+The verdict is a property of the **query plus the reachable evidence head**, independent
+of `top_k` and `offset`: retrieval always keeps a fixed head of at least the first ten
+reachable hits with full bodies for the gate. Coverage uses the first five reachable
+hits; strict entity checks use the full bodies of those five plus the snippets of the
+ten-hit head; the product-mismatch override reads the product-bearing hits in the
+five-hit window of the reachable ranked head, not the requested page. Only a page that is
 empty solely because of `offset` returns `answerable=false`, `confidence=0` and the
 message "Offset is past the last hit; start at offset 0 or lower the offset." —
 not the filter advice. The signal deliberately uses
@@ -230,15 +242,17 @@ coverage_v1 = 0.6 · coverage(Top-1) + 0.4 · coverage(Top-5)
 answerable  = identifier_anchored || coverage_v1 >= 0.55
 ```
 
-`confidence` is the reported evidence value (`evidence_confidence` is the same value).
-Under the `strict` rule with available term statistics it is IDF-weighted
-(`confidence_basis: "idf_coverage"`, `0.6 · idfCoverageTop1 + 0.4 · idfCoverageTop5`);
-otherwise it stays the old scalar (`confidence_basis: "term_coverage_v1"`).
-`coverage_v1` is always returned in addition, so that the old value stays visible.
-The `answerable` decision still depends only on the existing gate — an
-`answerable=true` with low `confidence` is therefore allowed and not an error.
-If the statistics fail in the strict path, `confidence = coverage_v1` and the basis is
-`term_coverage_v1` (documented fallback, not a silent alternative).
+`confidence` is the reported evidence value (`evidence_confidence` is the same value) —
+the scalar the decision was actually compared against. Its basis is reported in
+`confidence_basis`: `term_coverage_v1` for the unweighted v1/mixed/strict scalar,
+`identifier_anchor` when an exact identifier anchor decided the verdict, and
+`calibrated_probability` under the calibrated rule. The scalar is never swapped for an
+IDF view in the reported field; `coverage_v1` is always returned in addition, and
+IDF-weighted feature values stay diagnostics for v2/calibrated. The `answerable` decision
+still depends only on the active gate — an `answerable=true` with low `confidence` is
+therefore allowed and not an error. If the calibrated rule has no usable model the
+response carries `answerability_calibration_degraded: true` and falls back to v1
+(documented fallback, not a silent alternative).
 
 Technical capitalisation: For `cobol`, `cics`, `jcl` and `db2`/`db2-luw`/`db2-zos`
 an upper-case query token such as `WHEN`, which is otherwise a stop word or not a
@@ -297,9 +311,9 @@ the English technical term plus a product filter.
 
 `confidence` is **evidence coverage** of the query content tokens in `title + heading_path +
 body`, not a probability of correctness or relevance. The basis is reported as
-`confidence_basis` in the structured result: `term_coverage_v1` for the old
-unweighted scalar (`coverage_v1`), `idf_coverage` for the IDF-weighted
-coverage in the strict path. Concretely:
+`confidence_basis` in the structured result: `term_coverage_v1` for the unweighted scalar
+(`coverage_v1`), `identifier_anchor` when an exact identifier decided the verdict, and
+`calibrated_probability` under the calibrated rule. Concretely:
 
 - A high value only means that the question words occur in the hit — not that the
   passage answers the question. A wrong top-1 can reach 0,7–0,88.
@@ -375,11 +389,23 @@ longer reported as a table metric.
 
 The final answerability measurement on the same corpus: 11/12 paraphrases
 answerable (TPR 91,7 %), FPR 1,0 % on 300 probes. `boot2` and `cobol2` are
-fixed; `cobol1` remains open as a genuine lexical paraphrase. `confidence`
-is IDF-weighted in the strict path (`confidence_basis=idf_coverage`),
-`coverage_v1` remains the old scalar.
+fixed; `cobol1` remains open as a genuine lexical paraphrase. `confidence` stays the
+v1/mixed/strict scalar (`confidence_basis=term_coverage_v1` or `identifier_anchor`),
+`coverage_v1` remains available separately.
 
 ## Filters
+
+### Deterministic query plan
+
+`QueryPlanner` returns a rule-based representation without an LLM: language (shared
+German heuristic), products, Db2 platform, platforms (`z/os`, `luw`, `kubernetes`,
+`docker`, `linux`, `windows`), versions, document-type hints (`reference`, `manual`,
+`error_codes`, `tutorial`, `api_reference`, `release_notes`, `configuration`), intents
+(`identifier`, `howto`, `compare`, `config`, `definition`, `troubleshoot`, `table_lookup`,
+`lookup`), entities, sub-questions, ambiguities, comparison flag and query-level
+`scope_strategy`. Hints never restrict retrieval; only an explicit request filter or the
+automatic scope decision does. The web UI defaults to `mode=auto` and shows the effective
+scope and resolved mode in the answerability and query-transparency panels.
 
 `kb_search` and the UI support:
 
@@ -421,11 +447,46 @@ With a known product, always set `product`: it activates the product-specific we
 anchors and the doc cap.
 
 **Auto-scope (default on).** With an empty `product`, the search path sets the product
-that the question names unambiguously (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch,
-Home Assistant), before the glossary expansion. If the question names several products or
-none, the filter stays empty; nothing
-is guessed. `KB_SEARCH_AUTO_SCOPE=false` restores the old unfiltered behaviour;
-`query_log.product` shows the effective product.
+that the question names unambiguously (Db2 and its concrete `db2-luw` / `db2-zos`
+platform spellings, CICS, COBOL, HLASM, z/OS, Spring Boot, Spring Batch, Home Assistant,
+PostgreSQL, Docker, Kubernetes, Maven, Gradle, JUnit, TypeScript, Clean Code), before the
+glossary expansion. Product signals include technical vocabulary (e.g. uppercase COBOL
+statements such as INSPECT/EVALUATE, Db2 LBAC/PL/SQL/RESTORE DATABASE/access plan, z/OS
+VTOC/LPA/load library/object deck/binder/coupling facility/data spaces/DD statement,
+PostgreSQL autovacuum/MVCC/execution plan). Shared vocabulary such as `SQLSTATE` is not
+treated as an unambiguous Db2 signal; a concrete Db2 platform phrase such as
+`Db2 12 for z/OS` maps to that one platform instead of adding `zos` as a second product.
+If the question names several products, the filter stays empty and each named product is
+guaranteed an early head slot through `kb.search.multi-product-scope-enabled` (default
+on: a missing product is promoted to rank 3/4 without disturbing the original rank-1
+hit). If the question names no product, the deterministic `ProductEvidence` layer may
+still scope a clear corpus-statistics majority; its evidence tokens include the
+product-agnostic glossary expansion, including product-scoped alias translations used as
+evidence hints only (never as filters). A German query is additionally matched with a
+symmetric light stemmer and compound splitting against the existing glossary entries
+(no new synonyms). Nothing guesses when evidence is weak or ambiguous.
+`KB_SEARCH_AUTO_SCOPE=false` restores the old unfiltered behaviour; `query_log.product`
+shows the effective product, and the search result/MCP response carry
+`scope_strategy`/`scope_reason` next to `effective_product`.
+
+**Unscoped retrieval (2026-12-16 phase 2).** For a question that names no product:
+`kb.search.unscoped-canonical-rules-enabled` (default on) appends matching canonical
+query terms (product-scoped rules such as `EXPLAIN`, `VACUUM`, `pg_dump`, `truncate
+table`, `savepoint`, `listagg`, `nested cobol programs`) without adding a product filter.
+`kb.search.unscoped-heading-token-rerank-enabled` and
+`kb.search.postgres-heading-token-rerank-enabled` (default on) apply heading-token
+overlap reranking to IBM and PostgreSQL candidates in unscoped English questions; scoped
+IBM queries keep their existing heading token/vector rerank. German unscoped questions
+are excluded from the new unscoped heading rerank because their partial expansion makes
+heading overlap noisy. Measured on the 240-question internal validation subset (overlapping
+development IDs; not an independent holdout) and development sets:
+PostgreSQL 20 R@10/MRR 0.350/0.241 -> 0.900/0.604; German 35 0.657/0.507 ->
+0.800/0.576; IBM unscoped 162 0.802/0.647 -> 0.901/0.783; IBM scoped 162 0.969/0.852 ->
+0.981/0.863; validation subset 240 0.767/0.618 (prior recorded) -> 0.850/0.694; Spring Boot,
+Spring Batch, chunking, mixed and cross-product did not regress. The opt-in
+`kb.search.cics-identifier-heading-rerank-enabled` is off by default because it improved
+IBM CICS ranks but demoted two valid chunking results; `kb.search.evidence-product-diversity-enabled`
+is also off (marginal recall gain with small MRR regressions on other sets).
 
 **Auto-correct (opt-in).** With `kb.search.auto-correct=true`, the search path checks before
 the search whether a content token is missing from the index vocabulary (title, heading or
@@ -633,6 +694,12 @@ KB_HOME=./data java -jar target/kb.jar \
 The run measures against the **live index**. Missing documents become `invalid` (exit 2), not
 silently counted as zero. The warmup is reported separately and does not count into p50/p95.
 `--kb.eval.diagnostics=true` writes `eval-diagnostics.md` with the top-k hits per question.
+`eval-report.json` now also contains explicit `recallAt1`/`recallAt5` (and strict variants),
+per-question `effectiveProduct`/`scopeStrategy`/`scopeReason`, a `scope` summary with
+`labelledQuestions`/`falsePositives`/`falsePositiveRateDenominator` plus separate
+`goldNullQuestions`, and a `runConfig` block (split/seed/filter/question counts/config hash).
+`corpus.contentSha`/`corpus_content_sha256` is the content-only corpus identity; build metadata
+stays in `corpus` for provenance.
 
 `kb.eval.split` splits the loaded question set deterministically into `tune` and `validate`;
 `off` (default) keeps all questions. The assignment per `id` is
@@ -713,7 +780,7 @@ local development corpus, **not** on the 2026-11-01 or round-4 corpus:
 |---|---|
 | Active corpus (2026-12-13) | 6 243 documents, 97 313 chunks, 63 798 sections |
 | Active fingerprint | `97313:6243:24178:a20a203e4d766e14b43cdd4652205a7e2607ff5d4b2bce9ef99d4d615dff464a` |
-| Active index | generation 548, 97 313 indexed chunks, schema 10 |
+| Active index | generation 548, 97 313 indexed chunks, schema 10 at measurement time (now 12) |
 | Measurement snapshot below | 6 243 documents, 97 307 chunks, 63 798 sections |
 | Snapshot fingerprint | `97307:6243:23752:14b535329df821e9ad90efa83163965555220a146a48ab0d921e5100e63043a8` |
 | Snapshot index | generation 459, 97 307 indexed chunks, schema 8 |
@@ -1387,7 +1454,9 @@ also a hard negative; pure prose words are exempt, because the
 body term statistics do not split hyphens. Commands may also be evidenced via the
 option without the `EXEC CICS` prefix (heading `RETURN IMMEDIATE`,
 prose "the immediate option on the RETURN command"), otherwise a real
-CICS answer would be lost.
+CICS answer would be lost. Proper nouns (for example `Bazel` or `Helidon`) must occur
+in the top-5 coverage window; exact technical identifiers may additionally be evidenced
+by the wider ten-hit answerability head.
 
 Paired measurement (300 probes + 159 IBM gold with a top-10 hit, hybrid; corpus
 35 835 chunks, 207 documents, `derbyRev` 9436, index generation 180,
@@ -1407,24 +1476,35 @@ TPR 81,1 %, the 10:1 cost target stays at 37,7 %. `strict` keeps the TPR of
 `mixed` on IBM (144/159), Spring Boot (26/33) and Spring Batch (20/22) and
 lowers the FPR from 15,7 % to 1,0 %. It needs no
 additional retrieval call, no model and no cross-encoder; the
-term statistics are already computed for `v2`/`calibrated`. The three
-remaining false positives are gate errors (a plausible top passage that does not
+term statistics are already computed for `v2`/`calibrated`. The remaining
+false positives are gate errors (a plausible top passage that does not
 answer the question), not in-corpus mislabels; the anchor verification
 (`-Dkb.verify.probes=true`) reports **303/303** probes with zero anchor matches.
 The set has 303 probes (130 off-corpus, 170 near-miss, 3 wrong-product; 40
 German). Per-kind, per-language and per-product FPR with Wilson 95 % intervals
 are in `answerability.json` (`byKind`, `byLang`, `byProduct`,
-`falsePositiveRateCI`). Measured 2026-12-14 on the active corpus: FPR **2.31 %**
-(CI 1.12–4.69 %), TPR **93.63 %** (CI 88.67–96.5 %), support@1 0.926,
-support@5 0.936.
+`falsePositiveRateCI`). Measured 2026-12-17 on the active corpus (hybrid, top-10,
+snippet budget 1000, 162 IBM positives): FPR **1.65 %** (CI 0.71–3.80 %), TPR@hit10
+**92.47 %** (CI 87.01–95.74 %), answerable over all valid positives
+(`tprAll`/`answerableAll`) 0.889 (144/162), TPR@hit10 (`tprGivenHit10`) 0.925
+(135/146); `scripts/answerability-gate.sh` passes. The old
+`supportAt1`/`supportAt5` JSON keys remain deprecated aliases for those two definitions;
+the audit reports both denominators explicitly plus the request contract (shared mode,
+topK and snippet budget; gold question product for positives, declared probe product for
+negatives) and the shipped-model versus out-of-fold-refit `modelNote`.
 
 The frozen per-product holdout is under
 `src/main/resources/eval/holdout/` (240 questions, 15 per product where the
 curated source set has enough; `db2`, `db2-zos` and `spring-boot` are below 15
-and recorded as a data gap). Its SHA-256 manifest is guarded by
-`scripts/check-holdout.sh` and `HoldoutFreezeTest`; the generator is
-`scripts/build-holdout.py` with seed `20261214`, which the optimizer does not
-use.
+and recorded as a data gap; `hlasm` has zero holdout questions and is an explicit
+known gap). Its SHA-256 manifest and validated schema are guarded by
+`scripts/check-holdout.sh`, `HoldoutFreezeTest` and the mirrored
+`src/test/resources/eval/holdout/` copy; the generator is `scripts/build-holdout.py`
+with seed `20261214`. **It is an internal validation subset, not an independent
+holdout**: all 240 IDs also occur in top-level development sets (265 overlapping
+entries across 20 files). `scripts/check-eval-overlap.sh` prints that overlap
+report-only, and results must not be cited as an independent holdout estimate; a
+truly disjoint holdout is backlog.
 
 ### Unscoped product prior and heading rerank
 
@@ -1458,14 +1538,14 @@ strongest. Statistics are one posting-list intersection per term/product, cached
 per Lucene generation, so ingest and `rebuild-index` invalidate them
 automatically.
 
-Measured on the frozen 240-question holdout (`ignore-product=true`, hybrid,
-top-10) before the default was changed; the gate was "recall and MRR both ≥
+Measured on the overlapping 240-question validation subset (`ignore-product=true`,
+hybrid, top-10) before the default was changed; the gate was "recall and MRR both ≥
 baseline and no product segment regresses":
 
 | Set | Recall@10 | MRR@10 |
 |---|---:|---:|
-| Holdout, off | 0.700 | 0.524 |
-| Holdout, on | **0.758** | **0.603** |
+| Validation subset, off | 0.700 | 0.524 |
+| Validation subset, on | **0.758** | **0.603** |
 | IBM 162 unscoped | 0.747 → **0.784** | 0.565 → **0.626** |
 | Mixed 20 unscoped | 0.900 → **0.950** | 0.800 → **0.850** |
 | Spring Boot 33 unscoped | 0.818 → **0.879** | 0.656 → **0.712** |
@@ -1474,13 +1554,13 @@ baseline and no product segment regresses":
 | German 35 unscoped | 0.657 → 0.657 | 0.493 → 0.493 |
 | Cross-product 8 unscoped | 0.750 → 0.750 | 0.363 → 0.363 |
 
-No product segment in the holdout lost recall or MRR; nine improved. The
+No product segment in the validation subset lost recall or MRR; nine improved. The
 scoped IBM path stays at 0.969/0.852 because an explicit product skips the
 evidence layer.
 
 A later correctness fix in the same round analyzes identifier tokens with the
 body analyzer before the per-product count (`-803`, `spring.config.import`,
-umlauts/ß). It leaves the holdout unchanged at **0.758/0.603**, raises IBM
+umlauts/ß). It leaves the validation subset unchanged at **0.758/0.603**, raises IBM
 unscoped to **0.790/0.632**, and costs one Spring Boot rank position
 (`0.879/0.697`); Mixed, Spring Batch, IBM chunking, German, Cross-product and
 scoped IBM are unchanged. The detailed trade-off and decision matrix are in
@@ -1493,7 +1573,7 @@ Since 2026-12-14 the unscoped WEAK/AMBIGUOUS path applies a soft evidence boost
 candidates of the top-N evidence products are multiplied by
 `1 + weight * normalizedScore`, without filtering. Measured on the same
 fingerprint: IBM 162 unscoped 0.790/0.632 → **0.802/0.651**, Mixed MRR
-0.850 → 0.888, German MRR 0.493 → 0.507; the frozen holdout 0.758/0.603 →
+0.850 → 0.888, German MRR 0.493 → 0.507; the overlapping validation subset 0.758/0.603 →
 **0.767/0.618**. Spring Boot keeps recall 0.879 and loses 0.018 MRR (two rank
 swaps). Setting the weight to 0 disables the boost. Experimental switches for
 heading/title evidence and leaf-only heading rerank default off (not adopted).

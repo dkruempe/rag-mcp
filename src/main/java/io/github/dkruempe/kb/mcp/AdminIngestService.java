@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import io.github.dkruempe.kb.config.KbProperties;
@@ -54,7 +55,10 @@ public class AdminIngestService {
     private final JobRepository jobRepository;
     private final SourceRepository sources;
     private final KbProperties properties;
+    private final io.github.dkruempe.kb.admin.MaintenanceGuard fallbackGuard =
+            new io.github.dkruempe.kb.admin.MaintenanceGuard();
     private final AtomicLong runIds = new AtomicLong();
+    private static final long LEASE_POLL_MS = 200L;
     /**
      * Anything that started before this bean existed belongs to a previous JVM.
      * One process per {@code KB_HOME} is enforced by the instance lock, so such an
@@ -77,7 +81,13 @@ public class AdminIngestService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setMaintenanceGuard(
             io.github.dkruempe.kb.admin.MaintenanceGuard maintenanceGuard) {
-        this.maintenanceGuard = maintenanceGuard;
+        if (maintenanceGuard != null) {
+            this.maintenanceGuard = maintenanceGuard;
+        }
+    }
+
+    private io.github.dkruempe.kb.admin.MaintenanceGuard guard() {
+        return maintenanceGuard != null ? maintenanceGuard : fallbackGuard;
     }
 
     public boolean isEnabled() {
@@ -95,10 +105,20 @@ public class AdminIngestService {
         if (!isEnabled()) {
             throw new AdminIngestException("admin disabled: kb_ingest is not available");
         }
-        if (maintenanceGuard != null && maintenanceGuard.isOptimizationRunning()) {
+        io.github.dkruempe.kb.admin.MaintenanceGuard coordinator = guard();
+        if (coordinator.isOptimizationRunning()) {
             throw new AdminIngestException(
                     "A ranking optimization is running; kb_ingest is temporarily unavailable.");
         }
+        String leaseOwner = null;
+        if (!coordinator.isOwnedByCurrentThread()) {
+            leaseOwner = "ingest:" + UUID.randomUUID();
+            if (!coordinator.tryAcquireExclusive(leaseOwner)) {
+                throw new AdminIngestException(
+                        "Another admin job or ingest is already running; wait for it to finish.");
+            }
+        }
+        boolean leaseRetained = false;
         String normalizedSource = source;
         try {
             normalizedSource = normalizeSource(source);
@@ -123,6 +143,9 @@ public class AdminIngestService {
             audit.info("action=kb_ingest result=STARTED source=\"{}\" full_rescan={} "
                     + "execution_id={} remote=\"{}\"", auditValue(normalizedSource), fullRescan,
                     executionId, auditValue(remoteAddress));
+            if (leaseOwner != null) {
+                leaseRetained = retainLeaseUntilFinished(executionId, leaseOwner, coordinator);
+            }
             return new IngestLaunch(executionId, "STARTED", normalizedSource);
         } catch (AdminIngestException e) {
             audit.warn("action=kb_ingest result=FAILED source=\"{}\" full_rescan={} error={} remote=\"{}\"",
@@ -136,6 +159,57 @@ public class AdminIngestService {
             // Deliberately no exception message: it can contain paths or credentials.
             log.debug("kb_ingest launch failed (type={})", e.getClass().getName(), e);
             throw new AdminIngestException("Ingest job could not be started; see server logs.", e);
+        } finally {
+            if (leaseOwner != null && !leaseRetained) {
+                coordinator.releaseExclusive(leaseOwner);
+            }
+        }
+    }
+
+    /**
+     * Keeps the exclusive slot while a directly launched batch execution runs.
+     * Returns true when a watcher now owns the release; otherwise the caller
+     * releases the slot immediately.
+     */
+    private boolean retainLeaseUntilFinished(long executionId, String leaseOwner,
+            io.github.dkruempe.kb.admin.MaintenanceGuard coordinator) {
+        if (!executionRunning(executionId)) {
+            return false;
+        }
+        try {
+            Thread.ofVirtual().name("kb-ingest-lease-" + executionId).start(() -> {
+                try {
+                    while (executionRunning(executionId)) {
+                        try {
+                            Thread.sleep(LEASE_POLL_MS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                } finally {
+                    coordinator.releaseExclusive(leaseOwner);
+                }
+            });
+            return true;
+        } catch (RuntimeException e) {
+            log.debug("Cannot start ingest lease watcher for execution {}: {}",
+                    executionId, e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean executionRunning(long executionId) {
+        try {
+            JobExecution current = jobExplorer.getJobExecution(executionId);
+            if (current != null) {
+                return current.getStatus() != null && current.getStatus().isRunning();
+            }
+            // Some launchers/mocks expose only the running-set view.
+            return !jobExplorer.findRunningJobExecutions(ingestJob.getName()).isEmpty();
+        } catch (RuntimeException e) {
+            log.debug("Cannot read ingest execution {}: {}", executionId, e.getMessage());
+            return false;
         }
     }
 

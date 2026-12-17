@@ -107,6 +107,12 @@ public final class Answerability {
      * filter or relevance judgement applies; lowering the offset is the fix.
      */
     public static final String REASON_OFFSET_EXHAUSTED = "offset_exhausted";
+    /**
+     * The evidence states different values for the same entity within the same
+     * product/version scope. Coverage alone cannot see the disagreement, so an
+     * otherwise answerable verdict must not silently pick one side.
+     */
+    public static final String REASON_CONFLICTING_EVIDENCE = "conflicting_evidence";
 
     /**
      * Words that appear in a SQL statement or in SQL syntax diagrams. A question
@@ -538,6 +544,21 @@ public final class Answerability {
     public Verdict evaluateStrict(String query, List<SearchHit> hits, String topHitText,
             String windowText, Verdict mixed, TermStats stats, boolean checkVocabulary,
             boolean skipProper) {
+        return evaluateStrict(query, hits, topHitText, windowText, windowText, mixed, stats,
+                checkVocabulary, skipProper);
+    }
+
+    /**
+     * Strict entity check with a separate window for proper nouns. Technical
+     * identifiers may occur in the wider ten-hit head (a key can sit past the
+     * snippet in a top-5 body or in the sixth hit), while a capitalised proper
+     * noun only validates the verdict when it appears in the same top-5 evidence
+     * window that produced the coverage score. Otherwise a product name in a
+     * lower-ranked, unrelated hit could vouch for a generic top-5 passage.
+     */
+    public Verdict evaluateStrict(String query, List<SearchHit> hits, String topHitText,
+            String windowText, String properWindowText, Verdict mixed, TermStats stats,
+            boolean checkVocabulary, boolean skipProper) {
         Objects.requireNonNull(mixed, "mixed");
         if (hits == null || hits.isEmpty() || !mixed.answerable()) {
             return mixed;
@@ -548,10 +569,20 @@ public final class Answerability {
         String window = windowText != null
                 ? windowText.toLowerCase(Locale.ROOT)
                 : windowHaystack(hits);
+        String properWindow = properWindowText != null
+                ? properWindowText.toLowerCase(Locale.ROOT)
+                : window;
 
         List<AnswerabilitySpecifics.Entity> entities = AnswerabilitySpecifics.extract(
                 query, skipProper);
-        if (!AnswerabilitySpecifics.present(entities, top1, window)) {
+        List<AnswerabilitySpecifics.Entity> technical = entities.stream()
+                .filter(entity -> entity.kind() != AnswerabilitySpecifics.Kind.PROPER)
+                .toList();
+        List<AnswerabilitySpecifics.Entity> proper = entities.stream()
+                .filter(entity -> entity.kind() == AnswerabilitySpecifics.Kind.PROPER)
+                .toList();
+        if (!AnswerabilitySpecifics.present(technical, top1, window)
+                || !AnswerabilitySpecifics.present(proper, top1, properWindow)) {
             return verdict(false, 0.0, 0.0, 0.0, mixed.identifierAnchored(),
                     REASON_ENTITY_ABSENT);
         }
@@ -705,6 +736,16 @@ public final class Answerability {
     public static Verdict productMismatch(Verdict active) {
         return new Verdict(false, 0.0, active.coverageTop1(), active.coverageTop5(),
                 active.identifierAnchored(), REASON_PRODUCT_MISMATCH);
+    }
+
+    /**
+     * Override for evidence that contains an unresolved same-scope value
+     * conflict. Coverage and identifier anchoring are kept for diagnosis; a
+     * contradiction must not be presented as confidently answered.
+     */
+    public static Verdict conflictingEvidence(Verdict active) {
+        return new Verdict(false, 0.0, active.coverageTop1(), active.coverageTop5(),
+                active.identifierAnchored(), REASON_CONFLICTING_EVIDENCE);
     }
 
     /**
@@ -1008,7 +1049,10 @@ public final class Answerability {
     /**
      * Result of the gate. {@code reason} is one of {@link #REASON_NO_MATCH},
      * {@link #REASON_IDENTIFIER_MATCH}, {@link #REASON_CONFIDENT},
-     * {@link #REASON_LOW_COVERAGE} or {@link #REASON_PRODUCT_MISMATCH}.
+     * {@link #REASON_LOW_COVERAGE}, {@link #REASON_PRODUCT_MISMATCH},
+     * {@link #REASON_ENTITY_ABSENT}, {@link #REASON_IDENTIFIER_ABSENT},
+     * {@link #REASON_TOO_GENERIC}, {@link #REASON_OFFSET_EXHAUSTED} or
+     * {@link #REASON_CONFLICTING_EVIDENCE}.
      */
     public record Verdict(boolean answerable, double confidence, double coverageTop1,
             double coverageTop5, boolean identifierAnchored, String reason) {

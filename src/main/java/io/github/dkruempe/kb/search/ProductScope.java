@@ -34,26 +34,99 @@ public final class ProductScope {
      * case-insensitive and matches whole words; the CICS {@code dfh} prefix is
      * matched as a prefix so names such as {@code DFHCOMMAREA} count.
      */
+    private static final Pattern DB2_ZOS_PHRASE = Pattern.compile(
+            "(?i)(?<![\\p{L}\\p{N}])db2(?:\\s+v?\\d+(?:\\.\\d+)*)?"
+                    + "\\s+(?:for\\s+|on\\s+)?z/?os(?![\\p{L}\\p{N}])");
+    private static final Pattern DB2_LUW_PHRASE = Pattern.compile(
+            "(?i)(?<![\\p{L}\\p{N}])db2(?:\\s+v?\\d+(?:\\.\\d+)*)?"
+                    + "\\s+(?:for\\s+)?(?:luw|"
+                    + "linux[,\\s]+unix[,\\s]+(?:and\\s+)?windows)(?![\\p{L}\\p{N}])");
+
     private static final List<ProductPattern> PRODUCT_PATTERNS = List.of(
             new ProductPattern("spring-batch", word("spring[\\s-]+bat(?:ch)?|itemreader|itemwriter|jobrepository|chunk-oriented")),
-            new ProductPattern("spring-boot", word("spring[\\s-]+boot|spring\\.main|springapplication|actuator")),
+            new ProductPattern("spring-boot", word("spring[\\s-]+boot|spring\\.main|springapplication|actuator|testcontainers")),
             new ProductPattern("cics", Pattern.compile(
                     "(?<![\\p{L}\\p{N}])(?:(?:cics|commarea|cemt|ceda|ceci|mapset|"
                             + "transient\\s+data\\s+queue|temporary\\s+storage\\s+queue)"
                             + "(?![\\p{L}\\p{N}])|dfh)",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)),
             new ProductPattern("cobol", word("cobol|identification\\s+division|"
-                    + "working-storage|procedure\\s+division|comp-3|perform\\s+varying")),
+                    + "working-storage|procedure\\s+division|comp-3|perform\\s+varying|"
+                    + "vsam\\s+file|figurative\\s+constants?|else\\s+clause")),
             new ProductPattern("hlasm", word("hlasm|high[\\s-]+level[\\s-]+assembler|"
                     + "csect|dsect|amode|rmode")),
-            new ProductPattern("db2", word("db2|sqlcode|sqlstate|syscat|sysibm|"
+            new ProductPattern("db2-luw", DB2_LUW_PHRASE),
+            new ProductPattern("db2-zos", DB2_ZOS_PHRASE),
+            new ProductPattern("db2", word("db2|sqlcode|syscat|sysibm|"
                     + "bufferpool|buffer\\s+pool|tablespace|runstats|reorg|hadr|purescale|"
                     + "db2start|db2stop|db2look|db2move|rebind|dbrm|package\\s+cache|"
-                    + "catalog\\s+cache")),
+                    + "catalog\\s+cache|lbac|pl/sql|plsql|access\\s+plan|"
+                    + "restore\\s+(?:a\\s+)?database|reorg(?:anize)?")),
             new ProductPattern("zos", word("z/?os|jcl|racf|smf|ispf|sdsf|idcams|dfsms|"
-                    + "job\\s+control\\s+language")),
+                    + "job\\s+control\\s+language|vtoc|volume\\s+table\\s+of\\s+contents|"
+                    + "link\\s+pack\\s+area|lpa|load\\s+librar(?:y|ies)|object\\s+deck|"
+                    + "binder|coupling\\s+facility|data\\s+spaces?|z/arch(?:itecture)?|"
+                    + "dd\\s+statement")),
+            new ProductPattern("postgresql", word("postgres(?:ql)?|psql|pg_[a-z0-9_]+|"
+                    + "autovacuum|mvcc")),
+            new ProductPattern("docker", word("docker|dockerfile|docker-compose|dockerd|"
+                    + "bind\\s+mount|named\\s+volume|overlay\\s+network|storage\\s+driver|"
+                    + "container\\s+port")),
+            new ProductPattern("kubernetes", word("kubernetes|k8s|kubectl|configmap|"
+                    + "kubeconfig|kubelet|statefulset|daemonset|replicaset|"
+                    + "persistentvolume(?:claim)?")),
+            new ProductPattern("maven", word("maven|mvn|pom\\.xml|pom")),
+            new ProductPattern("gradle", word("gradle|gradlew|build\\.gradle")),
+            new ProductPattern("junit", word("junit|jupiter")),
+            new ProductPattern("typescript", word("typescript|tsconfig")),
+            new ProductPattern("clean-code", word("clean[\\s-]+code|uncle\\s+bob")),
             new ProductPattern("home-assistant",
                     word("home[\\s-]+assistant|homeassistant|hass\\.io|hassio")));
+
+    /**
+     * Product-name patterns only. Used to tell explicit product mentions from
+     * generic technical vocabulary: when a question names a product, weaker
+     * signals of other products (for example "execution plan" for PostgreSQL,
+     * or upper-case English words that happen to be COBOL verb names) must not
+     * turn it into an ambiguous multi-product question.
+     */
+    private static final List<ProductPattern> EXPLICIT_NAME_PATTERNS = List.of(
+            new ProductPattern("spring-batch", word("spring[\\s-]+bat(?:ch)?")),
+            new ProductPattern("spring-boot", word("spring[\\s-]+boot")),
+            new ProductPattern("cics", word("cics")),
+            new ProductPattern("cobol", word("cobol")),
+            new ProductPattern("hlasm", word("hlasm|high[\\s-]+level[\\s-]+assembler")),
+            new ProductPattern("db2-luw", DB2_LUW_PHRASE),
+            new ProductPattern("db2-zos", DB2_ZOS_PHRASE),
+            new ProductPattern("db2", word("db2")),
+            new ProductPattern("zos", word("z/?os")),
+            new ProductPattern("postgresql", word("postgres(?:ql)?|psql")),
+            new ProductPattern("docker", word("docker|dockerfile|docker-compose|dockerd")),
+            new ProductPattern("kubernetes", word("kubernetes|k8s|kubectl")),
+            new ProductPattern("maven", word("maven|mvn")),
+            new ProductPattern("gradle", word("gradle|gradlew")),
+            new ProductPattern("junit", word("junit|jupiter")),
+            new ProductPattern("typescript", word("typescript")),
+            new ProductPattern("clean-code", word("clean[\\s-]+code|uncle\\s+bob")),
+            new ProductPattern("home-assistant",
+                    word("home[\\s-]+assistant|homeassistant|hass\\.io|hassio")));
+
+    /**
+     * Ambiguous signals that occur in ordinary English or in more than one
+     * product's documentation. They still scope when the question names no
+     * product, but yield to an explicit mention of another product.
+     */
+    private static final List<ProductPattern> WEAK_SIGNAL_PATTERNS = List.of(
+            // Upper-case COBOL statement/keyword tokens are strong product
+            // signals; the case-sensitive match keeps English prose ("inspect",
+            // "call", "sort" in lowercase) from scoping to COBOL.
+            new ProductPattern("cobol", Pattern.compile(
+                    "(?<![\\p{L}\\p{N}])(?:INSPECT|EVALUATE|INITIALIZE|PERFORM|UNSTRING|"
+                            + "GOBACK|COMPUTE|PICTURE|DECLARATIVES|MOVE|SORT|CALL|STRING|"
+                            + "SEARCH|COPY)(?![\\p{L}\\p{N}])")),
+            // "execution plan" is generic SQL vocabulary; "access plan" (Db2)
+            // and product names remain explicit/strong.
+            new ProductPattern("postgresql", word("execution\\s+plan")));
 
     private ProductScope() {
     }
@@ -67,13 +140,64 @@ public final class ProductScope {
         if (query == null || query.isBlank()) {
             return List.of();
         }
+        String genericText = genericText(query);
+        Set<String> explicitNames = explicitProductNames(query, genericText);
         Set<String> detected = new LinkedHashSet<>();
         for (ProductPattern candidate : PRODUCT_PATTERNS) {
-            if (candidate.pattern().matcher(query).find()) {
+            String haystack = isGenericDb2OrZos(candidate.product()) ? genericText : query;
+            if (candidate.pattern().matcher(haystack).find()) {
                 detected.add(candidate.product());
             }
         }
+        for (ProductPattern candidate : WEAK_SIGNAL_PATTERNS) {
+            if (!explicitNames.isEmpty() && !explicitNames.contains(candidate.product())) {
+                continue;
+            }
+            String haystack = isGenericDb2OrZos(candidate.product()) ? genericText : query;
+            if (candidate.pattern().matcher(haystack).find()) {
+                detected.add(candidate.product());
+            }
+        }
+        // A concrete Db2 platform already names the product family; a shared
+        // signal such as SQLCODE must not add the generic alias as a second
+        // product and turn a single-platform question into an ambiguous one.
+        if (detected.contains(DB2_ZOS) || detected.contains(DB2_LUW)) {
+            detected.remove(DB2);
+        }
         return List.copyOf(detected);
+    }
+
+    private static Set<String> explicitProductNames(String query, String maskedText) {
+        Set<String> names = new LinkedHashSet<>();
+        for (ProductPattern candidate : EXPLICIT_NAME_PATTERNS) {
+            String haystack = isGenericDb2OrZos(candidate.product()) ? maskedText : query;
+            if (candidate.pattern().matcher(haystack).find()) {
+                names.add(candidate.product());
+            }
+        }
+        if (names.contains(DB2_ZOS) || names.contains(DB2_LUW)) {
+            names.remove(DB2);
+        }
+        return names;
+    }
+
+    private static String genericText(String query) {
+        return withoutDb2PlatformPhrases(query);
+    }
+
+    private static boolean isGenericDb2OrZos(String product) {
+        return "db2".equals(product) || "zos".equals(product);
+    }
+
+    /**
+     * Compound platform names ("Db2 for z/OS", "Db2 LUW") name one concrete
+     * Db2 platform, not the generic Db2 product plus the z/OS product. Mask
+     * those phrases before the generic db2/zos patterns run so a Db2 platform
+     * question is not misread as a multi-product question.
+     */
+    private static String withoutDb2PlatformPhrases(String query) {
+        String masked = DB2_ZOS_PHRASE.matcher(query).replaceAll(" ");
+        return DB2_LUW_PHRASE.matcher(masked).replaceAll(" ");
     }
 
     private record ProductPattern(String product, Pattern pattern) {

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-17
 supersedes: []
 ---
 
@@ -47,6 +47,7 @@ YAML alone is not enough for those early steps.
 | `KB_EMBEDDING_BATCH_SIZE` | auto, clamped to 8 | ONNX batch size; do not raise above 8 |
 | `KB_FULL_RESCAN` | `false` | `--kb.full-rescan=true` bypasses the SHA-256 skip |
 | `KB_INGEST_SCHEDULE_CRON` | empty (off) | In-JVM ingest schedule |
+| `KB_HEALTH_STATUS_CACHE_TTL_MS` | `2000` | Short-TTL cache for `/ready` and `/actuator/health` status scans (`0` disables; the ANN-probe and no-ANN variants are cached separately) |
 
 ## MCP
 
@@ -99,8 +100,14 @@ baseline and per-product tuning live in [SEARCH.md](SEARCH.md). Frequently chang
 | `kb.search.result-cache-size` | see YAML | Cached retrieval results per index generation |
 | `kb.search.rerank-products` | `[spring-batch]` | Products with cross-encoder rerank |
 | `kb.search.passage-rerank.enabled` | false | Heavier passage cascade (`deep` forces it) |
-| `kb.search.auto-scope` | true | Apply a single product named by the query |
+| `kb.search.auto-scope` | true | Apply a single product named by the query (including concrete Db2 platforms and the other indexed products) |
 | `kb.search.product-evidence-enabled` | true | Infer an unnamed product from per-product term document frequency (only a clear majority scopes; holdout 0.758/0.603) |
+| `kb.search.unscoped-canonical-rules-enabled` | true | Append product-scoped canonical terms (e.g. `EXPLAIN`, `truncate table`, `listagg`) for unscoped questions without filtering; measured PostgreSQL R@10 0.50→0.80, MRR 0.37→0.59 and IBM unscoped R@10 0.802→0.815 |
+| `kb.search.unscoped-heading-token-rerank-enabled` | true | Apply IBM heading-token overlap rerank to unscoped English questions; measured IBM unscoped MRR 0.650→0.671, chunking R@10 0.862→0.897 |
+| `kb.search.postgres-heading-token-rerank-enabled` | true | Apply PostgreSQL heading-token overlap rerank to unscoped English questions; measured PostgreSQL R@10 0.80→0.90 on top of canonical rules |
+| `kb.search.cics-identifier-heading-rerank-enabled` | false | Opt-in CICS EXEC CICS identifier heading rerank; improves IBM CICS rank but measurably demotes valid chunking questions, so not default |
+| `kb.search.evidence-product-diversity-enabled` | false | Opt-in head diversity for WEAK/AMBIGUOUS evidence products; measured marginal IBM recall gain with small cross-set MRR regressions, so not default |
+| `kb.search.multi-product-scope-enabled` | true | Guarantee an early slot for each product named in a multi-product question; measured cross-product recall@10 0.750 -> 1.000, MRR@10 0.364 -> 0.424 |
 | `kb.search.multi-query-enabled` | false | Run targeted query variants (identifier, product-scoped) and fuse them with RRF; measured neutral-to-negative, so opt-in |
 | `db2-zos` coverage | codes only | The product holds the Db2 12 for z/OS Codes manual; the label and `coverage` field say so |
 | `kb.search.unscoped-product-prior-weight` | `0.0` | Lift a dominant product in the unscoped candidate head (off after measurement) |
@@ -123,6 +130,19 @@ tags. `kb.ingest.document-types` adds file extensions without Java code.
   plaintext admin password, non-writable home, H2/Derby mix) plus database state.
 - Native crashes (`hs_err_pid*.log`) and heap dumps go to the log directory.
 - `--kb.mode=status` and `--kb.mode=doctor` exit 0 = READY, 1 = DEGRADED, 2 = DOWN.
+- **Accepted but unused:** `kb.ingest.max-parallel-fetches` and
+  `kb.index.refresh-interval-ms` are present in `application.yml`/`KbProperties` but no
+  code reads them; changing them has no effect today.
+
+## Health and readiness caching
+
+`/ready` and `/actuator/health` read `RuntimeStatusService.status(false)` and share a
+short-TTL cache (`kb.health.status-cache-ttl-ms`, default `2000`, `0` disables). The
+cache key is the ANN-probe flag, so the with-ANN variant used by CLI `status`,
+`doctor` and `kb_health` is cached separately from the fast no-ANN variant. A cached
+`DOWN` result is served for the TTL like any other status result. The dashboard also
+caches its backup and retention scans for 30 s; job, progress and status views stay
+live.
 
 ## Safe production defaults
 

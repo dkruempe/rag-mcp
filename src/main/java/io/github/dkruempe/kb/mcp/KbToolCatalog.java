@@ -40,6 +40,8 @@ import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.QueryLogRepository;
 import io.github.dkruempe.kb.store.SourceRepository;
 import io.github.dkruempe.kb.util.UrlRedaction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -57,6 +59,8 @@ import io.modelcontextprotocol.spec.McpSchema;
  */
 @Component
 public class KbToolCatalog {
+
+    private static final Logger log = LoggerFactory.getLogger(KbToolCatalog.class);
 
     private static final String CITE = "Cite every claim as [doc_id:Lx-Ly].";
 
@@ -209,7 +213,12 @@ public class KbToolCatalog {
                         return "kb_search".equals(toolName)
                                 ? withToolTiming(result, millis)
                                 : result;
-                    } catch (RuntimeException | Error e) {
+                    } catch (RuntimeException e) {
+                        outcome = "exception";
+                        log.error("MCP tool {} failed", toolName, e);
+                        return error("internal_error",
+                                "The request failed. Check the server log.");
+                    } catch (Error e) {
                         outcome = "exception";
                         throw e;
                     } finally {
@@ -320,6 +329,12 @@ public class KbToolCatalog {
                     if (requestedLang != null && !"en".equalsIgnoreCase(requestedLang)) {
                         return unsupportedLanguage(requestedLang);
                     }
+                    if (malformedInteger(args.get("top_k"))
+                            || malformedInteger(args.get("offset"))
+                            || malformedInteger(args.get("max_snippet_tokens"))) {
+                        return error(INVALID_ARGUMENT,
+                                "top_k, offset and max_snippet_tokens must be integers");
+                    }
                     SearchRequest searchRequest = new SearchRequest(
                             query,
                             intArg(args, "top_k", 8),
@@ -418,8 +433,18 @@ public class KbToolCatalog {
                     if (plan != null) {
                         structured.put("plan", planMap(plan, brief));
                     }
+                    List<io.github.dkruempe.kb.search.EvidenceClusters.Cluster> evidenceClusters =
+                            io.github.dkruempe.kb.search.EvidenceClusters.build(
+                                    result.hits(), query);
                     if (clusters) {
-                        structured.put("clusters", clusterMap(result, query));
+                        structured.put("clusters", clusterMap(evidenceClusters));
+                    }
+                    // Conflicts are surfaced even when the full cluster payload
+                    // is not requested. The empty case adds no fields.
+                    List<Map<String, Object>> conflictRows = conflictSummary(evidenceClusters);
+                    if (!conflictRows.isEmpty()) {
+                        structured.put("evidence_conflicts", conflictRows);
+                        structured.put("evidence_conflict_count", (long) conflictRows.size());
                     }
                     // A question that names two products is split into scoped
                     // sub-questions. The main unscoped page stays the primary
@@ -429,7 +454,11 @@ public class KbToolCatalog {
                             ? plan.products()
                             : ProductScope.detectProducts(searchRequest.query());
                     io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate = null;
-                    if (detectedProducts.size() > 1) {
+                    // An explicit product filter is authoritative: never expand
+                    // a scoped search to a product the caller excluded.
+                    if (detectedProducts.size() > 1
+                            && (searchRequest.product() == null
+                                    || searchRequest.product().isBlank())) {
                         List<io.github.dkruempe.kb.search.MultiProductEvidence.SubEvidence> subs =
                                 new ArrayList<>();
                         for (String product : detectedProducts) {
@@ -452,24 +481,29 @@ public class KbToolCatalog {
                                 result.answerable(), subs);
                         structured.put("multi_product", true);
                         structured.put("comparison", looksLikeComparison(searchRequest.query()));
+                        structured.put("primary_answerable", result.answerable());
                         structured.put("sub_questions", subs.stream()
                                 .map(KbToolCatalog::subQuestionMap).toList());
                         structured.put("sub_questions_covered", (long) aggregate.covered());
+                        structured.put("sub_questions_with_hits", (long) aggregate.withHits());
                         structured.put("sub_questions_total", (long) aggregate.total());
                         // A partial answer is not a complete answer: the status
                         // names the gap and missing_sub_questions lists it.
                         structured.put("multi_product_complete", aggregate.complete());
+                        structured.put("sub_questions_complete",
+                                aggregate.subQuestions().stream()
+                                        .allMatch(io.github.dkruempe.kb.search.MultiProductEvidence
+                                                .SubEvidence::answerable));
                         structured.put("missing_sub_questions", aggregate.missingProducts());
-                        if (!result.answerable() && aggregate.covered() > 0) {
-                            // Partial evidence is not a refusal: at least one
-                            // sub-question is backed by evidence. The aggregate
-                            // still reports multi_product_complete=false, so a
-                            // caller never mistakes this for a full answer.
+                        if (!aggregate.complete()) {
+                            // Partial evidence is never a full answer, whether the
+                            // gap is in the primary result or in one product.
                             structured.put("answerability_status", aggregate.status());
-                            structured.put("answerability_reason", "multi_product_partial");
-                            structured.put("answerable", aggregate.subQuestions().stream()
-                                    .anyMatch(io.github.dkruempe.kb.search.MultiProductEvidence
-                                            .SubEvidence::answerable));
+                            structured.put("answerable", false);
+                            structured.put("answerability_reason", aggregate.partial()
+                                    ? "multi_product_partial" : "multi_product_insufficient");
+                        } else {
+                            structured.put("answerable", true);
                         }
                     }
                     // One unified follow-up list from every source (empty page,
@@ -480,12 +514,23 @@ public class KbToolCatalog {
                             new ArrayList<>(
                                     io.github.dkruempe.kb.search.FollowUps.unifyStrings(suggestions));
                     if (aggregate != null) {
-                        for (String product : aggregate.missingProducts()) {
-                            followUps.add(new io.github.dkruempe.kb.search.FollowUps.FollowUp(
-                                    io.github.dkruempe.kb.search.FollowUps.ACTION_SEARCH,
-                                    "No answerable evidence for product=" + product
-                                            + "; search that product explicitly or provide"
-                                            + " more context."));
+                        for (io.github.dkruempe.kb.search.MultiProductEvidence.SubEvidence sub
+                                : aggregate.subQuestions()) {
+                            if (sub.answerable()) {
+                                continue;
+                            }
+                            if ("error".equals(sub.status())) {
+                                followUps.add(new io.github.dkruempe.kb.search.FollowUps.FollowUp(
+                                        io.github.dkruempe.kb.search.FollowUps.ACTION_SEARCH,
+                                        "Sub-search for product=" + sub.product() + " failed ("
+                                                + sub.reason() + "); retry or narrow the query."));
+                            } else {
+                                followUps.add(new io.github.dkruempe.kb.search.FollowUps.FollowUp(
+                                        io.github.dkruempe.kb.search.FollowUps.ACTION_SET_PRODUCT,
+                                        "No answerable evidence for product=" + sub.product()
+                                                + "; search that product explicitly or provide"
+                                                + " more context."));
+                            }
                         }
                     }
                     if (plan != null && (!result.answerable() || result.hits().isEmpty()
@@ -507,11 +552,13 @@ public class KbToolCatalog {
                         structured.put("follow_ups",
                                 io.github.dkruempe.kb.search.FollowUps.toMaps(followUps));
                     }
+                    boolean effectiveAnswerable = Boolean.TRUE.equals(
+                            structured.get("answerable"));
                     String text = "structured".equals(format)
                             ? searchSummaryText(result, zeroHitReason, suggestions,
-                                    platformAmbiguous)
-                            : searchText(result, zeroHitReason, suggestions, platformAmbiguous,
-                                    brief, diagnostics);
+                                    effectiveAnswerable, aggregate, conflictRows)
+                            : searchText(result, zeroHitReason, suggestions, effectiveAnswerable,
+                                    aggregate, brief, diagnostics, conflictRows);
                     return success(text, structured, format);
                 })
                 .build();
@@ -631,6 +678,10 @@ public class KbToolCatalog {
                 "description", "brief|full.",
                 "enum", List.of("brief", "full"),
                 "default", "brief")));
+        properties.put("format", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "enum", List.of("structured", "text", "both"),
+                "default", "both")));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
                 .description("""
@@ -651,12 +702,30 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     Map<String, Object> args = arguments(request);
+                    if (malformedLong(args.get("doc_id"))
+                            || malformedLong(args.get("chunk_id"))
+                            || malformedInteger(args.get("section_ordinal"))
+                            || malformedInteger(args.get("max_tokens"))) {
+                        return error(INVALID_ARGUMENT,
+                                "doc_id, chunk_id, section_ordinal and max_tokens must be integers");
+                    }
                     Long docId = longArg(args, "doc_id");
                     if (docId == null) {
                         return error("doc_id is required");
                     }
                     Integer sectionOrdinal = intArgOrNull(args, "section_ordinal");
                     Long chunkId = longArg(args, "chunk_id");
+                    String docProfile = stringArgOrDefault(args, "profile", "brief").strip()
+                            .toLowerCase(Locale.ROOT);
+                    if (!List.of("brief", "full").contains(docProfile)) {
+                        return error(INVALID_ARGUMENT, "profile must be brief or full");
+                    }
+                    String docFormat = stringArgOrDefault(args, "format", "both").strip()
+                            .toLowerCase(Locale.ROOT);
+                    if (!List.of("structured", "text", "both").contains(docFormat)) {
+                        return error(INVALID_ARGUMENT,
+                                "format must be structured, text or both");
+                    }
                     Integer[] lines = parseLines(stringArg(args, "lines"));
                     if (lines == INVALID_LINES) {
                         return error("lines must look like \"L10889-L10896\" or \"10889-10896\"");
@@ -708,8 +777,7 @@ public class KbToolCatalog {
                                 new DocumentService.UnknownDocumentException(docId));
                     }
                     String text = documentText(detail.get(), neighborsByDefault);
-                    String profile = stringArgOrDefault(args, "profile", "brief").strip()
-                            .toLowerCase(Locale.ROOT);
+                    String profile = docProfile;
                     // "More from this section": the ordered remainder of the
                     // focus section plus its adjacent sections. Chunks already in
                     // this read are excluded, so the list is a real continuation.
@@ -726,8 +794,9 @@ public class KbToolCatalog {
                     if (sectionContext == null) {
                         sectionContext = DocumentService.SectionContext.EMPTY;
                     }
+                    boolean focusedSelector = chunkId != null || lines != null;
                     Map<String, Object> structured = documentStructured(detail.get(),
-                            "full".equals(profile), sectionContext);
+                            "full".equals(profile), sectionContext, focusedSelector);
                     if (!sectionContext.alsoIn().isEmpty()) {
                         text = text + "\nMore in section "
                                 + sectionContext.sectionOrdinal() + " (chunk_id): "
@@ -769,7 +838,12 @@ public class KbToolCatalog {
                             structured.put("hard_budget_note", note);
                         }
                     }
-                    return success(text, structured);
+                    if ("structured".equals(docFormat)) {
+                        text = "Document " + detail.get().document().id() + " read: "
+                                + detail.get().returnedChunks() + " chunk(s); "
+                                + "see structuredContent for text and citations.";
+                    }
+                    return success(text, structured, docFormat);
                 })
                 .build();
     }
@@ -810,6 +884,11 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     Map<String, Object> args = arguments(request);
+                    if (malformedInteger(args.get("limit"))
+                            || malformedInteger(args.get("offset"))) {
+                        return error(INVALID_ARGUMENT,
+                                "limit and offset must be integers");
+                    }
                     int limit = intArg(args, "limit", 20);
                     if (limit < 1 || limit > 50) {
                         return error("limit must be between 1 and 50");
@@ -987,6 +1066,9 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     Map<String, Object> args = arguments(request);
+                    if (malformedInteger(args.get("limit"))) {
+                        return error(INVALID_ARGUMENT, "limit must be an integer");
+                    }
                     int limit = intArg(args, "limit", 50);
                     if (limit < 1 || limit > 200) {
                         return error("limit must be between 1 and 200");
@@ -1411,6 +1493,9 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     Map<String, Object> args = arguments(request);
+                    if (malformedLong(args.get("execution_id"))) {
+                        return error(INVALID_ARGUMENT, "execution_id must be an integer");
+                    }
                     Long executionId = longArg(args, "execution_id");
                     try {
                         AdminIngestService.IngestStatus status = admin.status(executionId);
@@ -1576,10 +1661,10 @@ public class KbToolCatalog {
      * payload. The verdict, the reason and the actionable suggestions stay so a
      * text-only log still explains a refusal.
      */
-    private static List<Map<String, Object>> clusterMap(SearchResult result, String query) {
+    private static List<Map<String, Object>> clusterMap(
+            List<io.github.dkruempe.kb.search.EvidenceClusters.Cluster> evidenceClusters) {
         List<Map<String, Object>> clusters = new ArrayList<>();
-        for (io.github.dkruempe.kb.search.EvidenceClusters.Cluster evidence
-                : io.github.dkruempe.kb.search.EvidenceClusters.build(result.hits(), query)) {
+        for (io.github.dkruempe.kb.search.EvidenceClusters.Cluster evidence : evidenceClusters) {
             Map<String, Object> cluster = new LinkedHashMap<>();
             cluster.put("key", evidence.key());
             cluster.put("doc_id", evidence.docId());
@@ -1602,25 +1687,73 @@ public class KbToolCatalog {
                 cluster.put("conflict", legacy);
             }
             if (!evidence.conflicts().isEmpty()) {
-                cluster.put("conflicts", evidence.conflicts().stream().map(conflict -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    row.put("type", conflict.type());
-                    row.put("with", conflict.with());
-                    putIfPresent(row, "entity", conflict.entity());
-                    putIfPresent(row, "value", conflict.value());
-                    if (!conflict.otherValues().isEmpty()) {
-                        row.put("other_values", conflict.otherValues());
-                    }
-                    row.put("context", conflict.context());
-                    row.put("reason", conflict.reason());
-                    // A conflict is evidence, not a verdict.
-                    row.put("resolved", false);
-                    return row;
-                }).toList());
+                cluster.put("conflicts", evidence.conflicts().stream()
+                        .map(KbToolCatalog::conflictMap).toList());
             }
             clusters.add(cluster);
         }
         return clusters;
+    }
+
+    /** Compact conflict row shared by clusters[] and the always-on summary. */
+    private static Map<String, Object> conflictMap(
+            io.github.dkruempe.kb.search.EvidenceClusters.Conflict conflict) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("type", conflict.type());
+        putIfPresent(row, "entity", conflict.entity());
+        putIfPresent(row, "value", conflict.value());
+        row.put("with", conflict.with());
+        if (!conflict.otherValues().isEmpty()) {
+            row.put("other_values", conflict.otherValues());
+        }
+        row.put("context", conflict.context());
+        row.put("reason", conflict.reason());
+        row.put("resolved", false);
+        return row;
+    }
+
+    /** Flat conflict summary across clusters; duplicates by exact row are dropped. */
+    private static List<Map<String, Object>> conflictSummary(
+            List<io.github.dkruempe.kb.search.EvidenceClusters.Cluster> evidenceClusters) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Set<Map<String, Object>> seen = new LinkedHashSet<>();
+        for (io.github.dkruempe.kb.search.EvidenceClusters.Cluster cluster : evidenceClusters) {
+            for (io.github.dkruempe.kb.search.EvidenceClusters.Conflict conflict
+                    : cluster.conflicts()) {
+                Map<String, Object> row = conflictMap(conflict);
+                if (seen.add(row)) {
+                    rows.add(row);
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** One short warning line for text renderers, or null when no conflict exists. */
+    private static String conflictWarning(List<Map<String, Object>> conflicts) {
+        if (conflicts == null || conflicts.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> first = conflicts.get(0);
+        StringBuilder text = new StringBuilder("Evidence conflicts: ");
+        text.append(conflicts.size()).append(" unresolved (");
+        text.append(first.get("type"));
+        Object entity = first.get("entity");
+        if (entity != null) {
+            text.append(" ").append(entity);
+        }
+        Object value = first.get("value");
+        if (value != null) {
+            text.append(" ").append(value);
+        }
+        Object otherValues = first.get("other_values");
+        if (otherValues instanceof Map<?, ?> map && !map.isEmpty()) {
+            text.append(" vs ")
+                    .append(map.values().stream().map(String::valueOf)
+                            .collect(Collectors.joining(", ")));
+        }
+        text.append("); verify with kb_get_document.\n");
+        return text.toString();
     }
 
     private static Map<String, Object> planMap(
@@ -1628,9 +1761,19 @@ public class KbToolCatalog {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("language", plan.language());
         map.put("products", plan.products());
+        if (!plan.platforms().isEmpty()) {
+            map.put("platforms", plan.platforms());
+        }
         if (plan.db2Platform() != null) {
             map.put("db2_platform", plan.db2Platform());
         }
+        if (!plan.versions().isEmpty()) {
+            map.put("versions", plan.versions());
+        }
+        if (!plan.documentTypes().isEmpty()) {
+            map.put("document_types", plan.documentTypes());
+        }
+        map.put("scope_strategy", plan.scopeStrategy());
         map.put("intents", plan.intents());
         if (!brief) {
             map.put("entities", plan.entities());
@@ -1652,7 +1795,7 @@ public class KbToolCatalog {
         map.put("answerability_status", sub.status());
         map.put("answerability_reason", sub.reason());
         map.put("coverage", round4(sub.coverage()));
-        map.put("hits", sub.references().stream().limit(2).map(reference -> {
+        map.put("hits", sub.references().stream().limit(3).map(reference -> {
             Map<String, Object> compact = new LinkedHashMap<>();
             compact.put("chunk_id", reference.chunkId());
             compact.put("doc_id", reference.docId());
@@ -1671,39 +1814,99 @@ public class KbToolCatalog {
     }
 
     private static String searchSummaryText(SearchResult result, String zeroHitReason,
-            List<String> suggestions, boolean platformAmbiguous) {
+            List<String> suggestions, boolean answerable,
+            io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate,
+            List<Map<String, Object>> conflicts) {
+        boolean partialMulti = aggregate != null && aggregate.partial();
         StringBuilder text = new StringBuilder();
-        if (result.hits().isEmpty()) {
+        if (result.hits().isEmpty() && !partialMulti) {
             text.append("No matches for: ").append(result.query()).append("\n");
             if (zeroHitReason != null) {
                 text.append("Reason: ").append(zeroHitReason).append("\n");
             }
+        } else if (result.hits().isEmpty()) {
+            text.append(multiProductSummary(aggregate));
         } else {
-            if (!result.answerable()) {
+            if (!answerable) {
                 text.append(NO_RELIABLE_MATCH).append("\n");
             }
             text.append("Matches: ").append(result.totalMatches())
                     .append(" (returned ").append(result.returned())
                     .append(" at offset ").append(result.offset()).append(")\n");
+            if (partialMulti) {
+                text.append(multiProductSummary(aggregate));
+            }
+        }
+        String warning = conflictWarning(conflicts);
+        if (warning != null) {
+            text.append(warning);
         }
         if (!suggestions.isEmpty()) {
             text.append("Suggestions:\n");
             suggestions.forEach(suggestion -> text.append("- ").append(suggestion).append("\n"));
         }
-        if (platformAmbiguous) {
-            text.append(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION).append("\n");
-        }
         text.append(CITE);
         return text.toString();
     }
 
+    private static String multiProductSummary(
+            io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate) {
+        StringBuilder text = new StringBuilder();
+        text.append("Partial multi-product evidence: ").append(aggregate.covered())
+                .append(" of ").append(aggregate.total()).append(" products covered");
+        if (!aggregate.primaryAnswerable()) {
+            text.append(" (primary question not answerable)");
+        }
+        if (!aggregate.missingProducts().isEmpty()) {
+            text.append(" (missing: ").append(String.join(", ", aggregate.missingProducts()))
+                    .append(")");
+        }
+        text.append(".\n");
+        return text.toString();
+    }
+
+    private static void appendMultiProductEvidence(StringBuilder text,
+            io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate) {
+        if (aggregate == null) {
+            return;
+        }
+        for (io.github.dkruempe.kb.search.MultiProductEvidence.SubEvidence sub
+                : aggregate.subQuestions()) {
+            if (sub.references().isEmpty()) {
+                text.append("- ").append(sub.product()).append(": ")
+                        .append("error".equals(sub.status()) ? "search failed (" + sub.reason() + ")"
+                                : "no evidence (" + sub.reason() + ")")
+                        .append("\n");
+                continue;
+            }
+            for (io.github.dkruempe.kb.search.MultiProductEvidence.Reference reference
+                    : sub.references()) {
+                text.append("- ").append(sub.product()).append(": ")
+                        .append(reference.title()).append(" ").append(reference.citation())
+                        .append("\n");
+            }
+        }
+    }
+
     private static String searchText(SearchResult result, String zeroHitReason,
-            List<String> suggestions, boolean platformAmbiguous, boolean brief,
-            boolean diagnostics) {
+            List<String> suggestions, boolean answerable,
+            io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate,
+            boolean brief, boolean diagnostics, List<Map<String, Object>> conflicts) {
+        boolean partialMulti = aggregate != null && aggregate.partial();
         if (result.hits().isEmpty()) {
-            StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
-            if (zeroHitReason != null) {
-                text.append("Reason: ").append(zeroHitReason).append("\n");
+            StringBuilder text = new StringBuilder();
+            if (partialMulti) {
+                text.append(multiProductSummary(aggregate));
+                appendMultiProductEvidence(text, aggregate);
+            } else {
+                text.append("No matches for: ").append(result.query()).append("\n");
+                if (zeroHitReason != null) {
+                    text.append("Reason: ").append(zeroHitReason).append("\n");
+                }
+            }
+            String warning = conflictWarning(conflicts);
+            if (warning != null) {
+                text.append(warning);
             }
             if (!suggestions.isEmpty()) {
                 text.append("Suggestions:\n");
@@ -1713,17 +1916,24 @@ public class KbToolCatalog {
             return text.toString();
         }
         StringBuilder text = new StringBuilder();
-        if (!result.answerable()) {
+        if (!answerable) {
             text.append(NO_RELIABLE_MATCH).append("\n");
             if (!suggestions.isEmpty()) {
                 text.append("Suggestions:\n");
                 suggestions.forEach(suggestion -> text.append("- ").append(suggestion).append("\n"));
             }
             text.append("\n");
+        } else if (partialMulti) {
+            text.append(multiProductSummary(aggregate));
+            appendMultiProductEvidence(text, aggregate);
         }
         text.append("Matches: ").append(result.totalMatches())
                 .append(" (returned ").append(result.returned())
                 .append(" at offset ").append(result.offset()).append(")\n");
+        String warning = conflictWarning(conflicts);
+        if (warning != null) {
+            text.append(warning);
+        }
         if (diagnostics) {
             text.append("Latency: ").append(result.timings().totalMs())
                     .append(" ms (server search core; excludes MCP transport)\n");
@@ -1752,9 +1962,6 @@ public class KbToolCatalog {
                     .append(SearchRequest.MAX_OFFSET)
                     .append(") is exhausted; refine the query (product, version, exact identifier) ")
                     .append("to narrow the result set.\n");
-        }
-        if (platformAmbiguous) {
-            text.append("\n").append(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION).append("\n");
         }
         text.append("\n").append(CITE);
         return text.toString();
@@ -1849,10 +2056,15 @@ public class KbToolCatalog {
             root.put("answerability_method", answerabilityMethod(result));
         }
         root.put("answerability_reason", result.answerabilityReason());
+        if (result.calibrationDegraded()) {
+            root.put("answerability_calibration_degraded", true);
+        }
         // Effective scope is what retrieval actually applied (including auto
         // scope); `filters` above is the caller's request.
         putIfPresent(root, "effective_product", result.effectiveProduct());
         putIfPresent(root, "effective_version", result.effectiveVersion());
+        putIfPresent(root, "scope_strategy", result.scopeStrategy());
+        putIfPresent(root, "scope_reason", result.scopeReason());
         root.put("platform_ambiguous", platformAmbiguous(request, result));
         if (result.effectiveProduct() == null) {
             List<String> candidates = result.hits().stream()
@@ -2302,7 +2514,8 @@ public class KbToolCatalog {
     }
 
     private static Map<String, Object> documentStructured(DocumentService.DocumentRead detail,
-            boolean fullProfile, DocumentService.SectionContext sectionContext) {
+            boolean fullProfile, DocumentService.SectionContext sectionContext,
+            boolean focusedSelector) {
         var document = detail.document();
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("doc_id", document.id());
@@ -2335,7 +2548,8 @@ public class KbToolCatalog {
         // Full, discoverable section list (independent of the read window). The
         // stored ordinal is the original document ordinal, so gaps are real.
         List<DocumentService.SectionInfo> overview = detail.sectionOverview();
-        int overviewLimit = fullProfile ? overview.size() : Math.min(overview.size(), 200);
+        int briefLimit = focusedSelector ? 20 : 200;
+        int overviewLimit = fullProfile ? overview.size() : Math.min(overview.size(), briefLimit);
         List<DocumentService.SectionInfo> visible = overview.subList(0, overviewLimit);
         root.put("section_overview", visible.stream().map(section -> {
             Map<String, Object> map = new LinkedHashMap<>();
@@ -2443,6 +2657,9 @@ public class KbToolCatalog {
                     String question = stringArg(args, "question");
                     if (question == null || question.isBlank()) {
                         return error(INVALID_ARGUMENT, "question is required");
+                    }
+                    if (malformedInteger(args.get("top_k"))) {
+                        return error(INVALID_ARGUMENT, "top_k must be an integer");
                     }
                     io.github.dkruempe.kb.answer.AnswerService service = answerService.orElseThrow();
                     io.github.dkruempe.kb.answer.AnswerResult result = service.answer(question,
@@ -2633,32 +2850,57 @@ public class KbToolCatalog {
 
     private static Integer intArgOrNull(Map<String, Object> args, String key) {
         Object value = args.get(key);
-        if (value == null) {
+        Long parsed = exactLong(value);
+        if (parsed == null || parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
             return null;
         }
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        try {
-            return Integer.parseInt(value.toString());
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return parsed.intValue();
     }
 
     private static Long longArg(Map<String, Object> args, String key) {
-        Object value = args.get(key);
+        return exactLong(args.get(key));
+    }
+
+    private static boolean malformedInteger(Object value) {
+        if (value == null) {
+            return false;
+        }
+        Long parsed = exactLong(value);
+        return parsed == null || parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE;
+    }
+
+    private static boolean malformedLong(Object value) {
+        return value != null && exactLong(value) == null;
+    }
+
+    /**
+     * Exact integral conversion shared by validation and argument parsing:
+     * rejects booleans, containers, fractional/non-finite numbers, whitespace
+     * strings and int/long overflow instead of truncating or defaulting.
+     */
+    private static Long exactLong(Object value) {
         if (value == null) {
             return null;
         }
         if (value instanceof Number number) {
-            return number.longValue();
+            try {
+                java.math.BigDecimal decimal = new java.math.BigDecimal(number.toString());
+                return decimal.toBigIntegerExact().longValueExact();
+            } catch (NumberFormatException | ArithmeticException e) {
+                return null;
+            }
         }
-        try {
-            return Long.parseLong(value.toString());
-        } catch (NumberFormatException e) {
-            return null;
+        if (value instanceof String text) {
+            if (!text.matches("-?\\d+")) {
+                return null;
+            }
+            try {
+                return Long.parseLong(text);
+            } catch (NumberFormatException e) {
+                return null;
+            }
         }
+        return null;
     }
 
     private static void putIfPresent(Map<String, Object> map, String key, String value) {

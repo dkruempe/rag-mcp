@@ -1,6 +1,7 @@
 package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,9 +16,13 @@ import java.util.Set;
  * verdict, a mixed Db2 platform, several candidate products and the query
  * planner's ambiguities. Rendering them independently produced duplicates and
  * occasionally two product hints for the same question. This class assigns an
- * action, de-duplicates by meaning (case, punctuation and whitespace are
- * normalised) and keeps the longest wording while preserving the priority of
- * the first occurrence.</p>
+ * action, de-duplicates by action + meaning (case, punctuation and whitespace
+ * are normalised) and keeps the longest wording while preserving the priority
+ * of the first occurrence. Identical wording with a different action is never
+ * dropped as a duplicate.</p>
+ *
+ * <p>Limitation: the six-item cap drops lower-priority suggestions without a
+ * truncation flag in the current response shape.</p>
  */
 public final class FollowUps {
 
@@ -45,13 +50,18 @@ public final class FollowUps {
         String lower = suggestion == null ? "" : suggestion.toLowerCase(Locale.ROOT);
         String action;
         if (lower.contains("set product") || lower.contains("product=")
-                || lower.contains("set product=")) {
+                || lower.contains("add product") || lower.contains("product name")
+                || lower.contains("change the product filter")
+                || (lower.contains("belongs to") && lower.contains("asks for"))) {
             action = ACTION_SET_PRODUCT;
+        } else if (lower.contains("verify") || lower.contains("kb_get_document")) {
+            // Explicit verification wording wins over version/platform wording:
+            // "verify the version with kb_get_document" asks to verify evidence.
+            action = ACTION_VERIFY;
         } else if (lower.contains("version") || lower.contains("platform")
                 || lower.contains("db2-luw") || lower.contains("db2-zos")) {
             action = ACTION_NARROW;
-        } else if (lower.contains("verify") || lower.contains("kb_get_document")
-                || lower.contains("not enough evidence") || lower.contains("answerab")) {
+        } else if (lower.contains("not enough evidence") || lower.contains("answerab")) {
             action = ACTION_VERIFY;
         } else if (lower.contains("remove the") || lower.contains("narrow")
                 || lower.contains("filter")) {
@@ -75,7 +85,8 @@ public final class FollowUps {
                 continue;
             }
             String key = normalize(suggestion.text());
-            if (!seen.add(key)) {
+            String dedupKey = suggestion.action() + "\u0000" + key;
+            if (!seen.add(dedupKey)) {
                 continue;
             }
             boolean merged = false;
@@ -92,15 +103,35 @@ public final class FollowUps {
                     merged = true;
                     break;
                 }
+                if (ACTION_SET_PRODUCT.equals(existing.action())) {
+                    Set<String> existingProducts = productValues(existing.text());
+                    Set<String> suggestionProducts = productValues(suggestion.text());
+                    if (existingProducts.isEmpty() && suggestionProducts.isEmpty()) {
+                        if (suggestion.text().length() > existing.text().length()) {
+                            kept.set(index, suggestion);
+                        }
+                        merged = true;
+                        break;
+                    }
+                    if (existingProducts.equals(suggestionProducts)
+                            || existingProducts.isEmpty() || suggestionProducts.isEmpty()) {
+                        if (existingProducts.isEmpty() && !suggestionProducts.isEmpty()) {
+                            kept.set(index, suggestion);
+                        }
+                        merged = true;
+                        break;
+                    }
+                }
             }
             if (!merged) {
                 kept.add(suggestion);
             }
-            if (kept.size() >= MAX_FOLLOW_UPS) {
-                break;
-            }
         }
-        return List.copyOf(kept);
+        List<FollowUp> prioritized = new ArrayList<>(kept);
+        prioritized.sort(Comparator.comparingInt(
+                (FollowUp followUp) -> priority(followUp.action())));
+        return List.copyOf(prioritized.subList(0,
+                Math.min(MAX_FOLLOW_UPS, prioritized.size())));
     }
 
     /** Convenience for callers that only have strings. */
@@ -133,6 +164,27 @@ public final class FollowUps {
             maps.add(map);
         }
         return List.copyOf(maps);
+    }
+
+    private static Set<String> productValues(String text) {
+        Set<String> values = new LinkedHashSet<>();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("(?i)product\\s*=\\s*([a-z0-9-]+)").matcher(text);
+        while (matcher.find()) {
+            values.add(matcher.group(1).toLowerCase(Locale.ROOT));
+        }
+        return values;
+    }
+
+    private static int priority(String action) {
+        return switch (action == null ? "" : action) {
+            case ACTION_SET_PRODUCT -> 0;
+            case ACTION_CLARIFY -> 1;
+            case ACTION_VERIFY -> 2;
+            case ACTION_NARROW -> 3;
+            case ACTION_SEARCH -> 4;
+            default -> 5;
+        };
     }
 
     private static String normalize(String text) {

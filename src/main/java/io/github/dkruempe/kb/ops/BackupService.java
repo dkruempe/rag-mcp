@@ -42,11 +42,30 @@ public class BackupService {
         this.properties = properties;
     }
 
+    /** Backup root that holds timestamped manifest bundles: {@code kb.backup-root} or home/backup. */
+    public static Path backupRoot(KbProperties properties) {
+        String configured = properties.getBackupRoot();
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured).toAbsolutePath().normalize();
+        }
+        String home = properties.getHome();
+        Path homePath = home == null || home.isBlank()
+                ? Path.of(".").toAbsolutePath().normalize()
+                : Path.of(home).toAbsolutePath().normalize();
+        return homePath.resolve("backup");
+    }
+
+    /** Explicit backup target from {@code kb.backup-dir}, or null for a timestamped bundle. */
+    public static String backupTarget(KbProperties properties) {
+        String configured = properties.getBackupDir();
+        return configured == null || configured.isBlank() ? null : configured;
+    }
+
     public String backup(String requestedDirectory) throws IOException {
         Path home = Path.of(properties.getHome()).toAbsolutePath().normalize();
         Path target;
         if (requestedDirectory == null || requestedDirectory.isBlank()) {
-            Path root = home.resolve("backup");
+            Path root = backupRoot(properties);
             String base = "kb-" + STAMP.format(Instant.now());
             target = root.resolve(base);
             int suffix = 1;

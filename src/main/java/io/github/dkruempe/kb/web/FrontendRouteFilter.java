@@ -2,10 +2,12 @@ package io.github.dkruempe.kb.web;
 
 import java.io.IOException;
 
+import io.github.dkruempe.kb.config.KbProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -29,13 +31,32 @@ public class FrontendRouteFilter extends OncePerRequestFilter {
     static final String APP_INDEX = "/ui/index.html";
 
     private final Resource appIndex;
+    private final String mcpPath;
 
     public FrontendRouteFilter() {
-        this(new ClassPathResource("static/ui/index.html"));
+        this(new ClassPathResource("static/ui/index.html"), "/mcp");
+    }
+
+    @Autowired
+    public FrontendRouteFilter(KbProperties properties) {
+        this(new ClassPathResource("static/ui/index.html"), mcpPath(properties));
     }
 
     FrontendRouteFilter(Resource appIndex) {
+        this(appIndex, "/mcp");
+    }
+
+    FrontendRouteFilter(Resource appIndex, String mcpPath) {
         this.appIndex = appIndex;
+        this.mcpPath = mcpPath;
+    }
+
+    private static String mcpPath(KbProperties properties) {
+        if (properties == null || properties.getMcp() == null) {
+            return "/mcp";
+        }
+        String path = properties.getMcp().getPath();
+        return path == null || path.isBlank() ? "/mcp" : path;
     }
 
     @Override
@@ -53,7 +74,7 @@ public class FrontendRouteFilter extends OncePerRequestFilter {
                 request.getRequestDispatcher(APP_INDEX).forward(request, response);
                 return;
             }
-            if (isFallbackUiPath(path)) {
+            if (isFallbackUiPath(path, mcpPath)) {
                 // The client router owns this URL but no page matches it. The
                 // SPA renders a designed 404 page; the status stays 404 so
                 // crawlers, logs and tests see the truth.
@@ -128,11 +149,16 @@ public class FrontendRouteFilter extends OncePerRequestFilter {
      * security endpoints and file-like paths keep their server handling.
      */
     static boolean isFallbackUiPath(String path) {
+        return isFallbackUiPath(path, "/mcp");
+    }
+
+    static boolean isFallbackUiPath(String path, String mcpPath) {
         if (path == null || path.isEmpty() || !path.startsWith("/")) {
             return false;
         }
+        String configuredMcp = mcpPath == null || mcpPath.isBlank() ? "/mcp" : mcpPath;
         if (path.startsWith("/api/") || path.equals("/api")
-                || path.equals("/mcp") || path.startsWith("/mcp/")
+                || path.equals(configuredMcp) || path.startsWith(configuredMcp + "/")
                 || path.equals("/oauth") || path.startsWith("/oauth/")
                 || path.equals("/actuator") || path.startsWith("/actuator/")
                 || path.equals("/live") || path.equals("/ready")

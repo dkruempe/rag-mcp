@@ -16,7 +16,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 2041 tests
+mvn -B -ntp test                    # full suite; currently 2189 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -140,7 +140,7 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
   decision.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 11; `DatabaseBootstrap` keeps an ordered list of idempotent
+- Schema version is 12; `DatabaseBootstrap` keeps an ordered list of idempotent
   `MigrationStep`s and records every applied version exactly once in `schema_version`.
   Add a step at the end and bump `CURRENT_SCHEMA_VERSION`; never edit an existing step.
   `metric_snapshot` stores persisted dashboard/status values. Do not add per-source tables

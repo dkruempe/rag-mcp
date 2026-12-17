@@ -3,9 +3,17 @@ package io.github.dkruempe.kb.index;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.ChunkKind;
@@ -14,6 +22,8 @@ import io.github.dkruempe.kb.domain.SearchHit;
 import io.github.dkruempe.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LuceneSearchIndexTest {
 
@@ -1471,6 +1481,173 @@ class LuceneSearchIndexTest {
             assertThat(lower.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
             assertThat(exact.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
         }
+    }
+
+    @Test
+    void concurrentSearchAndStatsWaitForTheRebuildSwapWithoutFailing() throws Exception {
+        AtomicInteger opens = new AtomicInteger();
+        CountDownLatch enteredSwap = new CountDownLatch(1);
+        CountDownLatch releaseSwap = new CountDownLatch(1);
+        LuceneSearchIndex.IndexOpenCheck hook = directory -> {
+            if (opens.incrementAndGet() >= 2) {
+                enteredSwap.countDown();
+                try {
+                    if (!releaseSwap.await(5, TimeUnit.SECONDS)) {
+                        throw new IOException("swap release timed out");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("interrupted while holding the swap", e);
+                }
+            }
+        };
+        try (LuceneSearchIndex index = new LuceneSearchIndex(
+                lifecycleProperties("lucene-lifecycle-race"), hook)) {
+            index.indexChunks(List.of(chunk(1L, 1L, "Old manual", "Old manual > A",
+                    "alpha old text", "demo", 1, 2)));
+            index.commitAndRefresh();
+
+            ExecutorService pool = Executors.newFixedThreadPool(3);
+            try {
+                Future<?> rebuild = pool.submit(() -> {
+                    try {
+                        index.rebuild(consumer -> consumer.accept(List.of(chunk(2L, 2L,
+                                "New manual", "New manual > A", "alpha new text", "demo", 3, 4))));
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                assertThat(enteredSwap.await(5, TimeUnit.SECONDS)).isTrue();
+
+                Future<SearchOutcome> search = pool.submit(() -> index.search(
+                        new SearchRequest("alpha", 5, "keyword", null, null, null, 200)));
+                Future<SearchIndex.IndexStats> stats = pool.submit(index::stats);
+                releaseSwap.countDown();
+
+                rebuild.get(5, TimeUnit.SECONDS);
+                SearchOutcome outcome = search.get(5, TimeUnit.SECONDS);
+                assertThat(outcome.hits()).extracting(SearchHit::chunkId).contains(2L);
+                assertThat(stats.get(5, TimeUnit.SECONDS).chunkCount()).isEqualTo(1L);
+            } finally {
+                releaseSwap.countDown();
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    @Test
+    void failedRebuildOpenRestoresThePreviousSearchableIndex() throws Exception {
+        AtomicBoolean failNextOpen = new AtomicBoolean(false);
+        LuceneSearchIndex.IndexOpenCheck hook = directory -> {
+            if (failNextOpen.compareAndSet(true, false)) {
+                throw new IOException("forced open failure");
+            }
+        };
+        try (LuceneSearchIndex index = new LuceneSearchIndex(
+                lifecycleProperties("lucene-failed-open"), hook)) {
+            index.indexChunks(List.of(chunk(1L, 1L, "Old manual", "Old manual > A",
+                    "alpha old text", "demo", 1, 2)));
+            index.commitAndRefresh();
+            failNextOpen.set(true);
+
+            assertThatThrownBy(() -> index.rebuild(consumer -> consumer.accept(List.of(
+                    chunk(2L, 2L, "New manual", "New manual > A", "beta new text",
+                            "demo", 3, 4)))))
+                    .isInstanceOf(IOException.class)
+                    .hasMessageContaining("forced open failure");
+
+            assertThat(index.stats().chunkCount()).isEqualTo(1L);
+            SearchOutcome oldSearch = index.search(
+                    new SearchRequest("alpha", 5, "keyword", null, null, null, 200));
+            assertThat(oldSearch.hits()).extracting(SearchHit::chunkId).containsExactly(1L);
+            SearchOutcome newSearch = index.search(
+                    new SearchRequest("beta", 5, "keyword", null, null, null, 200));
+            assertThat(newSearch.hits()).isEmpty();
+        }
+    }
+
+    @Test
+    void multiProductHeadPromotionIsStableAcrossPagesAndKeepsTotalMatchesExact()
+            throws Exception {
+        List<IndexedChunk> chunks = multiProductChunks();
+        try (LuceneSearchIndex natural = new LuceneSearchIndex(
+                pagingProperties("lucene-mp-natural", false))) {
+            natural.indexChunks(chunks);
+            natural.commitAndRefresh();
+            var outcome = natural.search(new SearchRequest("CICS Db2 lock table", 20, "hybrid",
+                    null, null, null, 200, 0, null), new float[] {1f, 0f, 0f});
+            List<Long> naturalIds = outcome.hits().stream().map(SearchHit::chunkId).toList();
+            assertThat(naturalIds.indexOf(200L)).isGreaterThanOrEqualTo(10);
+        }
+
+        try (LuceneSearchIndex index = new LuceneSearchIndex(
+                pagingProperties("lucene-mp-promoted", true))) {
+            index.indexChunks(chunks);
+            index.commitAndRefresh();
+            float[] queryVector = {1f, 0f, 0f};
+            var wide = index.search(new SearchRequest("CICS Db2 lock table", 20, "hybrid",
+                    null, null, null, 200, 0, null), queryVector);
+            List<Long> wideIds = wide.hits().stream().map(SearchHit::chunkId).toList();
+            assertThat(wideIds).hasSize(16).doesNotHaveDuplicates();
+            assertThat(wideIds.subList(0, 10)).contains(200L);
+
+            var page1 = index.search(new SearchRequest("CICS Db2 lock table", 10, "hybrid",
+                    null, null, null, 200, 0, null), queryVector);
+            var page2 = index.search(new SearchRequest("CICS Db2 lock table", 10, "hybrid",
+                    null, null, null, 200, 10, null), queryVector);
+            List<Long> page1Ids = page1.hits().stream().map(SearchHit::chunkId).toList();
+            List<Long> page2Full = page2.hits().stream().map(SearchHit::chunkId).toList();
+            List<Long> page2Ids = page2Full.subList(Math.min(10, page2Full.size()),
+                    page2Full.size());
+            List<Long> combined = new ArrayList<>(page1Ids);
+            combined.addAll(page2Ids);
+
+            assertThat(combined).containsExactlyElementsOf(wideIds);
+            assertThat(combined).doesNotHaveDuplicates();
+            var narrow = index.search(new SearchRequest("CICS Db2 lock table", 5, "hybrid",
+                    null, null, null, 200, 0, null), queryVector);
+            var offset = index.search(new SearchRequest("CICS Db2 lock table", 5, "hybrid",
+                    null, null, null, 200, 5, null), queryVector);
+            assertThat(page1.totalMatches()).isEqualTo(wide.totalMatches());
+            assertThat(page2.totalMatches()).isEqualTo(wide.totalMatches());
+            assertThat(narrow.totalMatches()).isEqualTo(wide.totalMatches());
+            assertThat(offset.totalMatches()).isEqualTo(wide.totalMatches());
+        }
+    }
+
+    private KbProperties lifecycleProperties(String directory) {
+        KbProperties properties = new KbProperties();
+        properties.getIndex().setPath(tempDir.resolve(directory).toString());
+        properties.getIndex().setCommitIntervalDocs(100);
+        properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(0.0);
+        properties.getSearch().setMmrLambda(1.0);
+        properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getEmbedding().setDim(DIM);
+        return properties;
+    }
+
+    private KbProperties pagingProperties(String directory, boolean multiProductEnabled) {
+        KbProperties properties = lifecycleProperties(directory);
+        properties.getSearch().setMultiProductScopeEnabled(multiProductEnabled);
+        properties.getSearch().setEvidenceSoftBoostWeight(0.0);
+        properties.getSearch().setUnscopedHeadingTokenRerankEnabled(false);
+        properties.getSearch().setPostgresHeadingTokenRerankEnabled(false);
+        return properties;
+    }
+
+    private List<IndexedChunk> multiProductChunks() {
+        List<IndexedChunk> chunks = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            chunks.add(chunk(100L + i, i + 1L, "CICS manual", "CICS manual > Locking",
+                    "CICS Db2 lock table lock table CICS Db2", "cics", 1, 2,
+                    new float[] {1f, 0f, 0f}));
+        }
+        chunks.add(chunk(200L, 99L, "Db2 manual", "Db2 manual > Locking",
+                "lock table", "db2-luw", 1, 2, new float[] {1f, 0f, 0f}));
+        return chunks;
     }
 
     private IndexedChunk chunkWithVersion(long chunkId, long docId, String title, String product,

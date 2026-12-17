@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 import io.github.dkruempe.kb.domain.IndexState;
 import io.github.dkruempe.kb.embed.EmbeddingService;
@@ -323,5 +326,103 @@ class RuntimeStatusServiceTest {
         assertThat(status.details())
                 .containsEntry("ann_recall", "unavailable")
                 .containsEntry("ann_recall_samples", 0);
+    }
+
+    @Test
+    void repeatedStatusWithoutAnnProbeIsServedFromTheShortTtlCache() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+        Instant now = Instant.parse("2026-12-17T10:00:00Z");
+        service.useClock(Clock.fixed(now, ZoneOffset.UTC));
+
+        RuntimeStatus first = service.status(false);
+        RuntimeStatus second = service.status(false);
+
+        assertThat(second).isSameAs(first);
+        verify(jdbc, times(1)).queryForObject("VALUES 1", Integer.class);
+        verify(indexState, times(1)).load();
+        verify(chunks, times(1)).countActive();
+        verify(documents, times(1)).maxRev();
+        verify(documents, times(1)).count();
+        verify(documents, times(1)).corpusFingerprint();
+        verify(index, times(1)).stats();
+        verify(embeddings, times(1)).coverage();
+        verify(index, never()).annSelfRecall(anyInt());
+    }
+
+    @Test
+    void statusCacheRefreshesAfterTheTtlExpires() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC));
+
+        RuntimeStatus first = service.status(false);
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:01Z"), ZoneOffset.UTC));
+        RuntimeStatus cached = service.status(false);
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:03Z"), ZoneOffset.UTC));
+        RuntimeStatus refreshed = service.status(false);
+
+        assertThat(cached).isSameAs(first);
+        assertThat(refreshed).isNotSameAs(first);
+        assertThat(refreshed.details().get("checked_at"))
+                .isEqualTo("2026-12-17T10:00:03Z");
+        verify(jdbc, times(2)).queryForObject("VALUES 1", Integer.class);
+        verify(index, times(2)).stats();
+        verify(embeddings, times(2)).coverage();
+    }
+
+    @Test
+    void statusWithAndWithoutAnnProbeAreCachedSeparately() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC));
+
+        RuntimeStatus withoutProbe = service.status(false);
+        RuntimeStatus withProbe = service.status(true);
+        RuntimeStatus cachedWithout = service.status(false);
+        RuntimeStatus cachedWith = service.status();
+
+        assertThat(cachedWithout).isSameAs(withoutProbe);
+        assertThat(cachedWith).isSameAs(withProbe);
+        assertThat(withProbe.details()).containsEntry("ann_recall", "disabled");
+        verify(jdbc, times(2)).queryForObject("VALUES 1", Integer.class);
+        verify(index, times(2)).stats();
+        verify(embeddings, times(2)).coverage();
+    }
+
+    @Test
+    void zeroStatusCacheTtlDisablesTheCache() throws Exception {
+        properties.getHealth().setStatusCacheTtlMs(0);
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+
+        service.status(false);
+        service.status(false);
+
+        verify(jdbc, times(2)).queryForObject("VALUES 1", Integer.class);
+        verify(index, times(2)).stats();
+        verify(embeddings, times(2)).coverage();
+    }
+
+    @Test
+    void downStatusResultsAreCachedLikeAnyOtherStatus() throws Exception {
+        when(jdbc.queryForObject("VALUES 1", Integer.class))
+                .thenThrow(new IllegalStateException("XSDB6"))
+                .thenReturn(1);
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC));
+
+        RuntimeStatus first = service.status(false);
+        RuntimeStatus cached = service.status(false);
+
+        assertThat(first.status()).isEqualTo(RuntimeStatus.Status.DOWN);
+        assertThat(cached).isSameAs(first);
+        verify(jdbc, times(1)).queryForObject("VALUES 1", Integer.class);
+
+        service.useClock(Clock.fixed(Instant.parse("2026-12-17T10:00:03Z"), ZoneOffset.UTC));
+        RuntimeStatus recovered = service.status(false);
+        assertThat(recovered.status()).isEqualTo(RuntimeStatus.Status.READY);
+        verify(jdbc, times(2)).queryForObject("VALUES 1", Integer.class);
     }
 }

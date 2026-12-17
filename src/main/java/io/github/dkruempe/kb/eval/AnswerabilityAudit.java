@@ -2,12 +2,14 @@ package io.github.dkruempe.kb.eval;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.OperatingPoint;
 import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.ReliabilityBin;
 import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.RuleMetrics;
 import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.Training;
 import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.AnswerabilityModel;
 
 /**
  * Renders the paired answerability audit and the calibrated model's five-fold
@@ -20,7 +22,8 @@ final class AnswerabilityAudit {
     }
 
     static String render(AnswerabilityProbeSet probeSet, List<AnswerabilitySample> paired,
-            Training training, String calibrationNote, double threshold) {
+            EvalRunner.AnswerabilityCounts counts, Training training, String calibrationNote,
+            double threshold, EvalRunner.RequestContract contract, String modelNote) {
         long offCorpus = probeSet.probes().stream()
                 .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.OFF_CORPUS).count();
         long nearMiss = probeSet.probes().stream()
@@ -33,8 +36,8 @@ final class AnswerabilityAudit {
                 .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.INSUFFICIENT_EVIDENCE)
                 .count();
         long german = probeSet.probes().stream().filter(probe -> "de".equals(probe.lang())).count();
-        long positives = paired.stream().filter(AnswerabilitySample::positive).count();
-        long negativeRows = paired.size() - positives;
+        long positiveRows = paired.stream().filter(AnswerabilitySample::positive).count();
+        long negativeRows = paired.size() - positiveRows;
 
         StringBuilder out = new StringBuilder("# Answerability audit\n\n");
         out.append("Probes: ").append(probeSet.probes().size())
@@ -42,8 +45,28 @@ final class AnswerabilityAudit {
                 .append(nearMiss).append(" near-miss, ").append(ambiguous).append(" ambiguous, ")
                 .append(wrongProduct).append(" wrong-product, ").append(insufficient)
                 .append(" insufficient-evidence, ").append(german).append(" German); ")
-                .append("positive rows: ").append(positives)
-                .append(", negative rows: ").append(negativeRows).append(".\n\n");
+                .append("paired positive rows: ").append(positiveRows)
+                .append(", paired negative rows: ").append(negativeRows).append(".\n\n");
+        out.append("Positive denominators: all valid positives = ")
+                .append(counts.positives()).append(" (answerable all = ")
+                .append(counts.answerable()).append(", TPR all = ")
+                .append(percent(counts.answerableRate())).append("); positives with hit@10 = ")
+                .append(counts.withHit()).append(" (answerable with hit = ")
+                .append(counts.withHitAnswerable()).append(", TPR@hit10 = ")
+                .append(percent(counts.truePositiveRate())).append(").\n\n");
+        out.append("Request contract (same mode, topK and snippet budget for positive and ")
+                .append("negative rows): mode=")
+                .append(contract.mode()).append(", topK=").append(contract.topK())
+                .append(", snippetTokens=").append(contract.snippetTokens())
+                .append("; ignoreProduct=").append(contract.ignoreProduct())
+                .append(", positive product policy=")
+                .append(contract.ignoreProduct() ? "null (ignoreProduct)"
+                        : "gold question product")
+                .append("; negative product policy=probe product when declared, else null")
+                .append(".\n\n");
+        if (modelNote != null && !modelNote.isBlank()) {
+            out.append("Model provenance: ").append(modelNote).append("\n\n");
+        }
         out.append("Per-kind, per-language and per-product FPR with Wilson 95 % intervals are ")
                 .append("written to `answerability.json` (`byKind`, `byLang`, `byProduct`, ")
                 .append("`falsePositiveRateCI`).\n\n");
@@ -54,6 +77,14 @@ final class AnswerabilityAudit {
             out.append("Calibrated gate not trained in this run: ")
                     .append(calibrationNote).append(".\n\n");
         }
+        out.append("Negative rows come from the supplied ").append(probeSet.probes().size())
+                .append("-probe set; positives are the gold questions whose expected passage ")
+                .append("reached the top 10. Every row uses `")
+                .append(Answerability.METHOD_V1).append("`, `")
+                .append(Answerability.METHOD_V2).append("`, `")
+                .append(Answerability.METHOD_MIXED).append("`, `")
+                .append(Answerability.METHOD_STRICT).append("` and the calibrated ")
+                .append("out-of-fold probability on the same search result.\n\n");
 
         out.append("## Paired decisions (same run, same queries)\n\n");
         out.append("| Gate | TP | FP | FN | TN | FPR | TPR | Precision | Risk-coverage AUC |\n");
@@ -127,15 +158,42 @@ final class AnswerabilityAudit {
                     .append(" | ").append(percent(bin.observedRate()))
                     .append(" |\n");
         }
-        out.append('\n');
-        out.append("Negative probes are the 300-entry set; positives are the gold questions ")
-                .append("whose expected passage reached the top 10. Every row uses ")
-                .append("`").append(Answerability.METHOD_V1).append("`, ")
-                .append("`").append(Answerability.METHOD_V2).append("`, ")
-                .append("`").append(Answerability.METHOD_MIXED).append("`, ")
-                .append("`").append(Answerability.METHOD_STRICT).append("` and the calibrated ")
-                .append("out-of-fold probability on the same search result.\n");
         return out.toString();
+    }
+
+    /**
+     * Explains whether the calibrated metrics describe the shipped classpath
+     * model or an out-of-fold refit on the current run's paired rows.
+     */
+    static String modelLimitationNote(Training training) {
+        if (training == null) {
+            return "No calibrated model was trained in this run; the calibrated row is "
+                    + "unavailable. The shipped classpath model "
+                    + AnswerabilityModel.RESOURCE + " is not evaluated by this audit.";
+        }
+        Properties refit = training.model().metadata();
+        String refitAt = refit.getProperty("trained_at", "unknown");
+        String refitRows = refit.getProperty("training_rows", "unknown");
+        AnswerabilityModel shipped = AnswerabilityModel.defaultModel().orElse(null);
+        if (shipped == null) {
+            return "Calibrated metrics come from an out-of-fold refit on this run's paired "
+                    + "rows (trained_at=" + refitAt + ", training_rows=" + refitRows
+                    + "); no shipped classpath model is available.";
+        }
+        Properties shippedMeta = shipped.metadata();
+        String shippedAt = shippedMeta.getProperty("trained_at", "unknown");
+        String shippedRows = shippedMeta.getProperty("training_rows", "unknown");
+        if (!refitAt.equals(shippedAt) || !refitRows.equals(shippedRows)) {
+            return "Calibrated metrics (calibrated row and five-fold CV) come from an "
+                    + "out-of-fold refit on this run's paired rows (trained_at=" + refitAt
+                    + ", training_rows=" + refitRows + "), not from the shipped classpath "
+                    + "model " + AnswerabilityModel.RESOURCE + " (trained_at=" + shippedAt
+                    + ", training_rows=" + shippedRows + "). The shipped model is only "
+                    + "exercised when the configured rule is calibrated.";
+        }
+        return "Calibrated metrics use an out-of-fold refit whose training metadata matches "
+                + "the shipped model (" + AnswerabilityModel.RESOURCE + ", trained_at="
+                + shippedAt + ", training_rows=" + shippedRows + ").";
     }
 
     static String cvTable(Training training) {

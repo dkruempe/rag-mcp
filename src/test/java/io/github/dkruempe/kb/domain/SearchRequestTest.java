@@ -61,6 +61,30 @@ class SearchRequestTest {
     }
 
     @Test
+    void retrievalHeadSizeNeverDropsBelowTheAnswerabilityWindow() {
+        assertThat(request("lock", 5, 0, null).retrievalHeadSize()).isEqualTo(10);
+        assertThat(request("lock", 2, 2, null).retrievalHeadSize()).isEqualTo(10);
+        assertThat(request("lock", 5, 10, null).retrievalHeadSize()).isEqualTo(15);
+        assertThat(request("lock", 20, SearchRequest.MAX_OFFSET, null).retrievalHeadSize())
+                .isEqualTo(SearchRequest.MAX_RESULTS);
+    }
+
+    @Test
+    void withAnswerabilityHeadWidensTheWindowAndKeepsThePageOffset() {
+        SearchRequest narrow = request("lock", 5, 3, "11.5");
+        SearchRequest widened = narrow.withAnswerabilityHead();
+
+        assertThat(widened.retrievalSize()).isEqualTo(10);
+        assertThat(widened.offset()).isEqualTo(3);
+        assertThat(widened.topK()).isEqualTo(7);
+        assertThat(widened.version()).isEqualTo("11.5");
+        assertThat(widened.query()).isEqualTo("lock");
+
+        SearchRequest alreadyWide = request("lock", 10, 0, null);
+        assertThat(alreadyWide.withAnswerabilityHead()).isSameAs(alreadyWide);
+    }
+
+    @Test
     void normalizesVersionAndTreatsBlankAsAbsent() {
         assertThat(request("lock", 5, 0, "  11.5 ").version()).isEqualTo("11.5");
         assertThat(request("lock", 5, 0, "   ").version()).isNull();

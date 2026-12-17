@@ -206,7 +206,9 @@ class KbToolCatalogContractTest {
         assertThat(structured).containsEntry("offset", 0);
         assertThat(structured).containsEntry("candidate_matches", 2L);
         assertThat(structured).containsEntry("next_offset", null);
-        assertThat(structured).doesNotContainKey("zero_hit_reason");
+        assertThat(structured).doesNotContainKey("zero_hit_reason")
+                .doesNotContainKey("evidence_conflicts")
+                .doesNotContainKey("evidence_conflict_count");
 
         List<?> hits = (List<?>) structured.get("hits");
         assertThat(hits).hasSize(2);
@@ -533,8 +535,10 @@ class KbToolCatalogContractTest {
         assertThat(aliasStructured).containsEntry("platform_ambiguous", true);
         assertThat(strings(aliasStructured, "suggestions"))
                 .containsExactly(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
-        assertThat(((McpSchema.TextContent) alias.content().get(0)).text())
-                .contains(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
+        String aliasText = ((McpSchema.TextContent) alias.content().get(0)).text();
+        assertThat(aliasText).contains(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
+        assertThat(aliasText.split(java.util.regex.Pattern.quote(
+                ProductScope.PLATFORM_AMBIGUITY_SUGGESTION), -1).length - 1).isEqualTo(1);
 
         McpSchema.CallToolResult exact = call("kb_search", Map.of(
                 "query", "SQLCODE -911", "mode", "keyword", "product", "db2-luw"));
@@ -739,6 +743,81 @@ class KbToolCatalogContractTest {
         assertThat((String) structured.get("original_query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
         assertThat((String) structured.get("expanded_query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
         assertThat(structured).containsEntry("query_truncated", true);
+    }
+
+    @Test
+    void unexpectedRuntimeFailureReturnsStructuredInternalError() {
+        when(searchService.search(any()))
+                .thenThrow(new IllegalStateException("secret internal path /home/user/private"));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "keyword"));
+
+        assertThat(result.isError()).isTrue();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured)
+                .containsEntry("error", "internal_error")
+                .containsEntry("code", "internal_error")
+                .containsEntry("message", "The request failed. Check the server log.");
+        assertThat(String.valueOf(result.content()))
+                .doesNotContain("secret")
+                .doesNotContain("/home/user/private");
+        assertThat(String.valueOf(result.structuredContent()))
+                .doesNotContain("secret")
+                .doesNotContain("/home/user/private");
+    }
+
+    @Test
+    void fractionalWhitespaceAndOverflowNumericArgumentsReturnInvalidArgument() {
+        for (Object bad : List.of(1.5, " 5 ", "2147483648", "99999999999999999999")) {
+            for (String field : List.of("top_k", "offset", "max_snippet_tokens")) {
+                McpSchema.CallToolResult result = call("kb_search", Map.of(
+                        "query", "LOCK TABLE", field, bad));
+                assertThat(result.isError()).as("kb_search.%s=%s", field, bad).isTrue();
+                assertThat(structured(result)).as("kb_search.%s=%s", field, bad)
+                        .containsEntry("code", "invalid_argument");
+            }
+        }
+        for (Object bad : List.of(1.5, " 5 ", "2147483648", "99999999999999999999")) {
+            for (String field : List.of("section_ordinal", "max_tokens")) {
+                McpSchema.CallToolResult result = call("kb_get_document", Map.of(
+                        "doc_id", 42, field, bad));
+                assertThat(result.isError()).as("kb_get_document.%s=%s", field, bad).isTrue();
+                assertThat(structured(result)).as("kb_get_document.%s=%s", field, bad)
+                        .containsEntry("code", "invalid_argument");
+            }
+        }
+        for (Object bad : List.of(1.5, " 5 ", "99999999999999999999")) {
+            for (String field : List.of("doc_id", "chunk_id")) {
+                Map<String, Object> arguments = "doc_id".equals(field)
+                        ? Map.of("doc_id", bad)
+                        : Map.of("doc_id", 42, field, bad);
+                McpSchema.CallToolResult result = call("kb_get_document", arguments);
+                assertThat(result.isError()).as("kb_get_document.%s=%s", field, bad).isTrue();
+                assertThat(structured(result)).as("kb_get_document.%s=%s", field, bad)
+                        .containsEntry("code", "invalid_argument");
+            }
+        }
+    }
+
+    @Test
+    void validNumericStringsAreAcceptedAndParsedConsistently() {
+        McpSchema.CallToolResult search = call("kb_search", Map.of(
+                "query", "LOCK TABLE", "mode", "keyword", "top_k", "5",
+                "offset", "0", "max_snippet_tokens", "300"));
+        assertThat(search.isError()).isFalse();
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService).search(captured.capture());
+        assertThat(captured.getValue().topK()).isEqualTo(5);
+        assertThat(captured.getValue().offset()).isZero();
+        assertThat(captured.getValue().maxSnippetTokens()).isEqualTo(300);
+
+        McpSchema.CallToolResult document = call("kb_get_document",
+                Map.of("doc_id", "42", "section_ordinal", "0", "max_tokens", "300"));
+        assertThat(document.isError()).isFalse();
+        McpSchema.CallToolResult chunk = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", "101"));
+        assertThat(chunk.isError()).isFalse();
     }
 
     @Test
@@ -1840,8 +1919,11 @@ class KbToolCatalogContractTest {
                 Map.of("query", "Spring Batch writes to a Db2 table")));
 
         assertThat(structured).containsEntry("multi_product", true)
-                .containsEntry("answerable", true)
+                .containsEntry("answerable", false)
+                .containsEntry("primary_answerable", false)
+                .containsEntry("multi_product_complete", false)
                 .containsEntry("sub_questions_covered", 2L)
+                .containsEntry("sub_questions_with_hits", 2L)
                 .containsEntry("answerability_status", "partial_evidence")
                 .containsEntry("answerability_reason", "multi_product_partial");
         List<?> subQuestions = (List<?>) structured.get("sub_questions");
@@ -1849,6 +1931,172 @@ class KbToolCatalogContractTest {
         assertThat(subQuestions.stream().map(sub -> asMap(sub).get("product")).toList())
                 .containsExactly("spring-batch", "db2");
         assertThat(((List<?>) asMap(subQuestions.get(0)).get("hits"))).isNotEmpty();
+        assertThat(structured).containsEntry("sub_questions_complete", true);
+        String text = ((McpSchema.TextContent) call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table")).content().get(0)).text();
+        assertThat(text).doesNotContain("No matches for")
+                .contains("Partial multi-product evidence");
+    }
+
+    @Test
+    void primaryAnswerableButMissingSubQuestionIsReportedAsPartial() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Batch writes to a Db2 table", "Spring Batch writes to a Db2 table",
+                List.of(hitWithProduct(300L, 42L, 1, 2, SNIPPET, "spring-batch")),
+                1, 1, false, 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"),
+                1, 0.8, true, "confident"));
+        when(searchService.search(any(), isNull(), eq(false), eq(false))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            boolean answerable = "spring-batch".equals(request.product());
+            return new SearchResult(request.query(), request.query(),
+                    answerable
+                            ? List.of(hitWithProduct(300L, 42L, 1, 2, SNIPPET,
+                                    request.product()))
+                            : List.of(),
+                    1, answerable ? 1 : 0, false, 0, "hybrid",
+                    Instant.parse("2026-10-24T10:00:00Z"), 1, answerable ? 0.8 : 0.1,
+                    answerable, answerable ? "confident" : "low_coverage");
+        });
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table"));
+        Map<String, Object> structured = structured(result);
+
+        assertThat(structured).containsEntry("multi_product_complete", false)
+                .containsEntry("sub_questions_complete", false)
+                .containsEntry("primary_answerable", true)
+                .containsEntry("answerable", false)
+                .containsEntry("sub_questions_covered", 1L)
+                .containsEntry("sub_questions_with_hits", 1L)
+                .containsEntry("answerability_status", "partial_evidence")
+                .containsEntry("answerability_reason", "multi_product_partial");
+        assertThat(strings(structured, "missing_sub_questions")).containsExactly("db2");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Partial multi-product evidence");
+    }
+
+    @Test
+    void primaryAnswerableWithoutSubHitsIsPartialAndNotAnswerable() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Batch writes to a Db2 table", "Spring Batch writes to a Db2 table",
+                List.of(hitWithProduct(300L, 42L, 1, 2, SNIPPET, "spring-batch")),
+                1, 1, false, 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"),
+                1, 0.8, true, "confident"));
+        when(searchService.search(any(), isNull(), eq(false), eq(false))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            return new SearchResult(request.query(), request.query(), List.of(), 0, 0, false,
+                    0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 0, 0.1, false,
+                    "low_coverage");
+        });
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table"));
+        Map<String, Object> structured = structured(result);
+
+        assertThat(structured).containsEntry("primary_answerable", true)
+                .containsEntry("answerable", false)
+                .containsEntry("multi_product_complete", false)
+                .containsEntry("sub_questions_complete", false)
+                .containsEntry("sub_questions_covered", 0L)
+                .containsEntry("sub_questions_with_hits", 0L)
+                .containsEntry("answerability_status", "partial_evidence")
+                .containsEntry("answerability_reason", "multi_product_partial");
+        assertThat(strings(structured, "missing_sub_questions"))
+                .containsExactly("spring-batch", "db2");
+    }
+
+    @Test
+    void unanswerablePrimaryWithoutAnySubHitsIsInsufficientEvidence() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Batch writes to a Db2 table", "Spring Batch writes to a Db2 table",
+                List.of(), 0, 0, false, 0, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 0, 0.0, false, "no_match"));
+        when(searchService.search(any(), isNull(), eq(false), eq(false))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            return new SearchResult(request.query(), request.query(), List.of(), 0, 0, false,
+                    0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 0, 0.0, false,
+                    "no_match");
+        });
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table")));
+
+        assertThat(structured).containsEntry("primary_answerable", false)
+                .containsEntry("answerable", false)
+                .containsEntry("multi_product_complete", false)
+                .containsEntry("sub_questions_complete", false)
+                .containsEntry("sub_questions_covered", 0L)
+                .containsEntry("sub_questions_with_hits", 0L)
+                .containsEntry("answerability_status", "insufficient_evidence")
+                .containsEntry("answerability_reason", "multi_product_insufficient");
+    }
+
+    @Test
+    void explicitProductFilterDisablesMultiProductExpansion() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Batch writes to a Db2 table", "Spring Batch writes to a Db2 table",
+                List.of(), 0, 0, false, 0, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 0, 0.0, false, "no_match"));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table", "product", "spring-batch")));
+
+        assertThat(structured).doesNotContainKey("multi_product")
+                .doesNotContainKey("sub_questions");
+        verify(searchService, never()).search(any(), isNull(), eq(false), eq(false));
+    }
+
+    @Test
+    void searchExposesScopeStrategyAndPlannerHints() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Why does SQLCODE -803 occur in Db2 12 for z/OS?", "Sqlcode -803...",
+                List.of(hitWithProduct(201L, 42L, 42, 58, SNIPPET, "db2-zos")),
+                1, 1, false, 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 1, 0.9,
+                true, "confident", "v1", false, 0.9, "v1", null, "answerable", "db2-zos", "12",
+                "named_product", "single_product_named"));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "Why does SQLCODE -803 occur in Db2 12 for z/OS?")));
+
+        assertThat(structured).containsEntry("effective_product", "db2-zos")
+                .containsEntry("effective_version", "12")
+                .containsEntry("scope_strategy", "named_product")
+                .containsEntry("scope_reason", "single_product_named");
+        Map<String, Object> plan = asMap(structured.get("plan"));
+        assertThat(plan).containsEntry("scope_strategy", "named_product")
+                .containsEntry("db2_platform", "db2-zos");
+        assertThat((List<String>) plan.get("platforms")).contains("z/os");
+        assertThat((List<String>) plan.get("versions")).contains("12");
+        assertThat((List<String>) plan.get("document_types")).contains("error_codes");
+        assertThat((List<String>) plan.get("intents")).contains("troubleshoot");
+    }
+
+    @Test
+    void malformedGetDocumentSelectorsAreRejectedInsteadOfIgnored() {
+        McpSchema.CallToolResult badChunk = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", "chunk-101"));
+        assertThat(badChunk.isError()).isTrue();
+        assertThat(structured(badChunk)).containsEntry("code", "invalid_argument");
+
+        McpSchema.CallToolResult badProfile = call("kb_get_document",
+                Map.of("doc_id", 42, "profile", "weird"));
+        assertThat(badProfile.isError()).isTrue();
+        assertThat(structured(badProfile)).containsEntry("code", "invalid_argument");
+
+        McpSchema.CallToolResult badTopK = call("kb_search",
+                Map.of("query", "LOCK TABLE", "top_k", "many"));
+        assertThat(badTopK.isError()).isTrue();
+        assertThat(structured(badTopK)).containsEntry("code", "invalid_argument");
+    }
+
+    @Test
+    void getDocumentSupportsStructuredOnlyFormat() {
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "format", "structured"));
+        assertThat(result.isError()).isFalse();
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Document 42 read").doesNotContain("LOCK TABLE text");
+        assertThat(structured(result)).containsKeys("sections", "returned_chunks");
     }
 
     @Test
@@ -1889,6 +2137,70 @@ class KbToolCatalogContractTest {
                     "best_citation", "support", "conflict");
             assertThat(asMap(cluster.get("conflict"))).containsEntry("type", "metadata");
         }
+    }
+
+    @Test
+    void valueConflictsAreSurfacedWithoutClustersAndWarnInText() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "maximum length", "maximum length",
+                List.of(hitWithProduct(301L, 42L, 1, 2,
+                                "The maximum length is 255 bytes for a key.", "db2-luw"),
+                        hitWithProduct(302L, 43L, 3, 4,
+                                "The maximum length is 32767 bytes for a key.", "db2-luw")),
+                2, 2, false, 0, "keyword", Instant.parse("2026-10-24T10:00:00Z"), 2, 0.9,
+                true, "confident", "v1", false, 0.9, "v1", null, "answerable", "db2-luw",
+                "11.5"));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "maximum length"));
+        Map<String, Object> structured = structured(result);
+
+        assertThat(structured).doesNotContainKey("clusters")
+                .containsEntry("evidence_conflict_count", 2L);
+        List<?> conflicts = (List<?>) structured.get("evidence_conflicts");
+        assertThat(conflicts).isNotEmpty();
+        Map<String, Object> first = asMap(conflicts.get(0));
+        assertThat(first).containsEntry("type", "value")
+                .containsEntry("entity", "length")
+                .containsEntry("resolved", false);
+        assertThat(first).containsKeys("value", "other_values", "with", "context");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Evidence conflicts:")
+                .contains("verify with kb_get_document");
+    }
+
+    @Test
+    void clustersTrueKeepsClusterShapeAndAddsCompactConflicts() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "maximum length", "maximum length",
+                List.of(hitWithProduct(301L, 42L, 1, 2,
+                                "The maximum length is 255 bytes for a key.", "db2-luw"),
+                        hitWithProduct(302L, 43L, 3, 4,
+                                "The maximum length is 32767 bytes for a key.", "db2-luw")),
+                2, 2, false, 0, "keyword", Instant.parse("2026-10-24T10:00:00Z"), 2, 0.9,
+                true, "confident", "v1", false, 0.9, "v1", null, "answerable", "db2-luw",
+                "11.5"));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "maximum length", "clusters", true)));
+
+        assertThat((List<?>) structured.get("clusters")).hasSize(2);
+        assertThat(structured).containsEntry("evidence_conflict_count", 2L)
+                .containsKey("evidence_conflicts");
+    }
+
+    @Test
+    void calibrationDegradedFlagIsExposedWhenPresent() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(101L, 42L, 42, 58, SNIPPET)),
+                1, 1, false, 0, "keyword", Instant.parse("2026-10-24T10:00:00Z"), 1, 0.5,
+                true, "confident", "term_coverage_v1", false, 0.5, "term_coverage_v1", null,
+                "answerable", null, null, "unscoped", "no_product_named", true));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE")));
+
+        assertThat(structured).containsEntry("answerability_calibration_degraded", true);
     }
 
     @Test

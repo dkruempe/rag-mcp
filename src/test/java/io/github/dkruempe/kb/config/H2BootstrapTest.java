@@ -76,6 +76,30 @@ class H2BootstrapTest {
         assertThat(count(dataSource, "schema_version"))
                 .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isTrue();
+    }
+
+    @Test
+    void migratesV11ToV12WithQueryLogTimestampIndexOnH2() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP INDEX ix_query_log_ts");
+            statement.executeUpdate("DELETE FROM schema_version");
+            statement.executeUpdate("INSERT INTO schema_version (version, applied_at, "
+                    + "description) VALUES (11, CURRENT_TIMESTAMP, 'test downgrade')");
+        }
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isFalse();
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isTrue();
+        assertThat(schemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        assertThat(count(dataSource, "schema_version"))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
     }
 
     @Test
@@ -183,6 +207,20 @@ class H2BootstrapTest {
                 ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
             rs.next();
             return rs.getInt(1);
+        }
+    }
+
+    private static boolean indexExists(DataSource dataSource, String table, String index)
+            throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                ResultSet indexes = connection.getMetaData()
+                        .getIndexInfo(null, null, table, false, false)) {
+            while (indexes.next()) {
+                if (index.equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

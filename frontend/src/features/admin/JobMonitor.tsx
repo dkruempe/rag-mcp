@@ -8,14 +8,33 @@ export function JobMonitor({ jobId }: { jobId: string }) {
   const job = useApi(`admin:job:${jobId}`, (signal) => fetchJob(jobId, signal));
   usePolling(job.data?.running ?? false, job.reload);
 
-  if (job.error) {
-    return <p className="field-error">{job.error}</p>;
-  }
   if (!job.data) {
-    return <p className="field-hint">Loading job…</p>;
+    if (job.error) {
+      return (
+        <p className="field-error" role="alert">
+          {job.error}{" "}
+          <button className="button-link" type="button" onClick={job.reload}>
+            Retry
+          </button>
+        </p>
+      );
+    }
+    return (
+      <p className="field-hint" role="status" aria-busy="true">
+        Loading job…
+      </p>
+    );
   }
   return (
-    <div className="stack-sm">
+    <div className="stack-sm" aria-busy={job.loading}>
+      {job.error && (
+        <p className="field-error" role="alert">
+          Could not refresh the job: {job.error}{" "}
+          <button className="button-link" type="button" onClick={job.reload}>
+            Retry
+          </button>
+        </p>
+      )}
       <div className="cluster">
         <StatusBadge status={job.data.status} tone={jobTone(job.data.status)} />
         <span className="text-muted">{job.data.message}</span>

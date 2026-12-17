@@ -59,11 +59,9 @@ export function AdminOverviewPage() {
         <div className="status-facts">
           <StatusBadge status={data.status.status} />
           {data.stale && (
-            <span
-              className="text-muted"
-              title="Document and index counts come from a cached snapshot. The runtime status itself is current; open a job or reload to recompute the counts."
-            >
-              Stats {formatAge(data.capturedAt)}
+            <span className="text-muted">
+              Stats {formatAge(data.capturedAt)} · cached snapshot; the runtime status above is
+              current.
             </span>
           )}
           <span>{formatDate(data.capturedAt)}</span>
@@ -199,7 +197,10 @@ export function AdminOverviewPage() {
       </section>
 
       {data.status.reasons.length > 0 && (
-        <Callout tone="warning" title="Runtime reasons">
+        <Callout
+          tone={data.status.status === "DOWN" ? "danger" : "warning"}
+          title={`Runtime is ${data.status.status.toLowerCase()}`}
+        >
           <ul>
             {data.status.reasons.map((reason) => (
               <li key={reason}>{reason}</li>

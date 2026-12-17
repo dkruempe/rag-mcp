@@ -228,6 +228,51 @@ class MmrDiversifierTest {
                 .hasSize(SearchRequest.MAX_RESULTS);
     }
 
+    @Test
+    void lambdaOneKeepsSmallAndLargeSelectionsEquivalentToTheTokenizingOracle() {
+        // Tokenization is an internal detail with no observable counter seam;
+        // the oracle always tokenizes, so an exact-match result on large, text-
+        // heavy candidate lists covers the skip-tokenization path at lambda=1.
+        Random random = new Random(20261217L);
+        for (int trial = 0; trial < 400; trial++) {
+            int count = trial < 200 ? 1 + random.nextInt(12) : 40 + random.nextInt(160);
+            List<MmrDiversifier.Candidate> candidates = randomCandidates(random, count);
+            for (int cap : CAPS) {
+                List<Long> expected = referenceSelect(candidates, 1.0, cap, 20);
+                assertThat(MmrDiversifier.select(candidates, 1.0, cap, 20))
+                        .as("trial %d count=%d cap=%d", trial, count, cap)
+                        .containsExactlyElementsOf(expected);
+                assertThat(MmrDiversifier.selectWithReachable(candidates, 1.0, cap, 20)
+                        .chunkIds())
+                        .as("trial %d count=%d cap=%d", trial, count, cap)
+                        .containsExactlyElementsOf(
+                                expected.subList(0, Math.min(20, expected.size())));
+                assertThat(MmrDiversifier.reachableCount(candidates, 1.0, cap))
+                        .as("trial %d count=%d cap=%d", trial, count, cap)
+                        .isEqualTo(MmrDiversifier.select(candidates, 1.0, cap,
+                                SearchRequest.MAX_RESULTS).size());
+            }
+        }
+    }
+
+    @Test
+    void lambdaOnePreservesPerDocumentCapAndAnchorSelection() {
+        List<MmrDiversifier.Candidate> candidates = List.of(
+                candidate(1L, 1L, 1.0, "lock table acquires a lock"),
+                candidate(2L, 1L, 0.99, "lock table acquires a lock again"),
+                candidate(3L, 1L, 0.98, "third sibling"),
+                anchored(4L, 1L, 0.5, "the lexical anchor"),
+                candidate(5L, 2L, 0.9, "configure host and port"),
+                anchored(6L, 2L, 0.4, "another anchor"));
+        for (int cap : new int[] {1, 2, 3}) {
+            assertThat(MmrDiversifier.select(candidates, 1.0, cap, 6))
+                    .containsExactlyElementsOf(referenceSelect(candidates, 1.0, cap, 6));
+            assertThat(MmrDiversifier.reachableCount(candidates, 1.0, cap))
+                    .isEqualTo(referenceSelect(candidates, 1.0, cap,
+                            SearchRequest.MAX_RESULTS).size());
+        }
+    }
+
     // ------------------------------------------------------------------
     // Equivalence with the previous greedy implementation
     // ------------------------------------------------------------------

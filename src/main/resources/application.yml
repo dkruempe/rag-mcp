@@ -192,9 +192,24 @@ kb:
     # top-2 improves IBM unscoped and the frozen holdout; 0 disables it.
     evidence-soft-boost-weight: ${KB_SEARCH_EVIDENCE_SOFT_BOOST_WEIGHT:0.50}
     evidence-soft-boost-top-n: ${KB_SEARCH_EVIDENCE_SOFT_BOOST_TOP_N:2}
+    # Experimental: guarantee an early head slot for each top product when
+    # unscoped ProductEvidence is WEAK/AMBIGUOUS (never filters, keeps top-1).
+    evidence-product-diversity-enabled: ${KB_SEARCH_EVIDENCE_PRODUCT_DIVERSITY_ENABLED:false}
+    evidence-product-diversity-top-n: ${KB_SEARCH_EVIDENCE_PRODUCT_DIVERSITY_TOP_N:2}
     # IBM heading-token rerank coefficient and optional leaf-only mode.
     heading-token-boost: ${KB_SEARCH_HEADING_TOKEN_BOOST:1.0}
     heading-token-leaf-only: ${KB_SEARCH_HEADING_TOKEN_LEAF_ONLY:false}
+    # Heading-token overlap rerank for PostgreSQL candidates. Enabled by default;
+    # set false to disable.
+    postgres-heading-token-rerank-enabled: ${KB_SEARCH_POSTGRES_HEADING_TOKEN_RERANK_ENABLED:true}
+    # Allow product-scoped canonical query rules to append their canonical term
+    # for unscoped requests (no product filter). Enabled by default.
+    unscoped-canonical-rules-enabled: ${KB_SEARCH_UNSCOPED_CANONICAL_RULES_ENABLED:true}
+    # Experimental: heading-token rerank for CICS EXEC CICS identifier queries.
+    cics-identifier-heading-rerank-enabled: ${KB_SEARCH_CICS_IDENTIFIER_HEADING_RERANK_ENABLED:false}
+    # Heading-token overlap rerank for IBM candidates in unscoped English
+    # questions. Enabled by default; set false to disable.
+    unscoped-heading-token-rerank-enabled: ${KB_SEARCH_UNSCOPED_HEADING_TOKEN_RERANK_ENABLED:true}
     # Opt-in multi-query retrieval: the original query plus up to
     # `multi-query-max-variants` targeted variants (identifier-only,
     # product-scoped, stopword-stripped), fused with RRF. Every hit reports its
@@ -203,6 +218,12 @@ kb:
     # retrieval passes.
     multi-query-enabled: ${KB_SEARCH_MULTI_QUERY_ENABLED:false}
     multi-query-max-variants: ${KB_SEARCH_MULTI_QUERY_MAX_VARIANTS:3}
+    # Multi-product retrieval for questions naming more than one product: the
+    # best candidate of each named product is guaranteed an early slot in the
+    # head when one product would otherwise monopolise it. Measured 2026-12-16:
+    # cross-product recall@10 0.750 -> 1.000, MRR@10 0.364 -> 0.424; other
+    # evaluated sets unchanged. Set false to restore the unfiltered order.
+    multi-product-scope-enabled: ${KB_SEARCH_MULTI_PRODUCT_SCOPE_ENABLED:true}
     # Opt-in: a query with an unknown vocabulary token and no technical
     # identifier is retried once with a single spelling correction.
     auto-correct: ${KB_SEARCH_AUTO_CORRECT:false}
@@ -329,6 +350,11 @@ kb:
     # Coverage counts vectors, this measures retrieval. 0 disables the probe
     # (the details report "disabled" and nothing degrades).
     ann-recall-samples: ${KB_HEALTH_ANN_RECALL_SAMPLES:200}
+    # Short-TTL cache for RuntimeStatusService.status(false/true); /ready and
+    # actuator health reuse one result per TTL instead of rescanning Derby,
+    # hashing the corpus and computing embedding coverage on every probe.
+    # The ANN-probe variant is cached separately. 0 disables the cache.
+    status-cache-ttl-ms: ${KB_HEALTH_STATUS_CACHE_TTL_MS:2000}
   answer:
     # Optional answer synthesis. none keeps the deterministic evidence surface;
     # ollama enables the local provider (and kb_answer only when it is reachable).
@@ -397,8 +423,12 @@ kb:
     import-max-bytes: ${KB_IMPORT_MAX_BYTES:4294967296}
   # Optional target for --kb.mode=export; empty means KB_HOME/backup/kb-backup-<UTC>.zip
   export-file: ${KB_EXPORT_FILE:}
-  # Directory whose manifest bundles doctor inspects for backup age. Empty means
-  # KB_HOME/backup. Point this at the external backup location (KB_BACKUP_ROOT).
+  # Explicit target directory for --kb.mode=backup / admin backup jobs. Empty
+  # creates a timestamped bundle under backup-root (or KB_HOME/backup).
+  backup-dir: ${KB_BACKUP_DIR:}
+  # Directory that holds manifest bundles and that doctor/retention inspect for
+  # backup age. Empty means KB_HOME/backup. Point this at the external backup
+  # location (KB_BACKUP_ROOT); a backup with empty backup-dir is created here.
   backup-root: ${KB_BACKUP_ROOT:}
   # Safe retention for query_log and unreferenced raw blobs. Dry run by
   # default; an apply run also needs a usable backup and stays below the

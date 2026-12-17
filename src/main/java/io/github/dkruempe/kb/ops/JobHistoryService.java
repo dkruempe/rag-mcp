@@ -10,9 +10,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 
 import io.github.dkruempe.kb.admin.AdminJob;
 import io.github.dkruempe.kb.admin.AdminJobRepository;
+import io.github.dkruempe.kb.admin.AdminJobType;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.repository.explore.JobExplorer;
@@ -53,7 +55,8 @@ public class JobHistoryService {
             Long executionId, String retryOf) {
 
         public boolean running() {
-            return "running".equals(status) || "queued".equals(status);
+            return "running".equals(status) || "queued".equals(status)
+                    || "started".equals(status);
         }
 
         public boolean failed() {
@@ -120,8 +123,31 @@ public class JobHistoryService {
         int to = Math.min(from + pageLimit, filtered.size());
         return new History(filtered.subList(from, to), filtered.size(), pageLimit, pageOffset,
                 List.of("running", "queued", "completed", "failed", "cancelled", "started",
-                        "stopped"),
-                List.of("ingest", "backup", "restore", "eval", "retention", "optimizer"));
+                        "stopped", "abandoned", "unknown"),
+                jobTypes(all));
+    }
+
+    /**
+     * Filter values offered by the history API: every {@link AdminJobType} in
+     * declaration order plus the batch run type {@code ingest}. Any additional
+     * observed type is appended in sorted order so the list stays deterministic
+     * and the UI can filter every run it can actually see.
+     */
+    static List<String> jobTypes(List<JobRunView> runs) {
+        Set<String> types = new LinkedHashSet<>();
+        for (AdminJobType type : AdminJobType.values()) {
+            types.add(type.name().toLowerCase(Locale.ROOT));
+        }
+        types.add("ingest");
+        Set<String> observed = new TreeSet<>();
+        for (JobRunView run : runs) {
+            String type = run.type() == null ? "" : run.type().toLowerCase(Locale.ROOT);
+            if (!type.isBlank() && !types.contains(type)) {
+                observed.add(type);
+            }
+        }
+        types.addAll(observed);
+        return List.copyOf(types);
     }
 
     private static List<JobRunView> batchRuns(JobExplorer explorer, Set<Long> linked) {

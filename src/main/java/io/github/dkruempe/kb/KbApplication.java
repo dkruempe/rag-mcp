@@ -129,9 +129,10 @@ public class KbApplication {
         String host = KbRuntime.resolveMcpHost(args);
         int port = Optional.ofNullable(KbRuntime.resolveMcpPort(args)).orElse(8080);
         String token = KbRuntime.resolveMcpToken(args);
+        String mcpPath = KbRuntime.resolveMcpPath(args);
         return switch (mode) {
-            case "init" -> OnboardingCli.init(home, host, port, System.out);
-            case "connect" -> OnboardingCli.connect(host, port, token, home, System.out);
+            case "init" -> OnboardingCli.init(home, host, port, mcpPath, System.out);
+            case "connect" -> OnboardingCli.connect(host, port, token, home, mcpPath, System.out);
             case "probe" -> OnboardingCli.probe(host, port, System.out);
             default -> 2;
         };

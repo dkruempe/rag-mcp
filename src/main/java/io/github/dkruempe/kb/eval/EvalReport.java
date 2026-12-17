@@ -1,7 +1,10 @@
 package io.github.dkruempe.kb.eval;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -33,12 +36,20 @@ public record EvalReport(
         List<CategoryMetrics> categories,
         List<QuestionResult> results,
         @JsonUnwrapped TableMetrics table,
-        CorpusFingerprint corpus) {
+        CorpusFingerprint corpus,
+        double recallAt1,
+        double recallAt5,
+        double strictRecallAt1,
+        double strictRecallAt5,
+        ScopeMetrics scope,
+        RunConfig runConfig) {
 
     /**
      * Corpus and build identity of a report. Numbers are additive to the report
      * contract: reports written before this field existed deserialize with
-     * {@code corpus == null}.
+     * {@code corpus == null}. {@code contentSha} is the content-only hash of the
+     * corpus snapshot (documents and content hashes), separate from build and
+     * index-state metadata; {@code eval-gate.sh} compares it directly.
      *
      * @param documents       all documents known to Derby (every status)
      * @param chunks          ACTIVE chunks in Derby, the unit the eval resolves
@@ -53,6 +64,7 @@ public record EvalReport(
      * @param embeddingModel  configured embedding model
      * @param rerankModel     configured cross-encoder, null when rerank is disabled
      * @param rerankProducts  products the cross-encoder applies to
+     * @param contentSha      content-only SHA-256 of the corpus snapshot, nullable
      */
     public record CorpusFingerprint(
             long documents,
@@ -67,10 +79,21 @@ public record EvalReport(
             String commit,
             String embeddingModel,
             String rerankModel,
-            List<String> rerankProducts) {
+            List<String> rerankProducts,
+            String contentSha) {
 
         public CorpusFingerprint {
             rerankProducts = rerankProducts == null ? List.of() : List.copyOf(rerankProducts);
+        }
+
+        /** Compatibility constructor for reports written before {@code contentSha}. */
+        public CorpusFingerprint(long documents, long chunks, long sections, long indexedChunks,
+                long derbyRev, long indexGeneration, String indexUpdatedAt, int schemaVersion,
+                String appVersion, String commit, String embeddingModel, String rerankModel,
+                List<String> rerankProducts) {
+            this(documents, chunks, sections, indexedChunks, derbyRev, indexGeneration,
+                    indexUpdatedAt, schemaVersion, appVersion, commit, embeddingModel,
+                    rerankModel, rerankProducts, null);
         }
     }
 
@@ -134,6 +157,60 @@ public record EvalReport(
     }
 
     /**
+     * Automatic-scope false-positive summary with explicit denominators.
+     *
+     * <p>{@code labelledQuestions} counts valid questions with a gold product;
+     * it is the denominator for {@code falsePositiveRate}. A false positive is
+     * an automatic (non-explicit) effective product that does not cover the
+     * gold product, with the {@code db2} alias covering {@code db2-luw} and
+     * {@code db2-zos}. A question with a null gold product is excluded from the
+     * denominator and reported separately as {@code goldNullQuestions};
+     * {@code goldNullWithEffectiveProduct} counts those that nevertheless got
+     * an automatic scope. Explicitly scoped runs have zero false positives.
+     */
+    public record ScopeMetrics(
+            int labelledQuestions,
+            int falsePositives,
+            double falsePositiveRate,
+            int falsePositiveRateDenominator,
+            int goldNullQuestions,
+            int goldNullWithEffectiveProduct,
+            int explicitScopedQuestions) {
+
+        public static final ScopeMetrics EMPTY = new ScopeMetrics(0, 0, 0.0, 0, 0, 0, 0);
+    }
+
+    /**
+     * Run-selection and search/ranking configuration provenance. Captured from
+     * the actual run configuration and properties, not inferred from results.
+     *
+     * @param split                   normalized {@code kb.eval.split} value
+     * @param splitSeed               split seed
+     * @param productFilter           normalized product filter, nullable
+     * @param questionsBefore         questions in the file before filtering
+     * @param questionsAfter          questions selected for this run
+     * @param selectedQuestionIdsHash SHA-256 over the sorted selected question ids
+     * @param configHash              SHA-256 over the canonical ranking/search flags map
+     * @param flags                   human-readable search/ranking switch values
+     */
+    public record RunConfig(
+            String split,
+            long splitSeed,
+            String productFilter,
+            int questionsBefore,
+            int questionsAfter,
+            String selectedQuestionIdsHash,
+            String configHash,
+            Map<String, Object> flags) {
+
+        public RunConfig {
+            split = split == null || split.isBlank() ? EvalSplit.OFF : split;
+            flags = flags == null ? Map.of()
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(flags));
+        }
+    }
+
+    /**
      * Compatibility constructor for callers and tests that predate the
      * fingerprint. Serialized JSON stays valid; only {@code corpus} is null.
      */
@@ -162,7 +239,8 @@ public record EvalReport(
         this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
                 invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
                 p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
-                termMatched, categories, results, TableMetrics.EMPTY, null);
+                termMatched, categories, results, TableMetrics.EMPTY, null,
+                0.0, 0.0, 0.0, 0.0, ScopeMetrics.EMPTY, null);
     }
 
     /** Compatibility constructor for callers that predate table metrics. */
@@ -192,7 +270,40 @@ public record EvalReport(
         this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
                 invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
                 p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
-                termMatched, categories, results, TableMetrics.EMPTY, corpus);
+                termMatched, categories, results, TableMetrics.EMPTY, corpus,
+                0.0, 0.0, 0.0, 0.0, ScopeMetrics.EMPTY, null);
+    }
+
+    /** Compatibility constructor for callers that predate R@1/R@5 and scope provenance. */
+    public EvalReport(
+            String generatedAt,
+            String evalFile,
+            int topK,
+            String mode,
+            boolean ignoreProduct,
+            int totalQuestions,
+            int validQuestions,
+            int invalidQuestions,
+            double recallAtK,
+            double mrrAtK,
+            double strictRecallAtK,
+            double strictMrrAtK,
+            long p50LatencyMs,
+            long p95LatencyMs,
+            long warmupMs,
+            long citationChecked,
+            long citationResolvable,
+            long termChecked,
+            long termMatched,
+            List<CategoryMetrics> categories,
+            List<QuestionResult> results,
+            TableMetrics table,
+            CorpusFingerprint corpus) {
+        this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
+                invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
+                p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
+                termMatched, categories, results, table, corpus,
+                0.0, 0.0, 0.0, 0.0, ScopeMetrics.EMPTY, null);
     }
 
     public enum Status {
@@ -220,7 +331,20 @@ public record EvalReport(
             long latencyMs,
             Boolean citationOk,
             boolean termsChecked,
-            boolean termsFound) {
+            boolean termsFound,
+            String effectiveProduct,
+            String scopeStrategy,
+            String scopeReason) {
+
+        /** Compatibility constructor for reports written before scope provenance. */
+        public QuestionResult(String id, String question, String category, String expected,
+                Status status, String reason, int rank, Integer strictRank, Long matchedDocId,
+                String matchedTitle, String matchedHeading, String top1Title, long latencyMs,
+                Boolean citationOk, boolean termsChecked, boolean termsFound) {
+            this(id, question, category, expected, status, reason, rank, strictRank,
+                    matchedDocId, matchedTitle, matchedHeading, top1Title, latencyMs,
+                    citationOk, termsChecked, termsFound, null, null, null);
+        }
     }
 
     public double citationRate() {
@@ -244,6 +368,15 @@ public record EvalReport(
         out.append("- Questions: ").append(totalQuestions)
                 .append(" (valid ").append(validQuestions)
                 .append(", invalid ").append(invalidQuestions).append(")\n");
+        if (runConfig != null) {
+            out.append("- Split: ").append(runConfig.split())
+                    .append(" (seed ").append(runConfig.splitSeed()).append(")");
+            if (runConfig.productFilter() != null) {
+                out.append(", product filter ").append(runConfig.productFilter());
+            }
+            out.append(", selected ").append(runConfig.questionsAfter())
+                    .append('/').append(runConfig.questionsBefore()).append('\n');
+        }
 
         if (corpus != null) {
             out.append("- Corpus: ").append(corpus.documents()).append(" documents, ")
@@ -256,6 +389,9 @@ public record EvalReport(
                 out.append(", updated ").append(corpus.indexUpdatedAt());
             }
             out.append('\n');
+            if (corpus.contentSha() != null && !corpus.contentSha().isBlank()) {
+                out.append("- Content SHA-256: ").append(corpus.contentSha()).append('\n');
+            }
             out.append("- Schema: v").append(corpus.schemaVersion())
                     .append(", app ").append(fingerprintValue(corpus.appVersion()))
                     .append(", commit ").append(fingerprintValue(corpus.commit()))
@@ -276,8 +412,14 @@ public record EvalReport(
 
         out.append("## Summary\n\n");
         out.append("| Metric | Value |\n|---|---|\n");
+        out.append("| Recall@1 | ").append(decimal(recallAt1)).append(" |\n");
+        out.append("| Recall@5 | ").append(decimal(recallAt5)).append(" |\n");
         out.append("| Recall@").append(topK).append(" | ").append(decimal(recallAtK)).append(" |\n");
         out.append("| MRR@").append(topK).append(" | ").append(decimal(mrrAtK)).append(" |\n");
+        out.append("| Recall@1 (strict substring) | ")
+                .append(decimal(strictRecallAt1)).append(" |\n");
+        out.append("| Recall@5 (strict substring) | ")
+                .append(decimal(strictRecallAt5)).append(" |\n");
         out.append("| Recall@").append(topK).append(" (strict substring) | ")
                 .append(decimal(strictRecallAtK)).append(" |\n");
         out.append("| MRR@").append(topK).append(" (strict substring) | ")
@@ -308,6 +450,24 @@ public record EvalReport(
                     .append(table.targetTotal()).append(") |\n");
         }
         out.append('\n');
+
+        if (scope != null) {
+            out.append("## Scope provenance\n\n");
+            out.append("| Metric | Value |\n|---|---|\n");
+            out.append("| Labelled questions (gold product present, valid) | ")
+                    .append(scope.labelledQuestions()).append(" |\n");
+            out.append("| Automatic scope false positives | ")
+                    .append(scope.falsePositives()).append('/')
+                    .append(scope.falsePositiveRateDenominator()).append(" (")
+                    .append(percent(scope.falsePositiveRate())).append(") |\n");
+            out.append("| Gold-null questions (excluded from FP denominator) | ")
+                    .append(scope.goldNullQuestions()).append(" |\n");
+            out.append("| Gold-null with an automatic effective product | ")
+                    .append(scope.goldNullWithEffectiveProduct()).append(" |\n");
+            out.append("| Explicitly scoped questions | ")
+                    .append(scope.explicitScopedQuestions()).append(" |\n");
+            out.append('\n');
+        }
 
         out.append("## By category\n\n");
         out.append("| Category | Questions | Recall@").append(topK).append(" | MRR@")

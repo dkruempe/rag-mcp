@@ -34,6 +34,15 @@ import io.github.dkruempe.kb.domain.SearchHit;
  * values and the scope (product/version/heading) as context. A caller can
  * therefore present the disagreement to a human instead of silently picking
  * one side.</p>
+ *
+ * <p><b>Limitation:</b> {@link SearchHit} carries only the display snippet, not
+ * the chunk body, so claims are extracted from snippet text (plus heading
+ * metadata). A value that appears only outside the snippet is not detected;
+ * full-body claim extraction would require passing chunk text into
+ * {@link #build}. Lexical support matches normalized tokens and words on token
+ * boundaries so {@code port} no longer matches {@code support}. Generic leaf
+ * headings such as "Overview" are not grouped across scopes because they do not
+ * establish comparable sections.</p>
  */
 public final class EvidenceClusters {
 
@@ -88,8 +97,16 @@ public final class EvidenceClusters {
     }
 
     private static final Pattern UNIT_VALUE = Pattern.compile(
-            "(?iu)(\\d+(?:[.,]\\d+)?)\\s*(KB|MB|GB|TB|ms|sec(?:onds)?|min(?:utes)?|hours?|"
-                    + "days?|bytes?|rows?|pages?|%)\\b");
+            "(?iu)(\\d+(?:[.,]\\d+)?)\\s*(?:(?:kibibytes?|kib|mebibytes?|mib|gibibytes?|gib|"
+                    + "tebibytes?|tib|kilobytes?|kb|k|megabytes?|mb|gigabytes?|gb|terabytes?|tb|"
+                    + "milliseconds?|msecs?|ms|seconds?|secs?|sec|s|minutes?|mins?|min|"
+                    + "hours?|hrs?|hr|h|days?|d|bytes?|b|rows?|pages?)\\b|%)");
+    private static final Pattern NUMBER_AND_UNIT = Pattern.compile(
+            "(?iu)^(\\d+(?:\\.\\d+)?)\\s*(\\S+)?$");
+    private static final Set<String> GENERIC_HEADING_LEAVES = Set.of(
+            "overview", "introduction", "intro", "index", "contents", "table of contents",
+            "preface", "abstract", "summary", "appendix", "glossary", "bibliography",
+            "references", "general", "about");
     private static final Pattern VERSION_VALUE = Pattern.compile(
             "(?iu)\\b(?:v(?:ersion)?\\s*)?(\\d{1,2}(?:\\.\\d{1,2}){1,2})\\b");
     private static final Pattern CODE_VALUE = Pattern.compile(
@@ -139,8 +156,9 @@ public final class EvidenceClusters {
                     group.stream().skip(1).map(SearchHit::chunkId).toList(),
                     round4(lexicalSupport(tokens, group)), best.citation(), List.of());
             clusters.add(cluster);
-            if (best.headingPath() != null && !best.headingPath().isBlank()) {
-                byHeading.computeIfAbsent(best.headingPath().strip(), ignored -> new ArrayList<>())
+            String headingKey = best.headingPath() == null ? null : headingKey(best.headingPath());
+            if (headingKey != null) {
+                byHeading.computeIfAbsent(headingKey, ignored -> new ArrayList<>())
                         .add(cluster);
             }
         }
@@ -157,6 +175,43 @@ public final class EvidenceClusters {
                     conflicts.getOrDefault(cluster.key(), List.of())));
         }
         return annotated;
+    }
+
+    /**
+     * Cross-product manuals prefix the same section with different manual
+     * titles. Compare the leaf heading (last path segment) so same-topic
+     * sections remain comparable while the full path stays in the context.
+     */
+    private static String headingKey(String headingPath) {
+        String stripped = headingPath.strip();
+        int separator = Math.max(stripped.lastIndexOf('>'), stripped.lastIndexOf('›'));
+        String leaf = separator >= 0 ? stripped.substring(separator + 1).strip() : stripped;
+        if (leaf.isEmpty()) {
+            return null;
+        }
+        String normalized = leaf.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        return GENERIC_HEADING_LEAVES.contains(normalized) ? null : normalized;
+    }
+
+    /**
+     * True when two or more clusters state different values for the same entity
+     * within the same product/version scope (conflict type {@code value}).
+     * Product/version-scoped conflicts are legitimate context differences and do
+     * not count here.
+     */
+    public static boolean hasUnresolvedSameScopeValueConflict(Collection<SearchHit> hits,
+            String query) {
+        if (hits == null || hits.isEmpty()) {
+            return false;
+        }
+        for (Cluster cluster : build(hits, query)) {
+            for (Conflict conflict : cluster.conflicts()) {
+                if ("value".equals(conflict.type())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Same heading under a different product/version. */
@@ -220,8 +275,16 @@ public final class EvidenceClusters {
                         others.put(entry.getKey(), entry.getValue());
                     }
                 }
-                String type = byCluster.size() >= 2 && distinctProducts(claiming)
-                        ? "product" : distinctVersions(claiming) ? "version" : "value";
+                List<Cluster> scopePeers = new ArrayList<>();
+                scopePeers.add(cluster);
+                for (Cluster candidate : claiming) {
+                    if (!candidate.key().equals(cluster.key())
+                            && others.containsKey(candidate.key())) {
+                        scopePeers.add(candidate);
+                    }
+                }
+                String type = distinctProducts(scopePeers)
+                        ? "product" : distinctVersions(scopePeers) ? "version" : "value";
                 String reason = switch (type) {
                     case "product" -> "same claim, different product scope";
                     case "version" -> "same claim, different version scope";
@@ -261,7 +324,10 @@ public final class EvidenceClusters {
                 + (cluster.headingPath() == null ? "" : " @" + cluster.headingPath());
     }
 
-    /** Conservative claim extraction from the cluster's snippets. */
+    /**
+     * Conservative claim extraction from the cluster's snippets. SearchHit has
+     * no body field, so claims visible only in the full chunk text are missed.
+     */
     public static List<Claim> claims(List<SearchHit> hits) {
         List<Claim> claims = new ArrayList<>();
         for (SearchHit hit : hits) {
@@ -341,32 +407,78 @@ public final class EvidenceClusters {
         return String.join(" ", kept);
     }
 
-    /** Comma-separated numbers, unit suffixes and code prefixes are folded. */
+    /**
+     * Comma-separated numbers, unit suffixes and code prefixes are folded.
+     * Equivalent unit spellings share one canonical value ({@code ms},
+     * {@code sec}, {@code min}, {@code h}, {@code d}, {@code b}, {@code kb}).
+     * Binary units stay distinct from decimal ones: {@code kb} is never folded
+     * into {@code kib}, and a bare {@code k} is not assumed to mean kilobytes.
+     */
     static String normalizeValue(String value) {
         if (value == null) {
             return "";
         }
-        return value.toLowerCase(Locale.ROOT)
-                .replace(",", "")
-                .replace("seconds", "sec")
-                .replace("second", "sec")
-                .replace("minutes", "min")
-                .replace("minute", "min")
-                .replace("bytes", "b")
-                .replace("byte", "b")
-                .strip();
+        String cleaned = value.toLowerCase(Locale.ROOT).replace(",", "").strip();
+        Matcher matcher = NUMBER_AND_UNIT.matcher(cleaned);
+        if (matcher.matches()) {
+            String number = matcher.group(1);
+            String rawUnit = matcher.group(2) == null ? "" : matcher.group(2);
+            if (rawUnit.isEmpty()) {
+                return number;
+            }
+            if ("%".equals(rawUnit)) {
+                return number + "%";
+            }
+            String unit = canonicalUnit(rawUnit);
+            return unit.isEmpty() ? number : number + " " + unit;
+        }
+        return cleaned.replaceAll("\\s+", " ");
+    }
+
+    private static String canonicalUnit(String unit) {
+        return switch (unit) {
+            case "ms", "msec", "msecs", "millisecond", "milliseconds" -> "ms";
+            case "s", "sec", "secs", "second", "seconds" -> "sec";
+            case "min", "mins", "minute", "minutes" -> "min";
+            case "h", "hr", "hrs", "hour", "hours" -> "h";
+            case "d", "day", "days" -> "d";
+            case "b", "byte", "bytes" -> "b";
+            case "kb", "kilobyte", "kilobytes" -> "kb";
+            case "kib", "kibibyte", "kibibytes" -> "kib";
+            case "mb", "megabyte", "megabytes" -> "mb";
+            case "mib", "mebibyte", "mebibytes" -> "mib";
+            case "gb", "gigabyte", "gigabytes" -> "gb";
+            case "gib", "gibibyte", "gibibytes" -> "gib";
+            case "tb", "terabyte", "terabytes" -> "tb";
+            case "tib", "tebibyte", "tebibytes" -> "tib";
+            case "row", "rows" -> "rows";
+            case "page", "pages" -> "pages";
+            case "k" -> "k";
+            default -> unit;
+        };
     }
 
     private static double lexicalSupport(Collection<String> tokens, List<SearchHit> hits) {
         if (tokens.isEmpty()) {
             return 0.0;
         }
+        List<String> texts = new ArrayList<>(hits.size());
+        List<Set<String>> words = new ArrayList<>(hits.size());
+        for (SearchHit hit : hits) {
+            String text = Answerability.haystack(hit);
+            texts.add(text);
+            words.add(Answerability.wordSet(text));
+        }
         int present = 0;
         for (String token : tokens) {
             String needle = token.toLowerCase(Locale.ROOT);
-            boolean found = hits.stream().anyMatch(hit ->
-                    (String.valueOf(hit.snippet()) + " " + String.valueOf(hit.headingPath()))
-                            .toLowerCase(Locale.ROOT).contains(needle));
+            boolean found = false;
+            for (int index = 0; index < texts.size(); index++) {
+                if (Answerability.containsToken(needle, texts.get(index), words.get(index))) {
+                    found = true;
+                    break;
+                }
+            }
             if (found) {
                 present++;
             }

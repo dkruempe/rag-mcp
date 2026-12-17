@@ -1,0 +1,2278 @@
+[ {
+  "id" : "sb-chunk-model",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011926, 1011882, 1011785, 1011637, 1011631, 1011888, 1012017, 1011875, 1012016, 1011911 ],
+  "scores" : [ 0.030999197158813756, 1.421267360975094E-4, 4.919374407652322E-5, 3.830910905424406E-5, 2.9226880078339517E-5, 0.015384615384615385, 0.014925373134328358, 0.014705882352941176, 0.015151515151515152, 0.014084507042253521 ],
+  "keywordRanks" : [ null, null, null, 1, null, null, null, null, null, null ],
+  "vectorRanks" : [ 2, 1, 10, 3, 4, 5, 7, 8, 6, 11 ],
+  "expandedQuery" : "How does chunk-oriented processing work in Spring Batch?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.030999197158813756,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011882,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 1.421267360975094E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011785,
+    "docId" : 236,
+    "title" : "Item Reader and Writer Implementations",
+    "product" : "spring-batch",
+    "headingPath" : "Item Reader and Writer Implementations > Specialized Processors",
+    "score" : 4.919374407652322E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011637,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > How can messaging be used to scale batch architectures?",
+    "score" : 3.830910905424406E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011631,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > Is it possible to execute jobs in multiple threads or multiple processes?",
+    "score" : 2.9226880078339517E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011888,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012017,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > SEDA style with Spring Integration message channels",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012016,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Local chunking support",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-chunk-model-de",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011926, 1012002, 1012007, 1011875, 1011911, 1011912, 1011830, 1011864, 1011882, 1011863 ],
+  "scores" : [ 0.09566584325174039, 0.09145833333333334, 0.09016897081413211, 0.08964646464646464, 0.08891402714932127, 0.08458646616541353, 0.07756756756756757, 0.07246376811594203, 0.07194899817850638, 0.07042253521126761 ],
+  "keywordRanks" : [ 1, 4, 2, 6, 8, 10, 14, 9, 30, 11 ],
+  "vectorRanks" : [ 13, 15, 45, 12, 5, 16, 40, null, 1, null ],
+  "expandedQuery" : "funktioniert chunk-orientierte Verarbeitung Spring Batch? chunk-oriented processing service",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.09566584325174039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012002,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6",
+    "score" : 0.09145833333333334,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012007,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 0.09016897081413211,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.08964646464646464,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.08891402714932127,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.08458646616541353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011830,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.07756756756756757,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011864,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.07246376811594203,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011882,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 0.07194899817850638,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011863,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.07042253521126761,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-commit-interval",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011927, 1011926, 1012007, 1011830, 1011689, 1011942, 1011831, 1011955, 1011928, 1012008 ],
+  "scores" : [ 0.006605804513065698, 0.003124153479029209, 8.417613297180092E-5, 4.251310305731996E-5, 3.748382352253598E-5, 0.08482905982905983, 0.08126619770455387, 0.07880242903544697, 0.07936507936507936, 0.07692307692307693 ],
+  "keywordRanks" : [ 2, 1, 4, 8, 11, 12, 14, 13, 3, 5 ],
+  "vectorRanks" : [ 8, 4, 30, 7, 3, 5, 13, 37, null, null ],
+  "expandedQuery" : "How does the commit interval control chunk processing?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011927,
+    "docId" : 264,
+    "title" : "The Commit Interval",
+    "product" : "spring-batch",
+    "headingPath" : "The Commit Interval",
+    "score" : 0.006605804513065698,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.003124153479029209,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012007,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 8.417613297180092E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011830,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 4.251310305731996E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011689,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Fault Tolerance",
+    "score" : 3.748382352253598E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011942,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > ChunkListener",
+    "score" : 0.08482905982905983,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011831,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.08126619770455387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011955,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.07880242903544697,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011928,
+    "docId" : 264,
+    "title" : "The Commit Interval",
+    "product" : "spring-batch",
+    "headingPath" : "The Commit Interval",
+    "score" : 0.07936507936507936,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012008,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 0.07692307692307693,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-job-execution",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011619, 1011657, 1011663, 1011658, 1011613, 1011902, 1011851, 1012001, 1011661, 1012000 ],
+  "scores" : [ 0.03207556701261748, 0.006665065903482139, 0.004593828737418735, 0.004374134625743574, 0.0025699694871777713, 0.08458646616541353, 0.07753623188405798, 0.0761986301369863, 0.07575757575757576, 0.0763699961134862 ],
+  "keywordRanks" : [ 1, 5, 2, 4, 3, 10, 15, 20, 6, 23 ],
+  "vectorRanks" : [ 1, 21, 44, 45, 15, 16, 32, 13, null, 2 ],
+  "expandedQuery" : "What is the difference between a JobExecution and a StepExecution?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011619,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Step > StepExecution",
+    "score" : 0.03207556701261748,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011657,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.006665065903482139,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011663,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository",
+    "score" : 0.004593828737418735,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011658,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Intercepting Job Execution",
+    "score" : 0.004374134625743574,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011613,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job > JobExecution",
+    "score" : 0.0025699694871777713,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011902,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages > The JobExecution Response",
+    "score" : 0.08458646616541353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011851,
+    "docId" : 249,
+    "title" : "Meta-Data Schema",
+    "product" : "spring-batch",
+    "headingPath" : "Meta-Data Schema > The BATCHSTEPEXECUTION Table",
+    "score" : 0.07753623188405798,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012001,
+    "docId" : 276,
+    "title" : "Unit Testing",
+    "product" : "spring-batch",
+    "headingPath" : "Unit Testing > Mocking Domain Objects",
+    "score" : 0.0761986301369863,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011661,
+    "docId" : 225,
+    "title" : "Configuring a JobOperator",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobOperator",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012000,
+    "docId" : 276,
+    "title" : "Unit Testing",
+    "product" : "spring-batch",
+    "headingPath" : "Unit Testing > Mocking Domain Objects",
+    "score" : 0.0763699961134862,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-execution-context",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011624, 1011790, 1011855, 1011722, 1011603, 1011623, 1011798, 1011789, 1011693, 1011816 ],
+  "scores" : [ 0.007012379732845938, 0.005497795889438703, 0.0010920927289316737, 3.356287113562178E-4, 2.624902177060328E-4, 0.015625, 0.014705882352941176, 0.015384615384615385, 0.015151515151515152, 0.014492753623188406 ],
+  "keywordRanks" : [ null, null, 1, 2, null, null, null, null, null, null ],
+  "vectorRanks" : [ 2, 1, 17, null, 3, 4, 8, 5, 6, 9 ],
+  "expandedQuery" : "What is stored in the ExecutionContext?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011624,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > ExecutionContext",
+    "score" : 0.007012379732845938,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011790,
+    "docId" : 238,
+    "title" : "ItemStream",
+    "product" : "spring-batch",
+    "headingPath" : "ItemStream",
+    "score" : 0.005497795889438703,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011855,
+    "docId" : 249,
+    "title" : "Meta-Data Schema",
+    "product" : "spring-batch",
+    "headingPath" : "Meta-Data Schema > Archiving",
+    "score" : 0.0010920927289316737,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011722,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader",
+    "score" : 3.356287113562178E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011603,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Passing Data to Future Steps",
+    "score" : 2.624902177060328E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011623,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > ExecutionContext",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011798,
+    "docId" : 242,
+    "title" : "Preventing State Persistence",
+    "product" : "spring-batch",
+    "headingPath" : "Preventing State Persistence",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011789,
+    "docId" : 238,
+    "title" : "ItemStream",
+    "product" : "spring-batch",
+    "headingPath" : "ItemStream",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011693,
+    "docId" : 229,
+    "title" : "Creating Custom ItemReaders and ItemWriters",
+    "product" : "spring-batch",
+    "headingPath" : "Creating Custom ItemReaders and ItemWriters > Custom ItemReader Example > Making the ItemReader Restartable",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011816,
+    "docId" : 246,
+    "title" : "Repeat",
+    "product" : "spring-batch",
+    "headingPath" : "Repeat > RepeatTemplate > RepeatContext",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-jdbc-cursor-reader",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011699, 1011700, 1011671, 1011959, 1011797, 1011632, 1011798, 1011635, 1011787, 1011693 ],
+  "scores" : [ 0.773251376896641, 0.773251376896641, 1.4833593434088652E-4, 1.2921419599786168E-4, 6.087449017764557E-5, 0.06565656565656565, 0.06723484848484848, 0.0641025641025641, 0.06291002811621368, 0.06155314326613384 ],
+  "keywordRanks" : [ 1, 2, 29, 23, 21, 30, 28, 18, 37, 41 ],
+  "vectorRanks" : [ 6, 2, 31, 29, 13, 39, 36, null, 28, 23 ],
+  "expandedQuery" : "How do I read database rows with JdbcCursorItemReader?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011699,
+    "docId" : 230,
+    "title" : "Database",
+    "product" : "spring-batch",
+    "headingPath" : "Database > Cursor-based ItemReader Implementations > JdbcCursorItemReader",
+    "score" : 0.773251376896641,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011700,
+    "docId" : 230,
+    "title" : "Database",
+    "product" : "spring-batch",
+    "headingPath" : "Database > Cursor-based ItemReader Implementations > JdbcCursorItemReader",
+    "score" : 0.773251376896641,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011671,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Non-standard Database Types in a Repository",
+    "score" : 1.4833593434088652E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011959,
+    "docId" : 271,
+    "title" : "Configuring Retry Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Retry Logic > Retry and ItemReader",
+    "score" : 1.2921419599786168E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011797,
+    "docId" : 242,
+    "title" : "Preventing State Persistence",
+    "product" : "spring-batch",
+    "headingPath" : "Preventing State Persistence",
+    "score" : 6.087449017764557E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011632,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > How can I make an item reader thread safe?",
+    "score" : 0.06565656565656565,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011798,
+    "docId" : 242,
+    "title" : "Preventing State Persistence",
+    "product" : "spring-batch",
+    "headingPath" : "Preventing State Persistence",
+    "score" : 0.06723484848484848,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011635,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > How do I schedule a job with Spring Batch?",
+    "score" : 0.0641025641025641,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011787,
+    "docId" : 237,
+    "title" : "ItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "ItemReader",
+    "score" : 0.06291002811621368,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011693,
+    "docId" : 229,
+    "title" : "Creating Custom ItemReaders and ItemWriters",
+    "product" : "spring-batch",
+    "headingPath" : "Creating Custom ItemReaders and ItemWriters > Custom ItemReader Example > Making the ItemReader Restartable",
+    "score" : 0.06155314326613384,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-flat-file-reader",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011728, 1011736, 1011719, 1011795, 1011597, 1011979, 1011747, 1011740, 1011787, 1011980 ],
+  "scores" : [ 0.9960889807957449, 0.752760366433302, 0.016815247116371335, 5.469668224937923E-4, 5.876276664989117E-5, 0.07404382741254935, 0.07335630203847257, 0.07202842377260982, 0.07090268886043534, 0.072522159548751 ],
+  "keywordRanks" : [ 1, 3, 2, 8, 24, 19, 21, 26, 28, 25 ],
+  "vectorRanks" : [ 1, 2, 22, 16, 5, 33, 26, 12, 11, 13 ],
+  "expandedQuery" : "How do I read a delimited flat file with FlatFileItemReader?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011728,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader > Simple Delimited File Reading Example",
+    "score" : 0.9960889807957449,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011736,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader > Exception Handling in Flat Files",
+    "score" : 0.752760366433302,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011719,
+    "docId" : 232,
+    "title" : "Flat Files",
+    "product" : "spring-batch",
+    "headingPath" : "Flat Files",
+    "score" : 0.016815247116371335,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011795,
+    "docId" : 241,
+    "title" : "Multi-File Input",
+    "product" : "spring-batch",
+    "headingPath" : "Multi-File Input",
+    "score" : 5.469668224937923E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011597,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Multi-Line Records",
+    "score" : 5.876276664989117E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011979,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes",
+    "score" : 0.07404382741254935,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011747,
+    "docId" : 235,
+    "title" : "FlatFileItemWriter",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemWriter > Delimited File Writing Example",
+    "score" : 0.07335630203847257,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011740,
+    "docId" : 235,
+    "title" : "FlatFileItemWriter",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemWriter",
+    "score" : 0.07202842377260982,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011787,
+    "docId" : 237,
+    "title" : "ItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "ItemReader",
+    "score" : 0.07090268886043534,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011980,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes",
+    "score" : 0.072522159548751,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-flat-file-writer",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011752, 1011749, 1011736, 1011719, 1011594, 1011592, 1011757, 1011586, 1011721, 1011795 ],
+  "scores" : [ 0.9943879868860906, 0.9930946905975357, 0.8774015869684976, 0.06302820058853152, 2.2210843274649507E-4, 0.0784313725490196, 0.0769927536231884, 0.07203767341224386, 0.06659644194756555, 0.06493506493506493 ],
+  "keywordRanks" : [ 4, 2, 19, 5, 16, 15, 20, 21, 29, 17 ],
+  "vectorRanks" : [ 2, 14, 11, null, 4, 25, 9, 37, 36, null ],
+  "expandedQuery" : "How do I write a flat file with FlatFileItemWriter?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011752,
+    "docId" : 235,
+    "title" : "FlatFileItemWriter",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemWriter > Handling File Creation",
+    "score" : 0.9943879868860906,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011749,
+    "docId" : 235,
+    "title" : "FlatFileItemWriter",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemWriter > Fixed Width File Writing Example",
+    "score" : 0.9930946905975357,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011736,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader > Exception Handling in Flat Files",
+    "score" : 0.8774015869684976,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011719,
+    "docId" : 232,
+    "title" : "Flat Files",
+    "product" : "spring-batch",
+    "headingPath" : "Flat Files",
+    "score" : 0.06302820058853152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011594,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Adding a Footer Record > Writing a Summary Footer",
+    "score" : 2.2210843274649507E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011592,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Adding a Footer Record",
+    "score" : 0.0784313725490196,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011757,
+    "docId" : 236,
+    "title" : "Item Reader and Writer Implementations",
+    "product" : "spring-batch",
+    "headingPath" : "Item Reader and Writer Implementations > Decorators > SynchronizedItemStreamWriter",
+    "score" : 0.0769927536231884,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011586,
+    "docId" : 213,
+    "title" : "List of ItemReaders and ItemWriters",
+    "product" : "spring-batch",
+    "headingPath" : "List of ItemReaders and ItemWriters > Item Writers",
+    "score" : 0.07203767341224386,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1011721,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader",
+    "score" : 0.06659644194756555,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011795,
+    "docId" : 241,
+    "title" : "Multi-File Input",
+    "product" : "spring-batch",
+    "headingPath" : "Multi-File Input",
+    "score" : 0.06493506493506493,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-json-reader",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011793, 1011794, 1011585, 1011597, 1012018, 1011600, 1011635, 1011685, 1011909, 1011806 ],
+  "scores" : [ 0.6926718653388919, 0.6465720605337885, 8.018826283469976E-4, 1.44087196194418E-4, 3.409783779468957E-5, 0.08424908424908424, 0.07462686567164178, 0.07352941176470588, 0.07246376811594203, 0.07335630203847257 ],
+  "keywordRanks" : [ 1, 2, 6, 4, 5, 10, 7, 8, 9, 21 ],
+  "vectorRanks" : [ 1, 3, 23, 30, 12, 18, null, null, null, 26 ],
+  "expandedQuery" : "How do I read JSON records with JsonItemReader?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011793,
+    "docId" : 240,
+    "title" : "JSON Item Readers And Writers",
+    "product" : "spring-batch",
+    "headingPath" : "JSON Item Readers And Writers > JsonItemReader",
+    "score" : 0.6926718653388919,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011794,
+    "docId" : 240,
+    "title" : "JSON Item Readers And Writers",
+    "product" : "spring-batch",
+    "headingPath" : "JSON Item Readers And Writers > JsonFileItemWriter",
+    "score" : 0.6465720605337885,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011585,
+    "docId" : 213,
+    "title" : "List of ItemReaders and ItemWriters",
+    "product" : "spring-batch",
+    "headingPath" : "List of ItemReaders and ItemWriters > Item Readers",
+    "score" : 8.018826283469976E-4,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1011597,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Multi-Line Records",
+    "score" : 1.44087196194418E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012018,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Jackson 3 support",
+    "score" : 3.409783779468957E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011600,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Multi-Line Records",
+    "score" : 0.08424908424908424,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011635,
+    "docId" : 217,
+    "title" : "Frequently Asked Questions",
+    "product" : "spring-batch",
+    "headingPath" : "Frequently Asked Questions > How do I schedule a job with Spring Batch?",
+    "score" : 0.07462686567164178,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011685,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Filtering Records",
+    "score" : 0.07352941176470588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011909,
+    "docId" : 257,
+    "title" : "providing-feedback-with-informational-messages",
+    "product" : "spring-batch",
+    "headingPath" : "providing-feedback-with-informational-messages > Providing Feedback with Informational Messages",
+    "score" : 0.07246376811594203,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011806,
+    "docId" : 244,
+    "title" : "XML Item Readers and Writers",
+    "product" : "spring-batch",
+    "headingPath" : "XML Item Readers and Writers > StaxEventItemReader",
+    "score" : 0.07335630203847257,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-skip",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011932, 1011967, 1011943, 1011935, 1011930, 1011956, 1011972, 1011953, 1011934, 1011948 ],
+  "scores" : [ 0.006344567760128242, 6.996131362349965E-4, 6.430920379406367E-4, 3.1034055593142306E-4, 1.1354177215576976E-4, 0.07890981735159817, 0.07730496453900709, 0.07575757575757576, 0.07692307692307693, 0.07467532467532467 ],
+  "keywordRanks" : [ 2, 8, 7, 3, 1, 13, 15, 6, 5, 24 ],
+  "vectorRanks" : [ 2, 19, 41, null, 10, 36, 34, null, null, 6 ],
+  "expandedQuery" : "How do I skip failed items during a step?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011932,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic > Skipping Write Failures and Chunk Scanning",
+    "score" : 0.006344567760128242,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011967,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow > Batch Status Versus Exit Status",
+    "score" : 6.996131362349965E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011943,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > ChunkListener",
+    "score" : 6.430920379406367E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 3.1034055593142306E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011930,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic",
+    "score" : 1.1354177215576976E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011956,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.07890981735159817,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011972,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop > Failing a Step",
+    "score" : 0.07730496453900709,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011934,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07692307692307693,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011948,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > SkipListener > SkipListeners and Transactions",
+    "score" : 0.07467532467532467,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-retry",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011959, 1011958, 1011685, 1011689, 1011824, 1011926, 1011932, 1011831, 1011788, 1011931 ],
+  "scores" : [ 0.9922614599394548, 0.6877804341926136, 0.015158188023645899, 0.005342490667436005, 0.004305291325304237, 0.07994634473507714, 0.07532051282051282, 0.07112654787073391, 0.07047685834502104, 0.0691638608305275 ],
+  "keywordRanks" : [ 1, 2, 10, 5, 8, 11, 20, 26, 32, 28 ],
+  "vectorRanks" : [ 19, 3, 43, 1, 5, 45, 18, 17, 2, 21 ],
+  "expandedQuery" : "How do I configure retry logic for item processing?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011959,
+    "docId" : 271,
+    "title" : "Configuring Retry Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Retry Logic > Retry and ItemReader",
+    "score" : 0.9922614599394548,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011958,
+    "docId" : 271,
+    "title" : "Configuring Retry Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Retry Logic",
+    "score" : 0.6877804341926136,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011685,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Filtering Records",
+    "score" : 0.015158188023645899,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011689,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Fault Tolerance",
+    "score" : 0.005342490667436005,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011824,
+    "docId" : 247,
+    "title" : "Retry",
+    "product" : "spring-batch",
+    "headingPath" : "Retry",
+    "score" : 0.004305291325304237,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.07994634473507714,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011932,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic > Skipping Write Failures and Chunk Scanning",
+    "score" : 0.07532051282051282,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011831,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.07112654787073391,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011788,
+    "docId" : 237,
+    "title" : "ItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "ItemReader",
+    "score" : 0.07047685834502104,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011931,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic > Skipping Write Failures and Chunk Scanning",
+    "score" : 0.0691638608305275,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-skip-listener",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011947, 1011943, 1011960, 1011685, 1011968, 1011999, 1011929, 1011602, 1011722, 1011938 ],
+  "scores" : [ 0.15583180833269455, 0.012573843749157413, 0.0020590845535688085, 5.117303402305046E-4, 1.5752741411470775E-4, 0.014705882352941176, 0.014084507042253521, 0.0136986301369863, 0.012987012987012988, 0.013157894736842105 ],
+  "keywordRanks" : [ null, 1, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ 1, 12, 5, 6, 4, 8, 11, 13, 17, 16 ],
+  "expandedQuery" : "Which listener is called for skipped items?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011947,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > SkipListener",
+    "score" : 0.15583180833269455,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011943,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > ChunkListener",
+    "score" : 0.012573843749157413,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011960,
+    "docId" : 271,
+    "title" : "Configuring Retry Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Retry Logic > Retry and ItemReader",
+    "score" : 0.0020590845535688085,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011685,
+    "docId" : 228,
+    "title" : "Item processing",
+    "product" : "spring-batch",
+    "headingPath" : "Item processing > Filtering Records",
+    "score" : 5.117303402305046E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011968,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow > Batch Status Versus Exit Status",
+    "score" : 1.5752741411470775E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011999,
+    "docId" : 276,
+    "title" : "Unit Testing",
+    "product" : "spring-batch",
+    "headingPath" : "Unit Testing > Testing Step-Scoped Components",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011929,
+    "docId" : 265,
+    "title" : "Configuring Skip Logic",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring Skip Logic",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011602,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Handling Step Completion When No Input is Found",
+    "score" : 0.0136986301369863,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011722,
+    "docId" : 234,
+    "title" : "FlatFileItemReader",
+    "product" : "spring-batch",
+    "headingPath" : "FlatFileItemReader",
+    "score" : 0.012987012987012988,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011938,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Merging Lists",
+    "score" : 0.013157894736842105,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-tasklet",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011988, 1011987, 1011955, 1011923, 1011937, 1011936, 1011953, 1011949, 1011601, 1011934 ],
+  "scores" : [ 0.04478459461049133, 0.04130376333196148, 2.669567131317516E-4, 1.2909732037254924E-4, 1.178487188607775E-4, 0.08868092691622104, 0.08654827515819555, 0.08333333333333333, 0.08249294070189593, 0.08093869731800767 ],
+  "keywordRanks" : [ 4, 1, 5, 7, 6, 8, 9, 10, 14, 12 ],
+  "vectorRanks" : [ 2, 1, 13, 4, 9, 6, 11, 24, 7, 27 ],
+  "expandedQuery" : "What is a TaskletStep and how do I implement a custom Tasklet?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011988,
+    "docId" : 275,
+    "title" : "TaskletStep",
+    "product" : "spring-batch",
+    "headingPath" : "TaskletStep > TaskletAdapter",
+    "score" : 0.04478459461049133,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011987,
+    "docId" : 275,
+    "title" : "TaskletStep",
+    "product" : "spring-batch",
+    "headingPath" : "TaskletStep",
+    "score" : 0.04130376333196148,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011955,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 2.669567131317516E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011923,
+    "docId" : 261,
+    "title" : "Micrometer support",
+    "product" : "spring-batch",
+    "headingPath" : "Micrometer support > Custom metrics",
+    "score" : 1.2909732037254924E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011937,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Abstract Step",
+    "score" : 1.178487188607775E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011936,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step",
+    "score" : 0.08868092691622104,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.08654827515819555,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011949,
+    "docId" : 269,
+    "title" : "Registering ItemStream with a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Registering ItemStream with a Step",
+    "score" : 0.08333333333333333,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011601,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Executing System Commands",
+    "score" : 0.08249294070189593,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011934,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.08093869731800767,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-conditional-flow",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011967, 1011966, 1011953, 1011934, 1011956, 1011949, 1011925, 1011935, 1011937, 1011936 ],
+  "scores" : [ 0.08259402121504339, 0.08210445468509985, 0.0703125, 0.06716417910447761, 0.0661764705882353, 0.0625, 0.05844155844155844, 0.057692307692307696, 0.05232558139534883, 0.05113636363636363 ],
+  "keywordRanks" : [ 1, 2, 4, 7, 8, 12, 17, 18, 26, 28 ],
+  "vectorRanks" : [ 8, 3, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I branch to a step based on exit status?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011967,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow > Batch Status Versus Exit Status",
+    "score" : 0.08259402121504339,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011966,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow > Batch Status Versus Exit Status",
+    "score" : 0.08210445468509985,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.0703125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011934,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.06716417910447761,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011956,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.0661764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011949,
+    "docId" : 269,
+    "title" : "Registering ItemStream with a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Registering ItemStream with a Step",
+    "score" : 0.0625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011925,
+    "docId" : 262,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.05844155844155844,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.057692307692307696,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011937,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Abstract Step",
+    "score" : 0.05232558139534883,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011936,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step",
+    "score" : 0.05113636363636363,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-late-binding",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011983, 1011982, 1011918, 1012017, 1011858, 1011914, 1012018, 1011916, 1011875, 1011905 ],
+  "scores" : [ 0.6978257560079351, 0.19579359399755114, 3.4632524136381845E-4, 2.4773216325019745E-4, 1.8695502788645648E-4, 0.07741935483870968, 0.0746547756041427, 0.07317073170731707, 0.07142857142857142, 0.07026428232315239 ],
+  "keywordRanks" : [ 1, 3, 11, 9, 13, 15, 19, 22, 10, 29 ],
+  "vectorRanks" : [ 2, 1, 44, 47, 21, 33, 28, 22, null, 11 ],
+  "expandedQuery" : "What is late binding with StepScope in Spring Batch?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011983,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes > Step Scope",
+    "score" : 0.6978257560079351,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011982,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes",
+    "score" : 0.19579359399755114,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011918,
+    "docId" : 259,
+    "title" : "Spring Batch Observability",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Observability",
+    "score" : 3.4632524136381845E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012017,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > SEDA style with Spring Integration message channels",
+    "score" : 2.4773216325019745E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011858,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture",
+    "score" : 1.8695502788645648E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011914,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Background",
+    "score" : 0.07741935483870968,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012018,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Jackson 3 support",
+    "score" : 0.0746547756041427,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011916,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Usage Scenarios > Business Scenarios",
+    "score" : 0.07317073170731707,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011905,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages > Example ItemReader Configuration",
+    "score" : 0.07026428232315239,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-restart",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011953, 1011954, 1011971, 1011950, 1011949, 1011935, 1011925, 1011973, 1011933, 1011938 ],
+  "scores" : [ 0.485257460435006, 0.38502574981853105, 0.01613395408329461, 3.833867566571187E-5, 3.833867566571187E-5, 0.0842820999367489, 0.0836997231721218, 0.07690058479532164, 0.07575757575757576, 0.07280927835051547 ],
+  "keywordRanks" : [ 1, 2, 12, 4, 5, 8, 9, 16, 6, 20 ],
+  "vectorRanks" : [ 3, 28, 4, 13, 39, 33, 29, 30, null, 37 ],
+  "expandedQuery" : "How do I configure a step to be restartable?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.485257460435006,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011954,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.38502574981853105,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011971,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop > Ending at a Step",
+    "score" : 0.01613395408329461,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011950,
+    "docId" : 269,
+    "title" : "Registering ItemStream with a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Registering ItemStream with a Step",
+    "score" : 3.833867566571187E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011949,
+    "docId" : 269,
+    "title" : "Registering ItemStream with a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Registering ItemStream with a Step",
+    "score" : 3.833867566571187E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.0842820999367489,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011925,
+    "docId" : 262,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.0836997231721218,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011973,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop > Stopping a Job at a Given Step",
+    "score" : 0.07690058479532164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011933,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011938,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Merging Lists",
+    "score" : 0.07280927835051547,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-jdbc-repository",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011665, 1011671, 1011625, 1011954, 1012004, 1011933, 1011654, 1011656, 1011935, 1011661 ],
+  "scores" : [ 0.992706380327435, 0.5192379129038049, 8.144873508122318E-4, 3.407241888313584E-5, 2.5862251222063518E-5, 0.08072546230440968, 0.07743506493506493, 0.07386363636363637, 0.07031778228532792, 0.07042253521126761 ],
+  "keywordRanks" : [ 1, 4, 15, 12, 16, 14, 17, 20, 25, 11 ],
+  "vectorRanks" : [ 7, 4, 6, 11, 3, 16, 20, 28, 27, null ],
+  "expandedQuery" : "How do I configure a JDBC JobRepository?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011665,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Configuring a JDBC JobRepository",
+    "score" : 0.992706380327435,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011671,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Non-standard Database Types in a Repository",
+    "score" : 0.5192379129038049,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011625,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > JobRepository",
+    "score" : 8.144873508122318E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011954,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 3.407241888313584E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012004,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Batch infrastructure configuration improvements > New annotations and classes for batch infrastructure configuration",
+    "score" : 2.5862251222063518E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011933,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.08072546230440968,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011654,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job",
+    "score" : 0.07743506493506493,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.07386363636363637,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07031778228532792,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011661,
+    "docId" : 225,
+    "title" : "Configuring a JobOperator",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobOperator",
+    "score" : 0.07042253521126761,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-job-operator",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011661, 1011662, 1011673, 1011626, 1011607, 1011663, 1011675, 1011899, 1012006, 1012012 ],
+  "scores" : [ 0.004852158121328352, 0.004852158121328352, 0.003911474348892021, 0.0013705629546012963, 8.315095866934367E-5, 0.08933274802458296, 0.08781512605042018, 0.08695652173913043, 0.08408679927667269, 0.08107235142118863 ],
+  "keywordRanks" : [ 1, 2, 5, 3, 4, 7, 8, 9, 10, 12 ],
+  "vectorRanks" : [ 2, 11, 3, 1, 18, 8, 10, 9, 19, 26 ],
+  "expandedQuery" : "What is the JobOperator responsible for?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1011661,
+    "docId" : 225,
+    "title" : "Configuring a JobOperator",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobOperator",
+    "score" : 0.004852158121328352,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011662,
+    "docId" : 225,
+    "title" : "Configuring a JobOperator",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobOperator",
+    "score" : 0.004852158121328352,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011673,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job",
+    "score" : 0.003911474348892021,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011626,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > JobOperator",
+    "score" : 0.0013705629546012963,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011607,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch",
+    "score" : 8.315095866934367E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011663,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository",
+    "score" : 0.08933274802458296,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011675,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from the Command Line > The CommandLineJobOperator",
+    "score" : 0.08781512605042018,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011899,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages",
+    "score" : 0.08695652173913043,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012006,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Batch infrastructure configuration improvements > Batch infrastructure configuration simplification",
+    "score" : 0.08408679927667269,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012012,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Ability to stop all kinds of steps",
+    "score" : 0.08107235142118863,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-incrementer",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011646, 1011645, 1011673, 1011656, 1011612, 1011675, 1011658, 1011978, 1011610, 1011984 ],
+  "scores" : [ 0.0033176957672452273, 0.0033176957672452273, 0.0029412992152687174, 9.527012943285067E-4, 1.8346608755728347E-4, 0.08832549580862809, 0.08617424242424243, 0.07660060975609756, 0.0728454172366621, 0.07142857142857142 ],
+  "keywordRanks" : [ 1, 2, 8, 3, 4, 7, 6, 22, 26, 10 ],
+  "vectorRanks" : [ 2, 1, 6, 24, 3, 13, 36, 4, 8, null ],
+  "expandedQuery" : "How do I increment JobParameters for a new job run?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011646,
+    "docId" : 222,
+    "title" : "Advanced Metadata Usage",
+    "product" : "spring-batch",
+    "headingPath" : "Advanced Metadata Usage > JobParametersIncrementer",
+    "score" : 0.0033176957672452273,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011645,
+    "docId" : 222,
+    "title" : "Advanced Metadata Usage",
+    "product" : "spring-batch",
+    "headingPath" : "Advanced Metadata Usage > JobParametersIncrementer",
+    "score" : 0.0033176957672452273,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011673,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job",
+    "score" : 0.0029412992152687174,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 9.527012943285067E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011612,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job > JobParameters",
+    "score" : 1.8346608755728347E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011675,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from the Command Line > The CommandLineJobOperator",
+    "score" : 0.08832549580862809,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011658,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Intercepting Job Execution",
+    "score" : 0.08617424242424243,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011978,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Externalizing Flow Definitions and Dependencies Between Jobs",
+    "score" : 0.07660060975609756,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011610,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job > JobInstance",
+    "score" : 0.0728454172366621,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011984,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes > Job Scope",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-partitioning",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011835, 1011891, 1011875, 1012017, 1011912, 1011868, 1012002, 1011869, 1011918, 1011917 ],
+  "scores" : [ 0.019374235474741566, 0.002704281473683835, 0.0014644230591410845, 2.452791943238408E-4, 1.6088633037835884E-4, 0.08728509351974305, 0.07575757575757576, 0.0746547756041427, 0.07352941176470588, 0.07246376811594203 ],
+  "keywordRanks" : [ 3, 5, 1, 2, 4, 7, 6, 19, 8, 9 ],
+  "vectorRanks" : [ 2, 3, 38, 47, 48, 19, null, 28, null, null ],
+  "expandedQuery" : "How do I configure partitioning with PartitionHandler in Spring Batch?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011835,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Partitioning > PartitionHandler",
+    "score" : 0.019374235474741566,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011891,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Partitioning",
+    "score" : 0.002704281473683835,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.0014644230591410845,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012017,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > SEDA style with Spring Integration message channels",
+    "score" : 2.452791943238408E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 1.6088633037835884E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011868,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.08728509351974305,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012002,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011869,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.0746547756041427,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011918,
+    "docId" : 259,
+    "title" : "Spring Batch Observability",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Observability",
+    "score" : 0.07352941176470588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011917,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Usage Scenarios > Technical Objectives",
+    "score" : 0.07246376811594203,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-multithreaded-de",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011826, 1011827, 1011971, 1011964, 1011985, 1011939, 1011925, 1011941, 1011954, 1011933 ],
+  "scores" : [ 0.09689258624908245, 0.0913978494623656, 0.08699353081375553, 0.0818452380952381, 0.07936507936507936, 0.078125, 0.07352941176470588, 0.0715909090909091, 0.06896551724137931, 0.0698563484708063 ],
+  "keywordRanks" : [ 1, 2, 6, 10, 3, 4, 8, 20, 27, 23 ],
+  "vectorRanks" : [ 7, 33, 29, 36, null, null, null, 50, 27, 44 ],
+  "expandedQuery" : "Step mehreren Threads ausführen? multi-threaded step run",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011826,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Multi-threaded Step",
+    "score" : 0.09689258624908245,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011827,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Multi-threaded Step",
+    "score" : 0.0913978494623656,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011971,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop > Ending at a Step",
+    "score" : 0.08699353081375553,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011964,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow",
+    "score" : 0.0818452380952381,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011985,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes > Job Scope",
+    "score" : 0.07936507936507936,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011939,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution",
+    "score" : 0.078125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011925,
+    "docId" : 262,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07352941176470588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011941,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution > StepExecutionListener",
+    "score" : 0.0715909090909091,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011954,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Step Restart Configuration Example",
+    "score" : 0.06896551724137931,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011933,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.0698563484708063,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-test-step",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011996, 1011619, 1011602, 1011618, 1012019, 1011964, 1011870, 1011978, 1011925, 1011859 ],
+  "scores" : [ 0.42173654178580233, 0.005763661067693449, 0.0014457783913876122, 8.738192337587558E-4, 6.245078029125784E-5, 0.08126619770455387, 0.08064516129032258, 0.07692307692307693, 0.08210267229254571, 0.07575757575757576 ],
+  "keywordRanks" : [ 4, 7, 3, 1, 8, 14, 2, 5, 12, 6 ],
+  "vectorRanks" : [ 3, 25, 16, 9, 42, 13, null, null, 19, null ],
+  "expandedQuery" : "How do I test an individual batch step?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011996,
+    "docId" : 276,
+    "title" : "Unit Testing",
+    "product" : "spring-batch",
+    "headingPath" : "Unit Testing > Testing Individual Steps",
+    "score" : 0.42173654178580233,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011619,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Step > StepExecution",
+    "score" : 0.005763661067693449,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011602,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Handling Step Completion When No Input is Found",
+    "score" : 0.0014457783913876122,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011618,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Step",
+    "score" : 8.738192337587558E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012019,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Remote step support",
+    "score" : 6.245078029125784E-5,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011964,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow",
+    "score" : 0.08126619770455387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011870,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.08064516129032258,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011978,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Externalizing Flow Definitions and Dependencies Between Jobs",
+    "score" : 0.07692307692307693,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011925,
+    "docId" : 262,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.08210267229254571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011859,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > General Batch Principles and Guidelines",
+    "score" : 0.07575757575757576,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "sb-job-restartability-2",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011656, 1011875, 1011912, 1011858, 1011916, 1012013, 1011918, 1011657, 1012010, 1011608 ],
+  "scores" : [ 0.039835802611166864, 0.0166873166818616, 0.0023996399135389384, 9.581763200725718E-4, 8.211557631708722E-4, 0.08927108927108927, 0.08832549580862809, 0.0843989769820972, 0.08181818181818182, 0.08062661684392067 ],
+  "keywordRanks" : [ 1, 3, 2, 4, 5, 6, 7, 8, 15, 11 ],
+  "vectorRanks" : [ 11, 28, 4, 17, 8, 14, 13, 32, 6, 38 ],
+  "expandedQuery" : "What does restartability mean for a Spring Batch job?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.039835802611166864,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.0166873166818616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.0023996399135389384,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011858,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture",
+    "score" : 9.581763200725718E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011916,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Usage Scenarios > Business Scenarios",
+    "score" : 8.211557631708722E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012013,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Graceful Shutdown support",
+    "score" : 0.08927108927108927,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011918,
+    "docId" : 259,
+    "title" : "Spring Batch Observability",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Observability",
+    "score" : 0.08832549580862809,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011657,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.0843989769820972,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012010,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New command line operator",
+    "score" : 0.08181818181818182,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011608,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job",
+    "score" : 0.08062661684392067,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

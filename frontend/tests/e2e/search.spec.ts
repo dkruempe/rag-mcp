@@ -82,6 +82,52 @@ test("an invalid operator query is explained instead of reported as a server err
   await expect(page.getByText(/KB_HOME\/logs/)).toHaveCount(0);
 });
 
+test("partial evidence uses its own heading and callout", async ({ page }) => {
+  await page.route("**/api/search*", (route) => {
+    const payload = searchPayload(0, { answerable: false });
+    if (!payload.result) {
+      throw new Error("search fixture result is missing");
+    }
+    payload.result = {
+      ...payload.result,
+      answerabilityStatus: "partial_evidence",
+      answerabilityReason: "multi_product_partial",
+    };
+    void route.fulfill({ json: payload });
+  });
+  await page.goto("/search?q=db2start%20and%20cics", { waitUntil: "networkidle" });
+  await expect(page.locator(".answerability").getByRole("heading")).toHaveText("Partial evidence");
+  await expect(page.getByText("Partial evidence below")).toBeVisible();
+  await expect(page.getByText("Weak matches below")).toHaveCount(0);
+});
+
+test("search transparency shows deep fallback and scope reason", async ({ page }) => {
+  await page.route("**/api/search*", (route) => {
+    const payload = searchPayload(0);
+    if (!payload.result) {
+      throw new Error("search fixture result is missing");
+    }
+    payload.result = {
+      ...payload.result,
+      mode: "hybrid",
+      passageReranked: false,
+      effectiveProduct: "db2-luw",
+      effectiveVersion: "11.5",
+      scopeStrategy: "evidence_product",
+      scopeReason: "product_evidence_clear_margin",
+    };
+    void route.fulfill({ json: payload });
+  });
+  await page.goto("/search?q=db2start&mode=deep", { waitUntil: "networkidle" });
+  await expect(page.getByText(/Deep requested — fell back to hybrid/)).toBeVisible();
+  await expect(page.locator(".tech-details").first()).toContainText(
+    "Corpus term evidence clearly favored one product.",
+  );
+  await expect(page.locator(".tech-details").first()).toContainText(
+    "product_evidence_clear_margin",
+  );
+});
+
 test("documents are searchable by title with active and stored counts", async ({ page }) => {
   await mockDocuments(page);
   await page.goto("/documents?q=command", { waitUntil: "networkidle" });
@@ -95,4 +141,46 @@ test("an out-of-range document page is diagnosed as such", async ({ page }) => {
   await page.goto("/documents?page=999", { waitUntil: "networkidle" });
   await expect(page.getByText(/Page 999 does not exist/)).toBeVisible();
   await expect(page.getByText("No active documents")).toHaveCount(0);
+});
+
+test("search defaults to automatic mode and shows the effective scope", async ({ page }) => {
+  let requestedUrl = "";
+  await page.route("**/api/search*", (route) => {
+    requestedUrl = route.request().url();
+    const payload = searchPayload(0);
+    payload.result = {
+      ...payload.result!,
+      mode: "keyword",
+      effectiveProduct: "db2-luw",
+      effectiveVersion: "11.5",
+      scopeStrategy: "named_product",
+      scopeReason: "single_product_named",
+    };
+    void route.fulfill({ json: payload });
+  });
+  await page.goto("/search?q=db2start", { waitUntil: "networkidle" });
+  expect(requestedUrl).toContain("mode=auto");
+  await expect(page.locator('select[name="mode"]')).toHaveValue("auto");
+  await expect(page.getByTestId("scope-context")).toContainText(
+    "Automatically scoped to db2-luw 11.5",
+  );
+  await expect(page.getByTestId("scope-note")).toContainText("db2-luw");
+});
+
+test("an explicit product filter is shown as explicit scope", async ({ page }) => {
+  await page.route("**/api/search*", (route) => {
+    const payload = searchPayload(0);
+    payload.result = {
+      ...payload.result!,
+      effectiveProduct: "cics",
+      effectiveVersion: "6.1",
+      scopeStrategy: "explicit",
+      scopeReason: "explicit_product",
+    };
+    void route.fulfill({ json: payload });
+  });
+  await page.goto("/search?q=cics&product=cics", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("scope-context")).toContainText(
+    "Explicit product filter: cics 6.1",
+  );
 });

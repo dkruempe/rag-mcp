@@ -22,6 +22,17 @@ class RetrievalMetricsTest {
     }
 
     @Test
+    void recallAtCountsHitsWithinTheCutoff() {
+        List<Integer> ranks = List.of(1, 2, 5, 6, 0);
+        assertThat(RetrievalMetrics.recallAt(ranks, 1)).isEqualTo(0.2);
+        assertThat(RetrievalMetrics.recallAt(ranks, 5)).isEqualTo(0.6);
+        assertThat(RetrievalMetrics.recallAt(List.of(0, 0), 5)).isZero();
+        assertThat(RetrievalMetrics.recallAt(List.of(), 1)).isZero();
+        assertThat(RetrievalMetrics.recallAt(ranks, 0)).isZero();
+        assertThat(RetrievalMetrics.recallAt(null, 5)).isZero();
+    }
+
+    @Test
     void percentileUsesNearestRank() {
         List<Long> values = List.of(100L, 10L, 20L, 30L, 40L);
         assertThat(RetrievalMetrics.percentile(values, 50)).isEqualTo(30);

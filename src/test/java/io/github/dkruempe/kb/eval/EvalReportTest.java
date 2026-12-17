@@ -16,7 +16,7 @@ class EvalReportTest {
     private static final EvalReport.CorpusFingerprint CORPUS = new EvalReport.CorpusFingerprint(
             205L, 35_837L, 9_123L, 35_800L, 42L, 7L, "2026-11-01T12:00:00Z", 5,
             "0.1.0", "abc1234", "multilingual-e5-base",
-            "mmarco-mMiniLMv2-L12-H384-v1", List.of("spring-batch"));
+            "mmarco-mMiniLMv2-L12-H384-v1", List.of("spring-batch"), "abc123");
 
     @Test
     void serializesFingerprintAsAdditiveJson() throws Exception {
@@ -39,7 +39,62 @@ class EvalReportTest {
                 .contains("\"commit\" : \"abc1234\"")
                 .contains("\"embeddingModel\" : \"multilingual-e5-base\"")
                 .contains("\"rerankModel\" : \"mmarco-mMiniLMv2-L12-H384-v1\"")
-                .contains("\"rerankProducts\" : [ \"spring-batch\" ]");
+                .contains("\"rerankProducts\" : [ \"spring-batch\" ]")
+                .contains("\"contentSha\" : \"abc123\"");
+    }
+
+    @Test
+    void serializesRecallAtOneFiveScopeAndRunConfigAsAdditiveJson() throws Exception {
+        EvalReport report = fullReport();
+
+        String json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build()
+                .writeValueAsString(report);
+
+        assertThat(json)
+                .contains("\"recallAt1\" : 0.5")
+                .contains("\"recallAt5\" : 1.0")
+                .contains("\"strictRecallAt1\" : 0.25")
+                .contains("\"strictRecallAt5\" : 0.75")
+                .contains("\"scope\" : {")
+                .contains("\"labelledQuestions\" : 3")
+                .contains("\"falsePositives\" : 1")
+                .contains("\"falsePositiveRateDenominator\" : 3")
+                .contains("\"goldNullQuestions\" : 2")
+                .contains("\"runConfig\" : {")
+                .contains("\"split\" : \"tune\"")
+                .contains("\"splitSeed\" : 42")
+                .contains("\"productFilter\" : \"spring-boot\"")
+                .contains("\"configHash\" : \"cfg-hash\"")
+                .contains("\"flags\" : {")
+                .contains("\"autoScope\" : true");
+        assertThat(report.renderMarkdown())
+                .contains("- Content SHA-256: abc123")
+                .contains("| Recall@1 | 0.500 |")
+                .contains("| Recall@5 | 1.000 |")
+                .contains("| Recall@1 (strict substring) | 0.250 |")
+                .contains("| Recall@5 (strict substring) | 0.750 |")
+                .contains("## Scope provenance")
+                .contains("| Automatic scope false positives | 1/3 (33.3%) |")
+                .contains("| Gold-null questions (excluded from FP denominator) | 2 |")
+                .contains("- Split: tune (seed 42), product filter spring-boot, selected 4/10");
+    }
+
+    @Test
+    void questionResultKeepsCompatibilityConstructor() {
+        EvalReport.QuestionResult result = new EvalReport.QuestionResult(
+                "q-1", "q", "identifier", "a.adoc", EvalReport.Status.HIT, null,
+                1, 1, 10L, "Title", "Heading", "Title", 5, true, false, false);
+        assertThat(result.effectiveProduct()).isNull();
+        assertThat(result.scopeStrategy()).isNull();
+        assertThat(result.scopeReason()).isNull();
+
+        EvalReport.QuestionResult scoped = new EvalReport.QuestionResult(
+                "q-2", "q", "identifier", "a.adoc", EvalReport.Status.HIT, null,
+                1, 1, 10L, "Title", "Heading", "Title", 5, true, false, false,
+                "db2", "evidence_product", "product_evidence_clear_margin");
+        assertThat(scoped.effectiveProduct()).isEqualTo("db2");
+        assertThat(scoped.scopeStrategy()).isEqualTo("evidence_product");
+        assertThat(scoped.scopeReason()).isEqualTo("product_evidence_clear_margin");
     }
 
     @Test
@@ -106,6 +161,10 @@ class EvalReportTest {
                 List.of(), List.of());
 
         assertThat(report.corpus()).isNull();
+        assertThat(report.recallAt1()).isZero();
+        assertThat(report.recallAt5()).isZero();
+        assertThat(report.scope()).isEqualTo(EvalReport.ScopeMetrics.EMPTY);
+        assertThat(report.runConfig()).isNull();
         assertThat(report.renderMarkdown()).doesNotContain("- Corpus:");
     }
 
@@ -130,5 +189,18 @@ class EvalReportTest {
         return new EvalReport("2026-11-02T00:00:00Z", "questions.yaml", 10, "hybrid", false,
                 1, 1, 0, 1.0, 0.9, 1.0, 0.9, 5, 12, 0, 1, 1, 0, 0,
                 List.of(), List.of(), corpus);
+    }
+
+    private static EvalReport fullReport() {
+        java.util.Map<String, Object> flags = new java.util.LinkedHashMap<>();
+        flags.put("autoScope", true);
+        flags.put("answerabilityRule", "strict");
+        EvalReport.ScopeMetrics scope = new EvalReport.ScopeMetrics(3, 1, 1.0 / 3.0, 3, 2, 1, 1);
+        EvalReport.RunConfig runConfig = new EvalReport.RunConfig("tune", 42L, "spring-boot",
+                10, 4, "ids-hash", "cfg-hash", flags);
+        return new EvalReport("2026-12-16T00:00:00Z", "questions.yaml", 10, "hybrid", true,
+                4, 4, 0, 1.0, 0.8, 0.75, 0.6, 5, 12, 0, 1, 1, 0, 0,
+                List.of(), List.of(), EvalReport.TableMetrics.EMPTY, CORPUS,
+                0.5, 1.0, 0.25, 0.75, scope, runConfig);
     }
 }

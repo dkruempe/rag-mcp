@@ -106,4 +106,113 @@ class ProductScopeTest {
         assertThat(ProductScope.detectProducts("Hass auf Fehler")).isEmpty();
         assertThat(ProductScope.detectProducts("hash the password")).isEmpty();
     }
+
+    @Test
+    void resolvesCompoundDb2PlatformNamesToTheConcretePlatform() {
+        assertThat(ProductScope.detectProducts("How do I lock a table in Db2 for z/OS?"))
+                .containsExactly("db2-zos");
+        assertThat(ProductScope.detectProducts("Db2 LUW exclusive locking"))
+                .containsExactly("db2-luw");
+        assertThat(ProductScope.detectProducts("Db2 z/OS vs Db2 LUW locking"))
+                .containsExactly("db2-luw", "db2-zos");
+        assertThat(ProductScope.detectProducts("Db2 for z/OS JCL batch job"))
+                .contains("db2-zos");
+    }
+
+    @Test
+    void doesNotTreatSharedSqlstateAsAnUnambiguousDb2Signal() {
+        assertThat(ProductScope.detectProducts("What does SQLSTATE 23505 mean?"))
+                .doesNotContain("db2")
+                .doesNotContain("db2-luw")
+                .doesNotContain("db2-zos");
+        assertThat(ProductScope.detectProducts("Why does SQLCODE -803 occur?"))
+                .containsExactly("db2");
+    }
+
+    @Test
+    void detectsTheOtherIndexedProductsByNameOrStrongTerms() {
+        assertThat(ProductScope.detectProducts("PostgreSQL VACUUM dead rows"))
+                .containsExactly("postgresql");
+        assertThat(ProductScope.detectProducts("How do I tune autovacuum thresholds?"))
+                .containsExactly("postgresql");
+        assertThat(ProductScope.detectProducts("How does MVCC avoid blocking readers?"))
+                .containsExactly("postgresql");
+        assertThat(ProductScope.detectProducts("How do I see the execution plan of a query?"))
+                .containsExactly("postgresql");
+        assertThat(ProductScope.detectProducts("How do I publish a container port?"))
+                .containsExactly("docker");
+        assertThat(ProductScope.detectProducts(
+                "How do I pass configuration to a container with a ConfigMap?"))
+                .containsExactly("kubernetes");
+        assertThat(ProductScope.detectProducts("Which phases does the Maven build lifecycle have?"))
+                .containsExactly("maven");
+        assertThat(ProductScope.detectProducts("How do I use the Gradle Wrapper?"))
+                .containsExactly("gradle");
+        assertThat(ProductScope.detectProducts("Wie schreibe ich Assertions in JUnit?"))
+                .containsExactly("junit");
+        assertThat(ProductScope.detectProducts("TypeScript union types"))
+                .containsExactly("typescript");
+        assertThat(ProductScope.detectProducts("How should I name a variable? Clean code basics"))
+                .containsExactly("clean-code");
+        assertThat(ProductScope.detectProducts(
+                "How do I manage the Testcontainers lifecycle with the JUnit extension?"))
+                .containsExactly("spring-boot", "junit");
+    }
+
+    @Test
+    void recognizesTechnicalProductVocabularyWithoutScopingEnglishProse() {
+        assertThat(ProductScope.detectProducts(
+                "How do I test several conditions in sequence with EVALUATE?"))
+                .containsExactly("cobol");
+        assertThat(ProductScope.detectProducts(
+                "Wie prüfe ich den Inhalt eines Feldes mit INSPECT?"))
+                .containsExactly("cobol");
+        assertThat(ProductScope.detectProducts(
+                "How do I create and apply an LBAC security policy?"))
+                .containsExactly("db2");
+        assertThat(ProductScope.detectProducts(
+                "How do I open an explicit PL/SQL cursor and fetch rows from it?"))
+                .containsExactly("db2");
+        assertThat(ProductScope.detectProducts(
+                "What is the message exit in the binder used for?"))
+                .containsExactly("zos");
+        assertThat(ProductScope.detectProducts(
+                "What are data spaces used for in a z/Architecture address space?"))
+                .containsExactly("zos");
+        assertThat(ProductScope.detectProducts(
+                "How do I add a new record to a VSAM file?")).containsExactly("cobol");
+        assertThat(ProductScope.detectProducts(
+                "How do I capture the access plan chosen for a query with EXPLAIN?"))
+                .containsExactly("db2");
+        assertThat(ProductScope.detectProducts("How do I restore a database from an image?"))
+                .containsExactly("db2");
+        assertThat(ProductScope.detectProducts("How do I reorganize a table?"))
+                .containsExactly("db2");
+        // Lower-case English prose must not be misread as a COBOL keyword.
+        assertThat(ProductScope.detectProducts("How do I call a service?"))
+                .doesNotContain("cobol");
+        assertThat(ProductScope.detectProducts("How do I inspect a container?"))
+                .doesNotContain("cobol");
+    }
+
+    @Test
+    void explicitProductNamesTakePrecedenceOverGenericSignalsOfOtherProducts() {
+        assertThat(ProductScope.detectProducts("How do I read a Db2 execution plan?"))
+                .containsExactly("db2");
+        assertThat(ProductScope.detectProducts("Db2 LUW execution plan"))
+                .containsExactly("db2-luw");
+        assertThat(ProductScope.detectProducts(
+                "How do I see the execution plan of a query?"))
+                .containsExactly("postgresql");
+
+        // The upper-case COBOL verb signal yields to an explicit product name:
+        // ordinary all-caps English words in a Spring Boot question must not
+        // turn it into a multi-product COBOL question.
+        assertThat(ProductScope.detectProducts(
+                "How do I CALL a Spring Boot REST endpoint?"))
+                .containsExactly("spring-boot");
+        // Limitation: without any product name, an uncontextualized upper-case
+        // English verb such as CALL still matches the measured COBOL statement
+        // signal (same rule as the EVALUATE/INSPECT baseline cases above).
+    }
 }

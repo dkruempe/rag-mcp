@@ -1,0 +1,1941 @@
+[ {
+  "id" : "pg-lock-exclusive",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1002920, 988209, 997064, 988210, 1058699, 1058698, 1020408, 993459, 997058, 1073370 ],
+  "scores" : [ 0.06531576691273852, 0.06416318468577599, 0.055884786611614216, 0.054260887103070664, 0.05275735294117647, 0.052403846153846155, 0.04918032786885246, 0.05211306991006576, 0.04637666163096076, 0.045454545454545456 ],
+  "keywordRanks" : [ 16, 17, 25, 29, 4, 5, 1, 37, 32, 6 ],
+  "vectorRanks" : [ 2, 5, 40, 30, 8, 4, null, 10, null, null ],
+  "expandedQuery" : "How do I lock a table in exclusive mode so other sessions cannot write to it?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1002920,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
+    "score" : 0.06531576691273852,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988209,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Administrative routines and ADMIN_CMD procedure > ADMIN_CMD - run administrative commands > QUIESCE TABLESPACES FOR TABLE using ADMIN_CMD",
+    "score" : 0.06416318468577599,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997064,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Lock waits and timeouts > Specifying a lock wait mode strategy",
+    "score" : 0.055884786611614216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988210,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Administrative routines and ADMIN_CMD procedure > ADMIN_CMD - run administrative commands > QUIESCE TABLESPACES FOR TABLE using ADMIN_CMD",
+    "score" : 0.054260887103070664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058699,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Description",
+    "score" : 0.05275735294117647,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058698,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Description",
+    "score" : 0.052403846153846155,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993459,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > QUIESCE TABLESPACES FOR TABLE",
+    "score" : 0.05211306991006576,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997058,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Locking behavior on partitioned tables",
+    "score" : 0.04637666163096076,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073370,
+    "docId" : 7072,
+    "title" : "How to Create Feature Variants for a Library in Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Create Feature Variants for a Library in Gradle > Step 5: Handling Mutually Exclusive Variants",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-lock-exclusive-de",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1058696, 1058700, 1056193, 1026746, 1014669, 1014673, 1056194, 1026747, 1014504, 1014503 ],
+  "scores" : [ 0.06795777837637955, 0.0668479000743737, 0.05415526081974579, 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.048616654599544507, 0.04225352112676056, 0.041666666666666664, 0.04285714285714286 ],
+  "keywordRanks" : [ 13, 4, 19, 1, 2, 3, 28, 11, 12, 10 ],
+  "vectorRanks" : [ 1, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "sperre Tabelle exklusiv, damit andere Sitzungen schreiben write tables lock",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1058696,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > LOCK",
+    "score" : 0.06795777837637955,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058700,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Parameters",
+    "score" : 0.0668479000743737,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056193,
+    "docId" : 5048,
+    "title" : "PostgreSQL: Documentation: 19: 19.12. Lock Management",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.12. Lock Management > 19.12. Lock Management #",
+    "score" : 0.05415526081974579,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1026746,
+    "docId" : 2745,
+    "title" : "lock",
+    "product" : "home-assistant",
+    "headingPath" : "lock > Lock states",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014669,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014673,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock > Good to know > Automation: lock the front door every night",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056194,
+    "docId" : 5048,
+    "title" : "PostgreSQL: Documentation: 19: 19.12. Lock Management",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.12. Lock Management > 19.12. Lock Management #",
+    "score" : 0.048616654599544507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1026747,
+    "docId" : 2745,
+    "title" : "lock",
+    "product" : "home-assistant",
+    "headingPath" : "lock > Lock automation examples",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014504,
+    "docId" : 969,
+    "title" : "Lock keys",
+    "product" : "home-assistant",
+    "headingPath" : "Lock keys > Options in the UI",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014503,
+    "docId" : 969,
+    "title" : "Lock keys",
+    "product" : "home-assistant",
+    "headingPath" : "Lock keys",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-explain-plan",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1055825, 1053553, 1055108, 1053555, 1055824, 1055126, 1055143, 1056255, 1059948, 1056260 ],
+  "scores" : [ 0.079772559276815, 0.07802799744505265, 0.07108336604610974, 0.07089851965786148, 0.06660163967859715, 0.065607585355036, 0.06105150303871405, 0.057087119724511845, 0.055641876187182436, 0.054268002701079156 ],
+  "keywordRanks" : [ 1, 3, 8, 2, 6, 7, 12, 17, 19, 21 ],
+  "vectorRanks" : [ 16, 11, 31, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I see the execution plan of a query?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1055825,
+    "docId" : 5008,
+    "title" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query > 51.1. The Path of a Query #",
+    "score" : 0.079772559276815,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1053553,
+    "docId" : 4693,
+    "title" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works > 15.1. How Parallel Query Works #",
+    "score" : 0.07802799744505265,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055108,
+    "docId" : 4913,
+    "title" : "PostgreSQL: Documentation: 19: F.30. pg_plan_advice — help the planner get the right plan",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.30. pg_plan_advice — help the planner get the right plan > F.30. pg_plan_advice — help the planner get the right plan # > F.30.1. Getting Started #",
+    "score" : 0.07108336604610974,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053555,
+    "docId" : 4693,
+    "title" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works > 15.1. How Parallel Query Works #",
+    "score" : 0.07089851965786148,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055824,
+    "docId" : 5008,
+    "title" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query > 51.1. The Path of a Query #",
+    "score" : 0.06660163967859715,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055126,
+    "docId" : 4913,
+    "title" : "PostgreSQL: Documentation: 19: F.30. pg_plan_advice — help the planner get the right plan",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.30. pg_plan_advice — help the planner get the right plan > F.30. pg_plan_advice — help the planner get the right plan # > F.30.7. Limitations #",
+    "score" : 0.065607585355036,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055143,
+    "docId" : 4916,
+    "title" : "PostgreSQL: Documentation: 19: F.33. pg_stash_advice — store and automatically apply plan advice",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.33. pg_stash_advice — store and automatically apply plan advice > F.33. pg_stash_advice — store and automatically apply plan advice #",
+    "score" : 0.06105150303871405,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056255,
+    "docId" : 5051,
+    "title" : "PostgreSQL: Documentation: 19: 19.7. Query Planning",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.7. Query Planning > 19.7.3. Genetic Query Optimizer #",
+    "score" : 0.057087119724511845,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059948,
+    "docId" : 5456,
+    "title" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used?",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used? > 15.2. When Can Parallel Query Be Used? #",
+    "score" : 0.055641876187182436,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056260,
+    "docId" : 5051,
+    "title" : "PostgreSQL: Documentation: 19: 19.7. Query Planning",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.7. Query Planning > 19.7.4. Other Planner Options #",
+    "score" : 0.054268002701079156,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-explain-plan-de",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1016392, 1016393, 1066508, 1016400, 1053553, 1066506, 1054252, 1053554, 1016521, 1072701 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.046153846153846156, 0.046875, 0.04477611940298507, 0.045454545454545456, 0.04411764705882353, 0.04285714285714286, 0.043478260869565216, 0.0410958904109589 ],
+  "keywordRanks" : [ 1, 2, 5, 4, 7, 6, 8, 10, 9, 13 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "sehe Ausführungsplan Abfrage? execution run query",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1016392,
+    "docId" : 1356,
+    "title" : "Query",
+    "product" : "home-assistant",
+    "headingPath" : "Query",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1016393,
+    "docId" : 1356,
+    "title" : "Query",
+    "product" : "home-assistant",
+    "headingPath" : "Query > Options in the UI",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066508,
+    "docId" : 6146,
+    "title" : "Parallel Execution",
+    "product" : "junit",
+    "headingPath" : "Parallel Execution",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1016400,
+    "docId" : 1358,
+    "title" : "Call query",
+    "product" : "home-assistant",
+    "headingPath" : "Call query",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053553,
+    "docId" : 4693,
+    "title" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works > 15.1. How Parallel Query Works #",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066506,
+    "docId" : 6146,
+    "title" : "Parallel Execution",
+    "product" : "junit",
+    "headingPath" : "Parallel Execution",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1054252,
+    "docId" : 4814,
+    "title" : "PostgreSQL: Documentation: 19: 32.3. Command Execution Functions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 32.3. Command Execution Functions > 32.3. Command Execution Functions # > 32.3.2. Retrieving Query Result Information #",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053554,
+    "docId" : 4693,
+    "title" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works > 15.1. How Parallel Query Works #",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1016521,
+    "docId" : 1388,
+    "title" : "Answer callback query",
+    "product" : "home-assistant",
+    "headingPath" : "Answer callback query",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1072701,
+    "docId" : 6988,
+    "title" : "Controlling Task Execution",
+    "product" : "gradle",
+    "headingPath" : "Controlling Task Execution > Ordering tasks",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-vacuum-full",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1055975, 1052304, 1052289, 1052303, 1052291, 1055978, 1055751, 1070561, 1059199, 996824 ],
+  "scores" : [ 0.07583743579543517, 0.06721954536413571, 0.06337842848618509, 0.06429695643526025, 0.06248577456384446, 0.05763151795915077, 0.05345168667509586, 0.05177033492822966, 0.050994137862447775, 0.05067502410800386 ],
+  "keywordRanks" : [ 5, 6, 10, 9, 11, 29, 23, 39, 27, 8 ],
+  "vectorRanks" : [ 18, null, null, null, null, 16, null, 35, null, 1 ],
+  "expandedQuery" : "How do I reclaim disk space from dead rows after many deletes?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1055975,
+    "docId" : 5030,
+    "title" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming > 24.1. Routine Vacuuming # > 24.1.2. Recovering Disk Space #",
+    "score" : 0.07583743579543517,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052304,
+    "docId" : 4562,
+    "title" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows > 6.4. Returning Data from Modified Rows #",
+    "score" : 0.06721954536413571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052289,
+    "docId" : 4559,
+    "title" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage > 27.6. Monitoring Disk Usage # > 27.6.1. Determining Disk Usage #",
+    "score" : 0.06337842848618509,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052303,
+    "docId" : 4562,
+    "title" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows > 6.4. Returning Data from Modified Rows #",
+    "score" : 0.06429695643526025,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052291,
+    "docId" : 4559,
+    "title" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage > 27.6. Monitoring Disk Usage # > 27.6.2. Disk Full Failure #",
+    "score" : 0.06248577456384446,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055978,
+    "docId" : 5030,
+    "title" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming > 24.1. Routine Vacuuming # > Tip",
+    "score" : 0.05763151795915077,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055751,
+    "docId" : 5000,
+    "title" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY)",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY) > 7.5. Sorting Rows (ORDER BY) #",
+    "score" : 0.05345168667509586,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1070561,
+    "docId" : 6855,
+    "title" : "Persistent Volumes",
+    "product" : "kubernetes",
+    "headingPath" : "Persistent Volumes > Reclaim Policy",
+    "score" : 0.05177033492822966,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059199,
+    "docId" : 5328,
+    "title" : "PostgreSQL: Documentation: 19: 66.3. Free Space Map",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 66.3. Free Space Map > 66.3. Free Space Map #",
+    "score" : 0.050994137862447775,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996824,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Data organization > Space reclamation for column-organized tables",
+    "score" : 0.05067502410800386,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-create-index-concurrently",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1051282, 1057681, 1001983, 1057680, 1053663, 997119, 998324, 1055639, 995657, 996673 ],
+  "scores" : [ 0.06907793961362418, 0.009210391948483224, 0.009375000000000001, 0.008643598597807334, 0.00906183723963672, 0.008823529411764706, 0.008219178082191782, 0.008512634982689041, 0.008450704225352114, 0.007792207792207792 ],
+  "keywordRanks" : [ 1, null, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ null, 1, 4, 5, 2, 8, 13, 6, 11, 17 ],
+  "expandedQuery" : "How do I create an index without blocking writes on the table?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1051282,
+    "docId" : 4399,
+    "title" : "PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines > 5. Bug Reporting Guidelines # > 5.2. What to Report #",
+    "score" : 0.06907793961362418,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1057681,
+    "docId" : 5198,
+    "title" : "PostgreSQL: Documentation: 19: CREATE INDEX",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE INDEX > Compatibility",
+    "score" : 0.009210391948483224,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1001983,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > CREATE INDEX",
+    "score" : 0.009375000000000001,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057680,
+    "docId" : 5198,
+    "title" : "PostgreSQL: Documentation: 19: CREATE INDEX",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE INDEX > Examples",
+    "score" : 0.008643598597807334,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053663,
+    "docId" : 4708,
+    "title" : "PostgreSQL: Documentation: 19: 11.1. Introduction",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 11.1. Introduction > 11.1. Introduction #",
+    "score" : 0.00906183723963672,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997119,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > The SQL and XQuery compiler process > Federated database query-compiler phases > Remote SQL generation and global optimization in federated databases",
+    "score" : 0.008823529411764706,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 998324,
+    "docId" : 106,
+    "title" : "IBM Db2 11.5: Database Security Guide",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 11.5: Database Security Guide > Chapter 1. Db2 security model > Authorization, privileges, and object ownership > Privileges > Index privileges",
+    "score" : 0.008219178082191782,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055639,
+    "docId" : 4982,
+    "title" : "PostgreSQL: Documentation: 19: 14.4. Populating a Database",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 14.4. Populating a Database > 14.4. Populating a Database # > 14.4.3. Remove Indexes #",
+    "score" : 0.008512634982689041,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995657,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Configuring for high availability > Initializing HADR > Index logging and HADR",
+    "score" : 0.008450704225352114,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996673,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Database design > Indexes > CURRENT MEMBER default value in a Db2 pureScale environment",
+    "score" : 0.007792207792207792,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-sqlstate-23505",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1046324, 999762, 1002910, 1052440, 1052441 ],
+  "scores" : [ 0.07954326923076924, 0.0761530050176558, 0.07502827969051654, 0.055529534218058806, 0.054838709677419356 ],
+  "keywordRanks" : [ 4, 3, 5, 1, 2 ],
+  "vectorRanks" : [ 5, 8, 1, 3, 2 ],
+  "expandedQuery" : "What does SQLSTATE 23505 mean?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "hits" : [ {
+    "chunkId" : 1046324,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX IN INDEX SPACE indexspace-name CONSTRAINS COLUMNS OF THE TABLE SO NO TWO ROWS CAN CONTAIN DUPLICATE VALUES IN THOSE COLUMNS. RID OF EXISTING ROW IS X record-id",
+    "score" : 0.07954326923076924,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 999762,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Language elements > Expressions > Sequence reference",
+    "score" : 0.0761530050176558,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002910,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > INSERT",
+    "score" : 0.07502827969051654,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052440,
+    "docId" : 4582,
+    "title" : "PostgreSQL: Documentation: 19: 34.8. Error Handling",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 34.8. Error Handling > 34.8. Error Handling # > 34.8.3. SQLSTATE vs. SQLCODE #",
+    "score" : 0.055529534218058806,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052441,
+    "docId" : 4582,
+    "title" : "PostgreSQL: Documentation: 19: 34.8. Error Handling",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 34.8. Error Handling > 34.8. Error Handling # > 34.8.3. SQLSTATE vs. SQLCODE #",
+    "score" : 0.054838709677419356,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-sqlstate-40p01",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1048148, 1047144, 1048618, 1062900, 1082340, 990304, 997872, 975707, 997862, 993262 ],
+  "scores" : [ 0.0758170871559633, 0.07258064516129031, 0.07377049180327869, 0.04477611940298507, 0.007213067148687326, 0.005797101449275362, 0.006349206349206349, 0.006153846153846154, 0.0064516129032258064, 0.006060606060606061 ],
+  "keywordRanks" : [ 4, 2, 1, 7, null, null, null, null, null, null ],
+  "vectorRanks" : [ 49, null, null, null, 16, 9, 3, 5, 2, 6 ],
+  "expandedQuery" : "Which error code reports a detected deadlock?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1048148,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 2. Db2 reason codes > Chapter 17. X'E3......' codes",
+    "score" : 0.0758170871559633,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1047144,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 2. Db2 reason codes > Chapter 8. X'C9......' codes",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1048618,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 2. Db2 reason codes > Chapter 21. X'E7......' codes",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062900,
+    "docId" : 5756,
+    "title" : "Docker Engine 23.0 release notes | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Docker Engine 23.0 release notes | Docker Docs > 23.0.0 > Bug fixes and enhancements",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1082340,
+    "docId" : 7421,
+    "title" : "clean-code",
+    "product" : "clean-code",
+    "headingPath" : "clean-code > Appendix A: Concurrency II > Deadlock > Circular Wait",
+    "score" : 0.007213067148687326,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 990304,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_SERVICE_SUBCLASS_DETAILS - get service subclass metrics as an XML document",
+    "score" : 0.005797101449275362,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 997872,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 2. Troubleshooting techniques > Troubleshooting Db2 servers > Diagnosing and resolving locking problems > Diagnosing a deadlock problem",
+    "score" : 0.006349206349206349,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975707,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS services for application programs > Understanding file control > Transaction deadlocks",
+    "score" : 0.006153846153846154,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997862,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 2. Troubleshooting techniques > Troubleshooting Db2 servers > Diagnosing and resolving locking problems",
+    "score" : 0.0064516129032258064,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993262,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > INSPECT",
+    "score" : 0.006060606060606061,
+    "chunkKind" : "list"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-set-session",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 995211, 1020408, 1017420, 1017421, 1018742, 1018741, 1084550, 1058993, 1019227, 1084549 ],
+  "scores" : [ 0.05172413793103448, 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.046875, 0.046153846153846156, 0.04481927710843374, 0.04225352112676056, 0.0410958904109589, 0.04054054054054054 ],
+  "keywordRanks" : [ 27, 1, 2, 3, 4, 5, 15, 11, 13, 14 ],
+  "vectorRanks" : [ null, null, null, null, null, null, 23, null, null, null ],
+  "expandedQuery" : "How do I change a configuration parameter for the current session only?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 995211,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > num_ioservers - Number of I/O servers",
+    "score" : 0.05172413793103448,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017420,
+    "docId" : 1602,
+    "title" : "Set device configuration parameter",
+    "product" : "home-assistant",
+    "headingPath" : "Set device configuration parameter",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017421,
+    "docId" : 1602,
+    "title" : "Set device configuration parameter",
+    "product" : "home-assistant",
+    "headingPath" : "Set device configuration parameter > Options in the UI",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018742,
+    "docId" : 1791,
+    "title" : "Z-Wave JS configuration parameter",
+    "product" : "home-assistant",
+    "headingPath" : "Z-Wave JS configuration parameter > Options in the UI",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018741,
+    "docId" : 1791,
+    "title" : "Z-Wave JS configuration parameter",
+    "product" : "home-assistant",
+    "headingPath" : "Z-Wave JS configuration parameter",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084550,
+    "docId" : 89,
+    "title" : "Spring Session",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Session",
+    "score" : 0.04481927710843374,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058993,
+    "docId" : 5308,
+    "title" : "PostgreSQL: Documentation: 19: SET SESSION AUTHORIZATION",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SET SESSION AUTHORIZATION > Description",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1019227,
+    "docId" : 1850,
+    "title" : "How automations react to changes",
+    "product" : "home-assistant",
+    "headingPath" : "How automations react to changes > What counts as a change",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084549,
+    "docId" : 89,
+    "title" : "Spring Session",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Session",
+    "score" : 0.04054054054054054,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-stat-activity",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1051617, 1051616, 1055888, 1053471, 1055881, 1059584, 1059948, 1053470, 1056465, 1056464 ],
+  "scores" : [ 0.07377049180327869, 0.07258064516129031, 0.06923076923076923, 0.06338028169014084, 0.0625, 0.06521739130434782, 0.060810810810810814, 0.06428571428571428, 0.05844155844155844, 0.06164383561643835 ],
+  "keywordRanks" : [ 1, 2, 5, 11, 12, 9, 14, 10, 17, 13 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How can I list the queries that are currently running?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1051617,
+    "docId" : 4477,
+    "title" : "PostgreSQL: Documentation: 19: 51.2. How Connections Are Established",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 51.2. How Connections Are Established > 51.2. How Connections Are Established #",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051616,
+    "docId" : 4477,
+    "title" : "PostgreSQL: Documentation: 19: 51.2. How Connections Are Established",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 51.2. How Connections Are Established",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055888,
+    "docId" : 5017,
+    "title" : "PostgreSQL: Documentation: 19: 31.1. Running the Tests",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 31.1. Running the Tests > 31.1. Running the Tests # > 31.1.4. Additional Test Suites #",
+    "score" : 0.06923076923076923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053471,
+    "docId" : 4685,
+    "title" : "PostgreSQL: Documentation: 19: I.1. Getting the Source via Git",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: I.1. Getting the Source via Git > I.1. Getting the Source via Git #",
+    "score" : 0.06338028169014084,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055881,
+    "docId" : 5017,
+    "title" : "PostgreSQL: Documentation: 19: 31.1. Running the Tests",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 31.1. Running the Tests > 31.1. Running the Tests #",
+    "score" : 0.0625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059584,
+    "docId" : 5390,
+    "title" : "Part I. Tutorial",
+    "product" : "postgresql",
+    "headingPath" : "Part I. Tutorial",
+    "score" : 0.06521739130434782,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059948,
+    "docId" : 5456,
+    "title" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used?",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used? > 15.2. When Can Parallel Query Be Used? #",
+    "score" : 0.060810810810810814,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053470,
+    "docId" : 4685,
+    "title" : "PostgreSQL: Documentation: 19: I.1. Getting the Source via Git",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: I.1. Getting the Source via Git",
+    "score" : 0.06428571428571428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056465,
+    "docId" : 5069,
+    "title" : "PostgreSQL: Documentation: 19: Appendix I. The Source Code Repository",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: Appendix I. The Source Code Repository > Appendix I. The Source Code Repository",
+    "score" : 0.05844155844155844,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056464,
+    "docId" : 5069,
+    "title" : "PostgreSQL: Documentation: 19: Appendix I. The Source Code Repository",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: Appendix I. The Source Code Repository",
+    "score" : 0.06164383561643835,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-pg-dump",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1073351, 1020408, 1013749, 1073358, 1055646, 1013752, 1011671, 1020409, 1051840, 1020433 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.046875, 0.04603106125970664, 0.04411764705882353, 0.042888780833712996, 0.04, 0.038461538461538464, 0.0379746835443038 ],
+  "keywordRanks" : [ 1, 2, 3, 4, 16, 8, 42, 15, 18, 19 ],
+  "vectorRanks" : [ null, null, null, null, 1, null, null, null, null, null ],
+  "expandedQuery" : "How do I back up a single database to a file?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1073351,
+    "docId" : 7071,
+    "title" : "How to Convert a Single-Project Build into a Multi-Project Build in Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Convert a Single-Project Build into a Multi-Project Build in Gradle",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013749,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073358,
+    "docId" : 7071,
+    "title" : "How to Convert a Single-Project Build into a Multi-Project Build in Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Convert a Single-Project Build into a Multi-Project Build in Gradle > Step 5: Modify or Delete the Root build.gradle(.kts)",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055646,
+    "docId" : 4982,
+    "title" : "PostgreSQL: Documentation: 19: 14.4. Populating a Database",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 14.4. Populating a Database > 14.4. Populating a Database # > 14.4.9. Some Notes about pg_dump #",
+    "score" : 0.04603106125970664,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1013752,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do > Options in YAML",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011671,
+    "docId" : 226,
+    "title" : "Configuring a JobRepository",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a JobRepository > Non-standard Database Types in a Repository",
+    "score" : 0.042888780833712996,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020409,
+    "docId" : 1936,
+    "title" : "Do I need to learn YAML to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to learn YAML to use Home Assistant?",
+    "score" : 0.04,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051840,
+    "docId" : 4503,
+    "title" : "PostgreSQL: Documentation: 19: 18.2. Creating a Database Cluster",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 18.2. Creating a Database Cluster > 18.2. Creating a Database Cluster #",
+    "score" : 0.038461538461538464,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.0379746835443038,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-add-column-default",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1034195, 1034192, 1034405, 1059547, 1034401, 1059543, 1052761, 1057246, 1059544, 1014272 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.046875, 0.046153846153846156, 0.04326923076923077, 0.04205607476635514, 0.04090909090909091, 0.039473684210526314, 0.03896103896103896 ],
+  "keywordRanks" : [ 1, 2, 3, 36, 5, 44, 47, 50, 54, 17 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I add a column with a default value without rewriting the whole table?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1034195,
+    "docId" : 3566,
+    "title" : "Add to a value: add",
+    "product" : "home-assistant",
+    "headingPath" : "Add to a value: add > Using a default value",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034192,
+    "docId" : 3566,
+    "title" : "Add to a value: add",
+    "product" : "home-assistant",
+    "headingPath" : "Add to a value: add",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034405,
+    "docId" : 3603,
+    "title" : "Set a default value: default",
+    "product" : "home-assistant",
+    "headingPath" : "Set a default value: default > Good to know",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1059547,
+    "docId" : 5381,
+    "title" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table > 2.5. Querying a Table #",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034401,
+    "docId" : 3603,
+    "title" : "Set a default value: default",
+    "product" : "home-assistant",
+    "headingPath" : "Set a default value: default",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059543,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows > 2.4. Populating a Table With Rows #",
+    "score" : 0.04326923076923077,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052761,
+    "docId" : 4619,
+    "title" : "PostgreSQL: Documentation: 19: 38.4. A Table Rewrite Event Trigger Example",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 38.4. A Table Rewrite Event Trigger Example > 38.4. A Table Rewrite Event Trigger Example #",
+    "score" : 0.04205607476635514,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057246,
+    "docId" : 5163,
+    "title" : "PostgreSQL: Documentation: 19: ALTER TABLE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: ALTER TABLE > Notes",
+    "score" : 0.04090909090909091,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059544,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows > 2.4. Populating a Table With Rows #",
+    "score" : 0.039473684210526314,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014272,
+    "docId" : 911,
+    "title" : "Add default links",
+    "product" : "home-assistant",
+    "headingPath" : "Add default links",
+    "score" : 0.03896103896103896,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-mvcc",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011805, 1011808, 1011793, 1011792, 1011762, 1082076, 1011937, 1011753, 1054647, 1053609 ],
+  "scores" : [ 0.07377049180327869, 0.07258064516129031, 0.07142857142857142, 0.06521739130434782, 0.06164383561643835, 0.05542243113083439, 0.04639175257731959, 0.04205607476635514, 0.04054054054054054, 0.040831964969896 ],
+  "keywordRanks" : [ 1, 2, 3, 9, 13, 16, 37, 47, 14, 27 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, 3 ],
+  "expandedQuery" : "How does MVCC keep readers from blocking writers?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1011805,
+    "docId" : 244,
+    "title" : "XML Item Readers and Writers",
+    "product" : "spring-batch",
+    "headingPath" : "XML Item Readers and Writers",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011808,
+    "docId" : 244,
+    "title" : "XML Item Readers and Writers",
+    "product" : "spring-batch",
+    "headingPath" : "XML Item Readers and Writers > StaxEventItemReader",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011793,
+    "docId" : 240,
+    "title" : "JSON Item Readers And Writers",
+    "product" : "spring-batch",
+    "headingPath" : "JSON Item Readers And Writers > JsonItemReader",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011792,
+    "docId" : 240,
+    "title" : "JSON Item Readers And Writers",
+    "product" : "spring-batch",
+    "headingPath" : "JSON Item Readers And Writers",
+    "score" : 0.06521739130434782,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011762,
+    "docId" : 236,
+    "title" : "Item Reader and Writer Implementations",
+    "product" : "spring-batch",
+    "headingPath" : "Item Reader and Writer Implementations > Messaging Readers And Writers",
+    "score" : 0.06164383561643835,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1082076,
+    "docId" : 7421,
+    "title" : "clean-code",
+    "product" : "clean-code",
+    "headingPath" : "clean-code > Chapter 13: Concurrency > Know Your Execution Models > Dining Philosophers",
+    "score" : 0.05542243113083439,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011937,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Abstract Step",
+    "score" : 0.04639175257731959,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011753,
+    "docId" : 236,
+    "title" : "Item Reader and Writer Implementations",
+    "product" : "spring-batch",
+    "headingPath" : "Item Reader and Writer Implementations",
+    "score" : 0.04205607476635514,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1054647,
+    "docId" : 4865,
+    "title" : "PostgreSQL: Documentation: 19: 47.8. Logical Decoding Output Writers",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 47.8. Logical Decoding Output Writers",
+    "score" : 0.04054054054054054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053609,
+    "docId" : 4698,
+    "title" : "PostgreSQL: Documentation: 19: 63.4. Index Locking Considerations",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 63.4. Index Locking Considerations > 63.4. Index Locking Considerations #",
+    "score" : 0.040831964969896,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-cte",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1055802, 1055815, 1037739, 1020408, 1011949, 1059544, 1000946, 1073439, 1000945, 1059543 ],
+  "scores" : [ 0.05573770491803279, 0.054838709677419356, 0.0410958904109589, 0.04054054054054054, 0.03897294764234903, 0.036585365853658534, 0.036513157894736845, 0.03614457831325301, 0.0359529702970297, 0.03529411764705882 ],
+  "keywordRanks" : [ 1, 2, 13, 14, 48, 22, 36, 23, 41, 25 ],
+  "vectorRanks" : [ 1, 2, null, null, null, null, 16, null, 4, null ],
+  "expandedQuery" : "How do I write a common table expression with WITH?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1055802,
+    "docId" : 5006,
+    "title" : "PostgreSQL: Documentation: 19: 7.8. WITH Queries (Common Table Expressions)",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 7.8. WITH Queries (Common Table Expressions) > 7.8. WITH Queries (Common Table Expressions) #",
+    "score" : 0.05573770491803279,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055815,
+    "docId" : 5006,
+    "title" : "PostgreSQL: Documentation: 19: 7.8. WITH Queries (Common Table Expressions)",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 7.8. WITH Queries (Common Table Expressions) > 7.8. WITH Queries (Common Table Expressions) # > 7.8.3. Common Table Expression Materialization #",
+    "score" : 0.054838709677419356,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1037739,
+    "docId" : 4097,
+    "title" : "Create a personality with AI",
+    "product" : "home-assistant",
+    "headingPath" : "Create a personality with AI > What can I do in Assist with AI exactly?",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04054054054054054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011949,
+    "docId" : 269,
+    "title" : "Registering ItemStream with a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Registering ItemStream with a Step",
+    "score" : 0.03897294764234903,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059544,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows > 2.4. Populating a Table With Rows #",
+    "score" : 0.036585365853658534,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000946,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Queries > select-statement > common-table-expression",
+    "score" : 0.036513157894736845,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073439,
+    "docId" : 7080,
+    "title" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "score" : 0.03614457831325301,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000945,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Queries > select-statement > common-table-expression",
+    "score" : 0.0359529702970297,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059543,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows > 2.4. Populating a Table With Rows #",
+    "score" : 0.03529411764705882,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-skip-locked",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1058940, 1058942, 1059951, 1050879, 1059108, 1055751, 1058965, 1055752, 1052784, 1059565 ],
+  "scores" : [ 0.08126463700234192, 0.07012185472384871, 0.06862244897959183, 0.06141649048625793, 0.060810810810810814, 0.05844155844155844, 0.057692307692307696, 0.056249999999999994, 0.054523809523809516, 0.052168367346938777 ],
+  "keywordRanks" : [ 3, 11, 12, 26, 14, 17, 18, 20, 40, 38 ],
+  "vectorRanks" : [ 1, 29, 38, 6, null, null, null, null, 3, 36 ],
+  "expandedQuery" : "How do I select rows for update and skip the ones locked by other transactions?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1058940,
+    "docId" : 5304,
+    "title" : "PostgreSQL: Documentation: 19: SELECT",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SELECT > Description > The Locking Clause",
+    "score" : 0.08126463700234192,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058942,
+    "docId" : 5304,
+    "title" : "PostgreSQL: Documentation: 19: SELECT",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SELECT > Description > The Locking Clause",
+    "score" : 0.07012185472384871,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059951,
+    "docId" : 5457,
+    "title" : "PostgreSQL: Documentation: 19: 67.2. Transactions and Locking",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 67.2. Transactions and Locking > 67.2. Transactions and Locking #",
+    "score" : 0.06862244897959183,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050879,
+    "docId" : 4357,
+    "title" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level > 13.4. Data Consistency Checks at the Application Level # > 13.4.2. Enforcing Consistency with Explicit Blocking Locks #",
+    "score" : 0.06141649048625793,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059108,
+    "docId" : 5318,
+    "title" : "PostgreSQL: Documentation: 19: UPDATE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: UPDATE > Examples",
+    "score" : 0.060810810810810814,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055751,
+    "docId" : 5000,
+    "title" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY)",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY) > 7.5. Sorting Rows (ORDER BY) #",
+    "score" : 0.05844155844155844,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058965,
+    "docId" : 5305,
+    "title" : "PostgreSQL: Documentation: 19: SELECT INTO",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SELECT INTO > Synopsis",
+    "score" : 0.057692307692307696,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1055752,
+    "docId" : 5000,
+    "title" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY)",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 7.5. Sorting Rows (ORDER BY) > 7.5. Sorting Rows (ORDER BY) #",
+    "score" : 0.056249999999999994,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052784,
+    "docId" : 4623,
+    "title" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking > 13.3. Explicit Locking # > 13.3.2. Row-Level Locks #",
+    "score" : 0.054523809523809516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059565,
+    "docId" : 5386,
+    "title" : "PostgreSQL: Documentation: 19: 3.4. Transactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 3.4. Transactions > 3.4. Transactions #",
+    "score" : 0.052168367346938777,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-autovacuum",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1056004, 1056002, 1057915, 1057917, 1059547, 1059584, 1059585, 1020408, 1020433, 1059549 ],
+  "scores" : [ 0.07939733023121745, 0.0672356242965801, 0.06514197580751209, 0.06086073770676065, 0.05921585290387523, 0.05477466393608458, 0.049795149032804166, 0.04918032786885246, 0.047619047619047616, 0.0471179904826534 ],
+  "keywordRanks" : [ 2, 16, 15, 12, 14, 20, 28, 1, 3, 33 ],
+  "vectorRanks" : [ 7, 1, 27, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I tune autovacuum thresholds for a busy table?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1056004,
+    "docId" : 5030,
+    "title" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming > 24.1. Routine Vacuuming # > 24.1.6. The Autovacuum Daemon #",
+    "score" : 0.07939733023121745,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056002,
+    "docId" : 5030,
+    "title" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming > 24.1. Routine Vacuuming # > 24.1.6. The Autovacuum Daemon #",
+    "score" : 0.0672356242965801,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057915,
+    "docId" : 5214,
+    "title" : "PostgreSQL: Documentation: 19: CREATE TABLE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE TABLE > Parameters > Storage Parameters",
+    "score" : 0.06514197580751209,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057917,
+    "docId" : 5214,
+    "title" : "PostgreSQL: Documentation: 19: CREATE TABLE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE TABLE > Parameters > Storage Parameters",
+    "score" : 0.06086073770676065,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059547,
+    "docId" : 5381,
+    "title" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table > 2.5. Querying a Table #",
+    "score" : 0.05921585290387523,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059584,
+    "docId" : 5390,
+    "title" : "Part I. Tutorial",
+    "product" : "postgresql",
+    "headingPath" : "Part I. Tutorial",
+    "score" : 0.05477466393608458,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059585,
+    "docId" : 5390,
+    "title" : "Part I. Tutorial",
+    "product" : "postgresql",
+    "headingPath" : "Part I. Tutorial",
+    "score" : 0.049795149032804166,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059549,
+    "docId" : 5381,
+    "title" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table > 2.5. Querying a Table #",
+    "score" : 0.0471179904826534,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-relation-size",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1052289, 988513, 1053510, 996635, 1052290, 1051271, 1059410, 1055281, 988387, 1059221 ],
+  "scores" : [ 0.07533060764600333, 0.06997716894977168, 0.06439105249152857, 0.0625, 0.062439808476633774, 0.061507871036684016, 0.05887181942082613, 0.05804263886560322, 0.05873130034522439, 0.053519835837114664 ],
+  "keywordRanks" : [ 2, 13, 4, 12, 6, 7, 10, 11, 28, 17 ],
+  "vectorRanks" : [ 2, 12, null, null, null, null, null, null, 19, null ],
+  "expandedQuery" : "How do I find the total disk size of a table including its indexes?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1052289,
+    "docId" : 4559,
+    "title" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage > 27.6. Monitoring Disk Usage # > 27.6.1. Determining Disk Usage #",
+    "score" : 0.07533060764600333,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988513,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Administrative routines and ADMIN_CMD procedure > ADMINTABINFO - retrieve table size and state information",
+    "score" : 0.06997716894977168,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053510,
+    "docId" : 4689,
+    "title" : "PostgreSQL: Documentation: 19: 65.6. Hash Indexes",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 65.6. Hash Indexes > 65.6.1. Overview #",
+    "score" : 0.06439105249152857,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996635,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Table space design > Disk-storage performance factors",
+    "score" : 0.0625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052290,
+    "docId" : 4559,
+    "title" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 27.6. Monitoring Disk Usage > 27.6. Monitoring Disk Usage # > 27.6.1. Determining Disk Usage #",
+    "score" : 0.062439808476633774,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051271,
+    "docId" : 4398,
+    "title" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes > Note",
+    "score" : 0.061507871036684016,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059410,
+    "docId" : 5355,
+    "title" : "PostgreSQL: Documentation: 19: 12.2. Tables and Indexes",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 12.2. Tables and Indexes > 12.2. Tables and Indexes # > 12.2.1. Searching a Table #",
+    "score" : 0.05887181942082613,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055281,
+    "docId" : 4931,
+    "title" : "PostgreSQL: Documentation: 19: 14.2. Statistics Used by the Planner",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 14.2. Statistics Used by the Planner > 14.2.1. Single-Column Statistics #",
+    "score" : 0.05804263886560322,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988387,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Administrative routines and ADMIN_CMD procedure > ADMIN_GET_TAB_INFO - retrieve table size and state information",
+    "score" : 0.05873130034522439,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059221,
+    "docId" : 5332,
+    "title" : "PostgreSQL: Documentation: 19: 66.2. TOAST",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 66.2. TOAST > 66.2. TOAST # > 66.2.1. Out-of-Line, On-Disk TOAST Storage #",
+    "score" : 0.053519835837114664,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-log-statement",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1054437, 1000992, 1052545, 1052547, 1000995, 1058147, 999247, 1059585, 1056442, 999210 ],
+  "scores" : [ 0.07278671965136085, 0.06818181818181818, 0.0670165493895327, 0.06629700443665763, 0.06428571428571428, 0.06233897432103628, 0.05357142857142857, 0.052869763031764945, 0.052208890993867885, 0.05232558139534883 ],
+  "keywordRanks" : [ 4, 6, 11, 3, 10, 7, 24, 19, 20, 26 ],
+  "vectorRanks" : [ 14, null, 8, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I log every SQL statement the server executes?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1054437,
+    "docId" : 4838,
+    "title" : "PostgreSQL: Documentation: 19: 24.3. Log File Maintenance",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.3. Log File Maintenance > 24.3. Log File Maintenance # > Note",
+    "score" : 0.07278671965136085,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000992,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > How SQL statements are invoked > Embedding a statement in an application program",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052545,
+    "docId" : 4594,
+    "title" : "PostgreSQL: Documentation: 19: DECLARE STATEMENT",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DECLARE STATEMENT > DECLARE STATEMENT",
+    "score" : 0.0670165493895327,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052547,
+    "docId" : 4594,
+    "title" : "PostgreSQL: Documentation: 19: DECLARE STATEMENT",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DECLARE STATEMENT > Description",
+    "score" : 0.06629700443665763,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000995,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > How SQL statements are invoked > Static invocation of a select-statement",
+    "score" : 0.06428571428571428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058147,
+    "docId" : 5231,
+    "title" : "PostgreSQL: Documentation: 19: DO",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DO > Compatibility",
+    "score" : 0.06233897432103628,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 999247,
+    "docId" : 107,
+    "title" : "IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support > Chapter 1. PL/SQL support > Control statements (PL/SQL) > Loops (PL/SQL) > CONTINUE statement (PL/SQL)",
+    "score" : 0.05357142857142857,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059585,
+    "docId" : 5390,
+    "title" : "Part I. Tutorial",
+    "product" : "postgresql",
+    "headingPath" : "Part I. Tutorial",
+    "score" : 0.052869763031764945,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056442,
+    "docId" : 5065,
+    "title" : "PostgreSQL: Documentation: 19: 18.3. Starting the Database Server",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 18.3. Starting the Database Server > 18.3. Starting the Database Server #",
+    "score" : 0.052208890993867885,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 999210,
+    "docId" : 107,
+    "title" : "IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support > Chapter 1. PL/SQL support > Basic statements (PL/SQL) > EXECUTE IMMEDIATE statement (PL/SQL)",
+    "score" : 0.05232558139534883,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-isolation-serializable",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1059440, 1059002, 1058699, 1059443, 1055676, 1056112, 1059007, 1057364, 1050877, 1050878 ],
+  "scores" : [ 0.07732467700305198, 0.07632891756527947, 0.07489909059996439, 0.008524123661136319, 0.008790502525546829, 0.009222822321885198, 0.008037030880499956, 0.007121419767531608, 0.007706741940205438, 0.006697525733749965 ],
+  "keywordRanks" : [ 1, 2, 3, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ 9, 8, 11, 6, 4, 1, 10, 19, 13, 24 ],
+  "expandedQuery" : "What is the difference between read committed and serializable isolation?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1059440,
+    "docId" : 5358,
+    "title" : "PostgreSQL: Documentation: 19: 13.2. Transaction Isolation",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.2. Transaction Isolation > 13.2. Transaction Isolation # > 13.2.3. Serializable Isolation Level #",
+    "score" : 0.07732467700305198,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059002,
+    "docId" : 5309,
+    "title" : "PostgreSQL: Documentation: 19: SET TRANSACTION",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SET TRANSACTION > Description",
+    "score" : 0.07632891756527947,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058699,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Description",
+    "score" : 0.07489909059996439,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059443,
+    "docId" : 5358,
+    "title" : "PostgreSQL: Documentation: 19: 13.2. Transaction Isolation",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.2. Transaction Isolation > 13.2. Transaction Isolation # > 13.2.3. Serializable Isolation Level #",
+    "score" : 0.008524123661136319,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055676,
+    "docId" : 4983,
+    "title" : "PostgreSQL: Documentation: 19: F.40. postgres_fdw — access data stored in external PostgreSQL servers",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.40. postgres_fdw — access data stored in external PostgreSQL servers > F.40. postgres_fdw — access data stored in external PostgreSQL servers # > F.40.5. Transaction Management #",
+    "score" : 0.008790502525546829,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056112,
+    "docId" : 5041,
+    "title" : "PostgreSQL: Documentation: 19: 19.11. Client Connection Defaults",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.11. Client Connection Defaults > 19.11.1. Statement Behavior #",
+    "score" : 0.009222822321885198,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059007,
+    "docId" : 5309,
+    "title" : "PostgreSQL: Documentation: 19: SET TRANSACTION",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SET TRANSACTION > Compatibility",
+    "score" : 0.008037030880499956,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057364,
+    "docId" : 5175,
+    "title" : "PostgreSQL: Documentation: 19: BEGIN",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: BEGIN > Synopsis",
+    "score" : 0.007121419767531608,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1050877,
+    "docId" : 4357,
+    "title" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level > 13.4. Data Consistency Checks at the Application Level # > 13.4.1. Enforcing Consistency with Serializable Transactions #",
+    "score" : 0.007706741940205438,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050878,
+    "docId" : 4357,
+    "title" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.4. Data Consistency Checks at the Application Level > 13.4. Data Consistency Checks at the Application Level # > Warning: Serializable Transactions and Data Replication",
+    "score" : 0.006697525733749965,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "pg-create-database-4",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 992832, 1043743, 1054975, 1051282, 1054232, 992821, 997841, 1057552, 998412, 1046268 ],
+  "scores" : [ 0.07173186120178408, 0.04918032786885246, 0.047619047619047616, 0.046875, 0.046153846153846156, 0.00823588036020484, 0.007602351101727544, 0.0064516129032258064, 0.007231504706521322, 0.006349206349206349 ],
+  "keywordRanks" : [ 2, 1, 3, 4, 5, null, null, null, null, null ],
+  "vectorRanks" : [ null, null, null, null, null, 12, 18, 2, 22, 3 ],
+  "expandedQuery" : "How do I create a new database with CREATE DATABASE?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "identifier_absent",
+  "hits" : [ {
+    "chunkId" : 992832,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 4. How to read command syntax help",
+    "score" : 0.07173186120178408,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1043743,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 12. Database management systems on z/OS > 12.9 Application programming for DB2",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1054975,
+    "docId" : 4907,
+    "title" : "PostgreSQL: Documentation: 19: pgbench",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: pgbench > Description",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051282,
+    "docId" : 4399,
+    "title" : "PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines > 5. Bug Reporting Guidelines # > 5.2. What to Report #",
+    "score" : 0.046875,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1054232,
+    "docId" : 4813,
+    "title" : "PostgreSQL: Documentation: 19: 32.23. Example Programs",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 32.23. Example Programs > 32.23. Example Programs #",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 992821,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 3. Command line processor plus (CLPPlus) > Db2 commands supported by CLPPlus > CREATE DATABASE in CLPPlus",
+    "score" : 0.00823588036020484,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997841,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 2. Troubleshooting techniques > Troubleshooting Db2 servers > Troubleshooting global variable problems",
+    "score" : 0.007602351101727544,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1057552,
+    "docId" : 5190,
+    "title" : "PostgreSQL: Documentation: 19: CREATE DATABASE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE DATABASE > CREATE DATABASE",
+    "score" : 0.0064516129032258064,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 998412,
+    "docId" : 106,
+    "title" : "IBM Db2 11.5: Database Security Guide",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 11.5: Database Security Guide > Chapter 1. Db2 security model > Data encryption > Encryption of data at rest > Db2 native encryption > Getting started with Db2 native encryption > Creating an encrypted database",
+    "score" : 0.007231504706521322,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046268,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -736 INVALID OBID obid SPECIFIED",
+    "score" : 0.006349206349206349,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

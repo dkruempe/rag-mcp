@@ -1,0 +1,3386 @@
+[ {
+  "id" : "de-free-pufferpool",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 996726, 996727, 996725, 989336, 995022, 996732, 989348, 989330, 989326, 1003310 ],
+  "scores" : [ 2.4495586380832286, 2.4120234604105573, 2.2788461538461537, 1.8502368647717482, 1.797945205479452, 1.8086584356453674, 1.8464768163563343, 1.600609756097561, 1.5624999999999998, 0.25429040605375985 ],
+  "keywordRanks" : [ 5, 6, 10, 26, 13, 12, 23, 22, 24, null ],
+  "vectorRanks" : [ 1, 2, 5, 21, null, 3, 39, null, null, 10 ],
+  "expandedQuery" : "Pufferpool Db2? buffer pool",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 996726,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Resource utilization > Buffer pool management",
+    "score" : 2.4495586380832286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996727,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Resource utilization > Buffer pool management",
+    "score" : 2.4120234604105573,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996725,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Resource utilization > Buffer pool management",
+    "score" : 2.2788461538461537,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 989336,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_BUFFERPOOL - get buffer pool metrics",
+    "score" : 1.8502368647717482,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995022,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > cf_gbp_sz - Group buffer pool",
+    "score" : 1.797945205479452,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996732,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Resource utilization > Buffer pool management > Management of multiple database buffer pools",
+    "score" : 1.8086584356453674,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 989348,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_BUFFERPOOL - get buffer pool metrics",
+    "score" : 1.8464768163563343,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 989330,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_BUFFERPOOL - get buffer pool metrics",
+    "score" : 1.600609756097561,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 989326,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_BUFFERPOOL - get buffer pool metrics",
+    "score" : 1.5624999999999998,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1003310,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Catalog views > SYSCAT.BUFFERPOOLEXCEPTIONS",
+    "score" : 0.25429040605375985,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-jcl-pgm",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1041689, 1043519, 1045549, 1043524, 1043518, 1041685, 1041687, 1043385, 1041686, 1049112 ],
+  "scores" : [ 1.9583333333333335, 1.858287874701766, 1.693548387096774, 1.6409215403205528, 1.626406141338936, 1.510379635363409, 1.1749488222855429, 1.1492566815001588, 1.0970585290693766, 0.8974358974358974 ],
+  "keywordRanks" : [ 3, 1, 2, 11, 7, 5, 21, 32, 49, 57 ],
+  "vectorRanks" : [ 12, 10, null, 29, 44, 18, null, 4, 25, null ],
+  "expandedQuery" : "rufe Programm JCL program call",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1041689,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.2 JCL streams and jobs",
+    "score" : 1.9583333333333335,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043519,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 9. Using programming languages on z/OS > 9.4 Using COBOL on z/OS > 9.4.2 COBOL relationship between JCL and program files",
+    "score" : 1.858287874701766,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045549,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > Appendix F. Programming examples for binder APIs > Examples of JCL",
+    "score" : 1.693548387096774,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043524,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 9. Using programming languages on z/OS > 9.5 HLL relationship between JCL and program files",
+    "score" : 1.6409215403205528,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043518,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 9. Using programming languages on z/OS > 9.4 Using COBOL on z/OS > 9.4.2 COBOL relationship between JCL and program files",
+    "score" : 1.626406141338936,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041685,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language",
+    "score" : 1.510379635363409,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041687,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.1 JCL introduction",
+    "score" : 1.1749488222855429,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043385,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.7 JCL procedures (PROCs)",
+    "score" : 1.1492566815001588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041686,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.1 JCL introduction",
+    "score" : 1.0970585290693766,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1049112,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 4. Program management > Passing control in a dynamic structure > Passing control with return > Using CALL, BALR, BASR, or BASSM",
+    "score" : 0.8974358974358974,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-chunk",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011926, 1012007, 1012002, 1011911, 1011875, 1011830, 1011912, 1011863, 1011882, 1011870 ],
+  "scores" : [ 0.09784022898776996, 0.09175627240143369, 0.0900297619047619, 0.0876139188069594, 0.0878057685286601, 0.08210267229254571, 0.08142857142857142, 0.07246376811594203, 0.0725732179038497, 0.06756756756756757 ],
+  "keywordRanks" : [ 1, 2, 4, 8, 6, 12, 10, 9, 29, 14 ],
+  "vectorRanks" : [ 3, 30, 24, 11, 23, 19, 40, null, 1, null ],
+  "expandedQuery" : "funktioniert chunk-orientierte Verarbeitung Spring Batch? chunk-oriented processing",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011926,
+    "docId" : 263,
+    "title" : "Chunk-oriented Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Chunk-oriented Processing",
+    "score" : 0.09784022898776996,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012007,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New implementation of the chunk-oriented processing model",
+    "score" : 0.09175627240143369,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012002,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6",
+    "score" : 0.0900297619047619,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.0876139188069594,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.0878057685286601,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011830,
+    "docId" : 248,
+    "title" : "Scaling and Parallel Processing",
+    "product" : "spring-batch",
+    "headingPath" : "Scaling and Parallel Processing > Local Chunking",
+    "score" : 0.08210267229254571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.08142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011863,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.07246376811594203,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011882,
+    "docId" : 254,
+    "title" : "externalizing-execution",
+    "product" : "spring-batch",
+    "headingPath" : "externalizing-execution > Externalizing Batch Process Execution > Remote Chunking",
+    "score" : 0.0725732179038497,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011870,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.06756756756756757,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-tdqueue",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 978898, 982165, 978897, 982167, 980979, 979142, 980985, 980980, 981381, 980983 ],
+  "scores" : [ 2.085207956316264, 1.973930869906187, 1.949605855855856, 1.9313524590163937, 1.5489244584705966, 1.461638076974365, 1.4065419352384565, 1.3582369036672186, 1.3302519233707861, 1.2757008249837165 ],
+  "keywordRanks" : [ 8, 11, 14, 12, 1, 3, 18, 2, 45, 26 ],
+  "vectorRanks" : [ 7, 2, 36, 1, 40, 18, null, null, 4, null ],
+  "expandedQuery" : "definiere transiente Datenqueue CICS? transient data queue data queue defining",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 978898,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Replacing existing transient data queue definitions",
+    "score" : 2.085207956316264,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982165,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > Resource security > Security for transient data > Considerations for defining profiles for transient data queues",
+    "score" : 1.973930869906187,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978897,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Installing transient data queue definitions",
+    "score" : 1.949605855855856,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982167,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > Resource security > Security for transient data > CICS-required transient data queue resource definitions",
+    "score" : 1.9313524590163937,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980979,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > CICS transient data (TD) facility: Performance and tuning",
+    "score" : 1.5489244584705966,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979142,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 13. Setting up and configuring CICS ONC RPC > Defining CICS ONC RPC resources to CICS > Transient data definitions",
+    "score" : 1.461638076974365,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980985,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > CICS transient data (TD) facility: Performance and tuning > Recovery options > Nonrecoverable TD queue",
+    "score" : 1.4065419352384565,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980980,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > CICS transient data (TD) facility: Performance and tuning",
+    "score" : 1.3582369036672186,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981381,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TDQUEUE resources > Using dummy transient data queues",
+    "score" : 1.3302519233707861,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980983,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > CICS transient data (TD) facility: Performance and tuning > Recovery options > Nonrecoverable TD queue",
+    "score" : 1.2757008249837165,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-lock",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1052781, 1052788, 1058696, 1058700, 1014669, 1014673, 1055566, 1055565, 1026746, 1014504 ],
+  "scores" : [ 0.06835403318531114, 0.06725154877909643, 0.06397697667432191, 0.05211995030379974, 0.04477611940298507, 0.04411764705882353, 0.04211713155862606, 0.041695960243039794, 0.041666666666666664, 0.0410958904109589 ],
+  "keywordRanks" : [ 1, 2, 16, 20, 7, 8, 39, 40, 12, 13 ],
+  "vectorRanks" : [ null, null, 1, null, null, null, null, null, null, null ],
+  "expandedQuery" : "sperre Tabelle explizit? explicit table lock",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1052781,
+    "docId" : 4623,
+    "title" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking > 13.3. Explicit Locking # > 13.3.1. Table-Level Locks #",
+    "score" : 0.06835403318531114,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052788,
+    "docId" : 4623,
+    "title" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 13.3. Explicit Locking > 13.3. Explicit Locking # > 13.3.4. Deadlocks #",
+    "score" : 0.06725154877909643,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058696,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > LOCK",
+    "score" : 0.06397697667432191,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058700,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Parameters",
+    "score" : 0.05211995030379974,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014669,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014673,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock > Good to know > Automation: lock the front door every night",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055566,
+    "docId" : 4964,
+    "title" : "PostgreSQL: Documentation: 19: 44.8. Explicit Subtransactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 44.8. Explicit Subtransactions > 44.8. Explicit Subtransactions # > 44.8.1. Subtransaction Context Managers #",
+    "score" : 0.04211713155862606,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055565,
+    "docId" : 4964,
+    "title" : "PostgreSQL: Documentation: 19: 44.8. Explicit Subtransactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 44.8. Explicit Subtransactions > 44.8. Explicit Subtransactions #",
+    "score" : 0.041695960243039794,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1026746,
+    "docId" : 2745,
+    "title" : "lock",
+    "product" : "home-assistant",
+    "headingPath" : "lock > Lock states",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014504,
+    "docId" : 969,
+    "title" : "Lock keys",
+    "product" : "home-assistant",
+    "headingPath" : "Lock keys > Options in the UI",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-cobol-move",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1080843, 1057445, 1056535, 1061733, 991172, 1058454, 1043236, 990036, 1037385, 1059010 ],
+  "scores" : [ 0.04918032786885246, 0.006557377049180328, 0.006349206349206349, 0.00625, 0.0058823529411764705, 0.005970149253731343, 0.005405405405405406, 0.006060606060606061, 0.004597701149425287, 0.0049382716049382715 ],
+  "keywordRanks" : [ 1, null, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ null, 1, 3, 4, 8, 7, 14, 6, 27, 21 ],
+  "expandedQuery" : "kopiere Datenelement anderes?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "no_match",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1080843,
+    "docId" : 6354,
+    "title" : "Project Team",
+    "product" : "maven",
+    "headingPath" : "Project Team > Members",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1057445,
+    "docId" : 5184,
+    "title" : "PostgreSQL: Documentation: 19: COPY",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: COPY > COPY",
+    "score" : 0.006557377049180328,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056535,
+    "docId" : 5078,
+    "title" : "PostgreSQL: Documentation: 19: SPI_copytuple",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SPI_copytuple > Arguments",
+    "score" : 0.006349206349206349,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061733,
+    "docId" : 5681,
+    "title" : "Daemon proxy configuration | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Daemon proxy configuration | Docker Docs > Environment variables > systemd unit file",
+    "score" : 0.00625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 991172,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 4. Snapshot routines and views > SNAP_GET_DYN_SQL - dynsql snapshot",
+    "score" : 0.0058823529411764705,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058454,
+    "docId" : 5265,
+    "title" : "PostgreSQL: Documentation: 19: DROP TRANSFORM",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DROP TRANSFORM > DROP TRANSFORM",
+    "score" : 0.005970149253731343,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043236,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 4. TSO/E, ISPF, and UNIX: Interactive facilities of z/OS > 4.3 ISPF overview",
+    "score" : 0.005405405405405406,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 990036,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Monitor procedures and functions > MON_GET_ROUTINE - get aggregated routine execution metrics",
+    "score" : 0.006060606060606061,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1037385,
+    "docId" : 4012,
+    "title" : "FAQ",
+    "product" : "home-assistant",
+    "headingPath" : "FAQ > {{ category }} > {{ entry.title }}",
+    "score" : 0.004597701149425287,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059010,
+    "docId" : 5310,
+    "title" : "PostgreSQL: Documentation: 19: SET",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SET > SET",
+    "score" : 0.0049382716049382715,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-profiles",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084120, 1084118, 1081001, 1014020, 1080982, 1014021, 1084775, 1017007, 1081351, 1061441 ],
+  "scores" : [ 0.08360655737704918, 0.08038379530916843, 0.04841872232764074, 0.04838709677419355, 0.048917748917748916, 0.046875, 0.04550743374272786, 0.03571428571428571, 0.034287383177570095, 0.031914893617021274 ],
+  "keywordRanks" : [ 1, 3, 8, 2, 10, 4, 59, 24, 47, 34 ],
+  "vectorRanks" : [ 1, 7, 33, null, 6, null, 18, null, 4, null ],
+  "expandedQuery" : "setze aktive Profile programmatisch? programmatically profiles active",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084120,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Programmatically Setting Profiles",
+    "score" : 0.08360655737704918,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084118,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Adding Active Profiles",
+    "score" : 0.08038379530916843,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081001,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > Profile Order",
+    "score" : 0.04841872232764074,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014020,
+    "docId" : 850,
+    "title" : "Set active climate profile",
+    "product" : "home-assistant",
+    "headingPath" : "Set active climate profile",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1080982,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > How can a profile be triggered? How does this vary according to the type of profile being used? > Explicit profile activation",
+    "score" : 0.048917748917748916,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014021,
+    "docId" : 850,
+    "title" : "Set active climate profile",
+    "product" : "home-assistant",
+    "headingPath" : "Set active climate profile > Options in the UI",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084775,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Set the Active Spring Profiles",
+    "score" : 0.04550743374272786,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017007,
+    "docId" : 1494,
+    "title" : "Activate profile for duration",
+    "product" : "home-assistant",
+    "headingPath" : "Activate profile for duration > Options in YAML",
+    "score" : 0.03571428571428571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081351,
+    "docId" : 6638,
+    "title" : "Settings Reference",
+    "product" : "maven",
+    "headingPath" : "Settings Reference > Active Profiles",
+    "score" : 0.034287383177570095,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061441,
+    "docId" : 5645,
+    "title" : "Using profiles with Compose | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Using profiles with Compose | Docker Docs > Assigning profiles to services",
+    "score" : 0.031914893617021274,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-hadr",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 995840, 995841, 995980, 995872, 995113, 995098, 995115, 993735, 995105, 993728 ],
+  "scores" : [ 2.0856267196887877, 1.9811722129504794, 1.8409235455782735, 1.7971189636028582, 0.9504944567487777, 0.8898305084745762, 0.8291369572731019, 0.7601386180086398, 0.7343039262097357, 0.6415382642222858 ],
+  "keywordRanks" : [ 1, 5, 11, 2, 56, 58, 38, 45, 32, 44 ],
+  "vectorRanks" : [ 9, 8, 10, null, 5, null, null, 47, 32, null ],
+  "expandedQuery" : "lese HADR-Standby-Datenbank? database",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 995840,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Administering and maintaining a highly available solution > Synchronizing the primary and standby databases > Determining the HADR standby database state",
+    "score" : 2.0856267196887877,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995841,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Administering and maintaining a highly available solution > Synchronizing the primary and standby databases > Determining the HADR standby database state",
+    "score" : 1.9811722129504794,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995980,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Administering and maintaining a highly available solution > HADR reads on standby feature > Data concurrency on an active standby > Replay-only window on the HADR standby database",
+    "score" : 1.8409235455782735,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995872,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Administering and maintaining a highly available solution > HADR multiple standby databases > Database configuration for multiple HADR standby databases",
+    "score" : 1.7971189636028582,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995113,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > hadr_target_list - HADR target list",
+    "score" : 0.9504944567487777,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995098,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > hadr_peer_window - HADR peer window",
+    "score" : 0.8898305084745762,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995115,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > hadr_target_list - HADR target list",
+    "score" : 0.8291369572731019,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993735,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > TAKEOVER HADR",
+    "score" : 0.7601386180086398,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995105,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > hadr_spool_limit - HADR log spool limit",
+    "score" : 0.7343039262097357,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993728,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > TAKEOVER HADR",
+    "score" : 0.6415382642222858,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-sortheap",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1069042, 1069054, 1015683, 1069739, 1071354, 1056510, 1071353, 1069843, 1069235, 996688 ],
+  "scores" : [ 0.07377049180327869, 0.07142857142857142, 0.04838709677419355, 0.047872340425531915, 0.046875, 0.046153846153846156, 0.04639175257731959, 0.04455445544554455, 0.043689320388349516, 0.042672310219648374 ],
+  "keywordRanks" : [ 1, 3, 2, 34, 36, 5, 37, 41, 43, 38 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "erhöhe Speicher Sortierbereich? memory",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1069042,
+    "docId" : 6747,
+    "title" : "Swap memory management",
+    "product" : "kubernetes",
+    "headingPath" : "Swap memory management",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069054,
+    "docId" : 6747,
+    "title" : "Swap memory management",
+    "product" : "kubernetes",
+    "headingPath" : "Swap memory management > How does it work? > Memory-backed volumes",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015683,
+    "docId" : 1200,
+    "title" : "Create memory profile",
+    "product" : "home-assistant",
+    "headingPath" : "Create memory profile",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069739,
+    "docId" : 6799,
+    "title" : "Resource managers",
+    "product" : "kubernetes",
+    "headingPath" : "Resource managers > Memory manager > Policies for assigning memory to Pods",
+    "score" : 0.047872340425531915,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1071354,
+    "docId" : 6898,
+    "title" : "Pod Quality of Service Classes",
+    "product" : "kubernetes",
+    "headingPath" : "Pod Quality of Service Classes > Memory QoS with cgroup v2 > Configuring memory reservation",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056510,
+    "docId" : 5074,
+    "title" : "PostgreSQL: Documentation: 19: 45.3. Memory Management",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 45.3. Memory Management > 45.3. Memory Management #",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1071353,
+    "docId" : 6898,
+    "title" : "Pod Quality of Service Classes",
+    "product" : "kubernetes",
+    "headingPath" : "Pod Quality of Service Classes > Memory QoS with cgroup v2 > Memory throttling",
+    "score" : 0.04639175257731959,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069843,
+    "docId" : 6806,
+    "title" : "Node-pressure Eviction",
+    "product" : "kubernetes",
+    "headingPath" : "Node-pressure Eviction > Known issues > active_file memory is not considered as available memory",
+    "score" : 0.04455445544554455,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069235,
+    "docId" : 6756,
+    "title" : "Resource Management for Windows nodes",
+    "product" : "kubernetes",
+    "headingPath" : "Resource Management for Windows nodes > Memory management",
+    "score" : 0.043689320388349516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996688,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Resource utilization > Memory allocation > Memory sets overview",
+    "score" : 0.042672310219648374,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-explain",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1056255, 1054935, 1055829, 1055830, 1056245, 1053553, 1055825, 1054333, 1059947, 1016392 ],
+  "scores" : [ 0.06185250815719754, 0.06095609499549902, 0.06008529363842047, 0.0584162577040199, 0.0560796073958591, 0.053240133603663704, 0.05192556240357324, 0.050071078032017054, 0.04948200652575803, 0.04918032786885246 ],
+  "keywordRanks" : [ 8, 9, 10, 12, 15, 19, 21, 24, 25, 1 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "lese Ausführungsplan Abfrage? query",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1056255,
+    "docId" : 5051,
+    "title" : "PostgreSQL: Documentation: 19: 19.7. Query Planning",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.7. Query Planning > 19.7.3. Genetic Query Optimizer #",
+    "score" : 0.06185250815719754,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1054935,
+    "docId" : 4900,
+    "title" : "PostgreSQL: Documentation: 19: Chapter 15. Parallel Query",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: Chapter 15. Parallel Query > Chapter 15. Parallel Query",
+    "score" : 0.06095609499549902,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055829,
+    "docId" : 5009,
+    "title" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree > 39.1. The Query Tree #",
+    "score" : 0.06008529363842047,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055830,
+    "docId" : 5009,
+    "title" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree > 39.1. The Query Tree #",
+    "score" : 0.0584162577040199,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056245,
+    "docId" : 5051,
+    "title" : "PostgreSQL: Documentation: 19: 19.7. Query Planning",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.7. Query Planning > 19.7.1. Planner Method Configuration #",
+    "score" : 0.0560796073958591,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1053553,
+    "docId" : 4693,
+    "title" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.1. How Parallel Query Works > 15.1. How Parallel Query Works #",
+    "score" : 0.053240133603663704,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055825,
+    "docId" : 5008,
+    "title" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 51.1. The Path of a Query > 51.1. The Path of a Query #",
+    "score" : 0.05192556240357324,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1054333,
+    "docId" : 4824,
+    "title" : "PostgreSQL: Documentation: 19: 32.6. Retrieving Query Results in Chunks",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 32.6. Retrieving Query Results in Chunks > 32.6. Retrieving Query Results in Chunks #",
+    "score" : 0.050071078032017054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059947,
+    "docId" : 5456,
+    "title" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used?",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 15.2. When Can Parallel Query Be Used? > 15.2. When Can Parallel Query Be Used? #",
+    "score" : 0.04948200652575803,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1016392,
+    "docId" : 1356,
+    "title" : "Query",
+    "product" : "home-assistant",
+    "headingPath" : "Query",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-restore",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1021372, 1012736, 1012733, 1021368, 1013786, 1013795, 1012745, 1037498, 1013787, 1012747 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.046875, 0.039473684210526314, 0.038461538461538464, 0.03529411764705882, 0.03571428571428571, 0.0375, 0.03488372093023256 ],
+  "keywordRanks" : [ 1, 2, 3, 4, 16, 18, 25, 24, 20, 26 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "stelle Datenbank Sicherung wieder database backup",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1021372,
+    "docId" : 2080,
+    "title" : "backup",
+    "product" : "home-assistant",
+    "headingPath" : "backup > Sensors > Backup Manager state",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012736,
+    "docId" : 575,
+    "title" : "Create backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create backup > Good to know",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1012733,
+    "docId" : 575,
+    "title" : "Create backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create backup",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1021368,
+    "docId" : 2080,
+    "title" : "backup",
+    "product" : "home-assistant",
+    "headingPath" : "backup > Restoring a backup",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013786,
+    "docId" : 795,
+    "title" : "Create a full backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create a full backup > Options in the UI",
+    "score" : 0.039473684210526314,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013795,
+    "docId" : 796,
+    "title" : "Create a partial backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create a partial backup > Options in the UI",
+    "score" : 0.038461538461538464,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012745,
+    "docId" : 576,
+    "title" : "Create automatic backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create automatic backup > Good to know > Automation: an extra backup every night",
+    "score" : 0.03529411764705882,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1037498,
+    "docId" : 4040,
+    "title" : "Backup emergency kit",
+    "product" : "home-assistant",
+    "headingPath" : "Backup emergency kit",
+    "score" : 0.03571428571428571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013787,
+    "docId" : 795,
+    "title" : "Create a full backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create a full backup > Options in YAML",
+    "score" : 0.0375,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012747,
+    "docId" : 576,
+    "title" : "Create automatic backup",
+    "product" : "home-assistant",
+    "headingPath" : "Create automatic backup > Good to know > Automation: a fresh backup before a Home Assistant update",
+    "score" : 0.03488372093023256,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 976603, 975507, 975486, 979505, 977694, 975482, 978291, 979423, 982129, 978153 ],
+  "scores" : [ 1.7121447593067307, 1.3532218262104314, 1.3000709846497076, 1.2352941176470589, 1.2093747380400477, 1.1513377926421404, 1.1155927201180522, 0.8900335384280638, 0.8711200525607077, 0.8450345520042037 ],
+  "keywordRanks" : [ 1, 4, 13, 25, 12, 32, 35, 29, 37, 31 ],
+  "vectorRanks" : [ 42, 1, 10, null, null, 44, 47, null, null, null ],
+  "expandedQuery" : "übergebe Daten zwischen CICS-Programmen? passing data",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 976603,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Program design > Mechanisms for passing data between transactions",
+    "score" : 1.7121447593067307,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975507,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Passing data to other programs",
+    "score" : 1.3532218262104314,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975486,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Data conversion > Data conversion with channels",
+    "score" : 1.3000709846497076,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979505,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Asynchronous processing > Asynchronous processing using START and RETRIEVE commands > Passing information with the START command",
+    "score" : 1.2352941176470589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977694,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 3. CICS data > 3.7 Transient data > 3.7.3 Why implement transient data capabilities",
+    "score" : 1.2093747380400477,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975482,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Data conversion",
+    "score" : 1.1513377926421404,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978291,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > CICS data tables",
+    "score" : 1.1155927201180522,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979423,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Transaction tracking > Association data > Origin data characteristics",
+    "score" : 0.8900335384280638,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982129,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > Verifying CICS users > Obtaining CICS-related data for a user > Obtaining CICS-related data at signon > Example of defining terminal users and user groups to RACF",
+    "score" : 0.8711200525607077,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978153,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Setting up CICS data sets",
+    "score" : 0.8450345520042037,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-cics-file",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 978282, 978281, 978279, 978263, 979864, 979865, 981160, 976956, 981159, 982408 ],
+  "scores" : [ 2.2153846153846155, 1.8640713432848954, 1.6608965290892679, 1.4519186043518884, 1.2000000000000002, 1.142857142857143, 0.8898305084745762, 0.28378378378378377, 0.29166666666666663, 0.16822429906542055 ],
+  "keywordRanks" : [ 5, 9, 14, 11, 40, 45, 58, null, null, null ],
+  "vectorRanks" : [ 5, 8, 39, null, null, null, null, 14, 12, 47 ],
+  "expandedQuery" : "definiere Datei CICS? defining file",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 978282,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS > Using the DSNAME and DISP file resource definition parameters",
+    "score" : 2.2153846153846155,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978281,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS",
+    "score" : 1.8640713432848954,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978279,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS",
+    "score" : 1.6608965290892679,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978263,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files",
+    "score" : 1.4519186043518884,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979864,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 2. Configuring CICS interconnectivity > Defining intercommunication resources > Defining remote resources > Defining remote resources for function shipping > Defining remote files",
+    "score" : 1.2000000000000002,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979865,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 2. Configuring CICS interconnectivity > Defining intercommunication resources > Defining remote resources > Defining remote resources for function shipping > Defining remote files",
+    "score" : 1.142857142857143,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981160,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources > FILE attributes",
+    "score" : 0.8898305084745762,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976956,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 15. Deploying applications > Installing map sets and partition sets > Defining programs, map sets, and partition sets to CICS",
+    "score" : 0.28378378378378377,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981159,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources > FILE attributes",
+    "score" : 0.29166666666666663,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982408,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 5. Security for CICSPlex SM > Implementing CICSPlex SM security > Setting up CICSPlex SM Web User Interface security",
+    "score" : 0.16822429906542055,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-isc",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975199, 978465, 975193, 975219, 978151, 975217, 978039, 978432, 979398, 979454 ],
+  "scores" : [ 1.3528288145085303, 1.210389674033879, 1.2065770507778786, 1.0382089375065957, 1.0227272727272727, 0.9924056020283636, 0.837126891012052, 0.8043400432083604, 0.27531755087690146, 0.2647058823529412 ],
+  "keywordRanks" : [ 6, 9, 14, 5, 28, 8, 34, 17, null, null ],
+  "vectorRanks" : [ null, null, null, null, null, null, 3, null, 4, 8 ],
+  "expandedQuery" : "funktioniert Kommunikation zwischen zwei CICS-Regionen?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 975199,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 1. CICS applications > Transactions in CICS",
+    "score" : 1.3528288145085303,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978465,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Starting CICS regions",
+    "score" : 1.210389674033879,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975193,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 1. CICS applications > Transactions in CICS",
+    "score" : 1.2065770507778786,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975219,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 1. CICS applications > CICS programming roadmap",
+    "score" : 1.0382089375065957,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978151,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region",
+    "score" : 1.0227272727272727,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975217,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 1. CICS applications > CICS programming roadmap",
+    "score" : 0.9924056020283636,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978039,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 1. CICS topology > What is a single CICS region?",
+    "score" : 0.837126891012052,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978432,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > CICS startup",
+    "score" : 0.8043400432083604,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979398,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Intercommunication methods > Multiregion operation",
+    "score" : 0.27531755087690146,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979454,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Multiregion operation",
+    "score" : 0.2647058823529412,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-racf",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981951, 981950, 977614, 1043966, 978540, 979462 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.005405405405405406, 0.005063291139240506, 0.005128205128205128, 0.0037735849056603774 ],
+  "keywordRanks" : [ 1, 2, null, null, null, null ],
+  "vectorRanks" : [ null, null, 14, 19, 18, 46 ],
+  "expandedQuery" : "sichere CICS-Ressourcen RACF?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 981951,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 1. Introduction to CICS security with RACF > RACF facilities > RACF user profiles > The RACF segment",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981950,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 1. Introduction to CICS security with RACF > RACF facilities > RACF user profiles",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977614,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.7 CICS security > 2.7.1 CICS Security concepts using RACF",
+    "score" : 0.005405405405405406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043966,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 18. Security on z/OS > 18.5 Security administration > 18.5.2 RACF with middleware",
+    "score" : 0.005063291139240506,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978540,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS data sharing servers > Setting up and running a coupling facility data table server > Defining and starting a coupling facility data table server region > Coupling facility data table server parameters > Security parameters",
+    "score" : 0.005128205128205128,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979462,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Multiregion operation > Cross-system multiregion operation (XCF/MRO)",
+    "score" : 0.0037735849056603774,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-cics-perf",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 982005, 982012, 978151, 978463, 980569, 978040, 982017, 978427, 980570, 982049 ],
+  "scores" : [ 1.7929706307173807, 1.6858668320323194, 1.4947818466555722, 1.4225338523032114, 1.387313516109484, 1.3497879438335667, 1.339943372466915, 1.141304347826087, 1.095379697762652, 1.0007015249577713 ],
+  "keywordRanks" : [ 7, 4, 6, 1, 11, 13, 5, 32, 56, 9 ],
+  "vectorRanks" : [ 33, 50, null, null, null, null, null, null, 20, null ],
+  "expandedQuery" : "verbessere Leistung CICS-Region? performance",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 982005,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > CICS system resource security > Specifying the CICS region userid",
+    "score" : 1.7929706307173807,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982012,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > CICS system resource security > Defining user profiles for CICS region user IDs",
+    "score" : 1.6858668320323194,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978151,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region",
+    "score" : 1.4947818466555722,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978463,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Preparing your CICS region for debugging",
+    "score" : 1.4225338523032114,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980569,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > Virtual and real storage: performance and tuning > CICS virtual storage > CICS region size",
+    "score" : 1.387313516109484,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978040,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 1. CICS topology > The roles of a CICS region in a CICSplex",
+    "score" : 1.3497879438335667,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982017,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > CICS system resource security > Defining user profiles for CICS region user IDs > Authorities required for CICS region user IDs > Authorizing internal resources",
+    "score" : 1.339943372466915,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978427,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Specifying feature toggles",
+    "score" : 1.141304347826087,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980570,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 2. Improving the performance of a CICS system > Virtual and real storage: performance and tuning > CICS virtual storage > CICS region size",
+    "score" : 1.095379697762652,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982049,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > CICS system resource security > Authorizing the CICS region userid as a surrogate user",
+    "score" : 1.0007015249577713,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-perform-varying",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983937, 983939, 983942, 983944, 984889, 984835, 984887, 984825 ],
+  "scores" : [ 1.62855747765323, 1.5671641791044773, 1.5412004159264978, 1.4460884703530554, 1.1440717251428831, 1.0979260215509643, 1.0223784014195008, 0.7231747865152529 ],
+  "keywordRanks" : [ 4, 7, 5, 9, 21, 30, 17, 37 ],
+  "vectorRanks" : [ 12, null, 13, 28, 2, 25, 22, 32 ],
+  "expandedQuery" : "durchlaufe Tabelle PERFORM VARYING? table",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 983937,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > PERFORM statement > PERFORM with VARYING phrase",
+    "score" : 1.62855747765323,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983939,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > PERFORM statement > PERFORM with VARYING phrase > Varying identifiers",
+    "score" : 1.5671641791044773,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983942,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > PERFORM statement > PERFORM with VARYING phrase > Varying identifiers > Varying three identifiers",
+    "score" : 1.5412004159264978,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983944,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > PERFORM statement > PERFORM with VARYING phrase > Varying identifiers > Varying phrase rules",
+    "score" : 1.4460884703530554,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984889,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Repeating program actions > Looping through a table",
+    "score" : 1.1440717251428831,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984835,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 4. Handling tables > Putting values into a table > Assigning values when you define a table (VALUE) > Initializing all occurrences of a given table element",
+    "score" : 1.0979260215509643,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984887,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Repeating program actions > Choosing inline or out-of-line PERFORM > Example: inline PERFORM statement",
+    "score" : 1.0223784014195008,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984825,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 4. Handling tables > Referring to an item in a table > Indexing",
+    "score" : 0.7231747865152529,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-inspect",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1064279, 1060963, 1064284, 1060507, 1060962, 1064283, 1064149, 1061771, 1061424, 1061165 ],
+  "scores" : [ 0.03425058548009367, 0.033479960899315736, 0.02459016393442623, 0.023809523809523808, 0.024193548387096774, 0.0234375, 0.022388059701492536, 0.022058823529411766, 0.021739130434782608, 0.02112676056338028 ],
+  "keywordRanks" : [ 24, 6, 1, 3, 2, 4, 7, 8, 9, 11 ],
+  "vectorRanks" : [ 1, 33, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "prüfe Inhalt Feldes INSPECT? check",
+  "effectiveProduct" : "docker",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1064279,
+    "docId" : 5818,
+    "title" : "Deploy a service to the swarm | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Deploy a service to the swarm | Docker Docs > Next steps",
+    "score" : 0.03425058548009367,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1060963,
+    "docId" : 5602,
+    "title" : "Annotations | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Annotations | Docker Docs > Inspect annotations",
+    "score" : 0.033479960899315736,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1064284,
+    "docId" : 5820,
+    "title" : "Inspect a service on the swarm | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Inspect a service on the swarm | Docker Docs",
+    "score" : 0.02459016393442623,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1060507,
+    "docId" : 5543,
+    "title" : "Manage builders | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Manage builders | Docker Docs > Inspect a builder",
+    "score" : 0.023809523809523808,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1060962,
+    "docId" : 5602,
+    "title" : "Annotations | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Annotations | Docker Docs > Inspect annotations",
+    "score" : 0.024193548387096774,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1064283,
+    "docId" : 5820,
+    "title" : "Inspect a service on the swarm | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Inspect a service on the swarm | Docker Docs",
+    "score" : 0.0234375,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1064149,
+    "docId" : 5807,
+    "title" : "Manage nodes in a swarm | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Manage nodes in a swarm | Docker Docs > Inspect an individual node",
+    "score" : 0.022388059701492536,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061771,
+    "docId" : 5685,
+    "title" : "Deprecated Docker Engine features | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Deprecated Docker Engine features | Docker Docs > Deprecated engine features > Empty/nil fields in image Config from inspect API",
+    "score" : 0.022058823529411766,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061424,
+    "docId" : 5642,
+    "title" : "Networking in Compose | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Networking in Compose | Docker Docs > Debugging > Verify network membership",
+    "score" : 0.021739130434782608,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061165,
+    "docId" : 5615,
+    "title" : "Using build policies | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Using build policies | Docker Docs > Prerequisites",
+    "score" : 0.02112676056338028,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-copy",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1070589, 1046897, 987441, 1069952, 1063854, 975270, 982493, 999341, 992894, 1046488 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.047619047619047616, 0.046875, 0.046153846153846156, 0.045454545454545456, 0.04477611940298507, 0.04411764705882353, 0.043478260869565216, 0.041666666666666664 ],
+  "keywordRanks" : [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 12 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "binde kopierte Datenstruktur",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "no_match",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1070589,
+    "docId" : 6855,
+    "title" : "Persistent Volumes",
+    "product" : "kubernetes",
+    "headingPath" : "Persistent Volumes > Raw Block Volume Support > Binding Block Volumes",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046897,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -30051 BIND PROCESS WITH SPECIFIED PACKAGE NAME",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 987441,
+    "docId" : 100,
+    "title" : "IBM Db2 V11.5: APIs",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: APIs > Chapter 5. Administrative APIs > sqlabndx - Bind application program to create a package",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069952,
+    "docId" : 6814,
+    "title" : "Scheduling Framework",
+    "product" : "kubernetes",
+    "headingPath" : "Scheduling Framework > Interfaces > Bind",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1063854,
+    "docId" : 5784,
+    "title" : "Bind mounts | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Bind mounts | Docker Docs > Syntax > Options for --volume",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975270,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 3. Cloud-enabling CICS Transaction Server for z/OS > How it works: applications > Application binding",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982493,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Overview of intercommunication security > Summary of intercommunication security levels",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 999341,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Language elements > Identifiers",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 992894,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > BIND",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046488,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -4751 bind-type FOR PACKAGE = package-name FAILED BECAUSE OF THE USE OF keyword. ONE OR MORE STATEMENTS WERE NOT SUCCESSFULLY PROCESSED.",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-file-error",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 985096, 985211, 985270, 985269, 984342, 983356, 983417, 983691 ],
+  "scores" : [ 1.8155421462729866, 1.75838446536823, 1.5916692850524896, 1.5244860600518986, 1.4999999999999998, 1.1545630490214769, 0.8496931375133847, 0.7830826268550931 ],
+  "keywordRanks" : [ 9, 20, 7, 23, 10, 16, 30, 21 ],
+  "vectorRanks" : [ 4, 1, null, 29, null, null, null, null ],
+  "expandedQuery" : "behandle Dateifehler COBOL? file error",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 985096,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 9. Processing QSAM files > Handling errors in QSAM files",
+    "score" : 1.8155421462729866,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985211,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 11. Processing line-sequential files > Handling errors in line-sequential files",
+    "score" : 1.75838446536823,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985270,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Using file status keys",
+    "score" : 1.5916692850524896,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985269,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Using file status keys",
+    "score" : 1.5244860600518986,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984342,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 8. Compiler-directing statements and compiler directives > Chapter 113. Compiler-directing statements > USE statement > EXCEPTION/ERROR declarative",
+    "score" : 1.4999999999999998,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983356,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 4. ENVIRONMENT DIVISION > Chapter 23. Input-Output section > FILE STATUS clause",
+    "score" : 1.1545630490214769,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983417,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 5. DATA DIVISION > Chapter 25. DATA DIVISION--file description entries > EXTERNAL clause",
+    "score" : 0.8496931375133847,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983691,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 27. Procedure division structure > Statement operations > SIZE ERROR phrases",
+    "score" : 0.7830826268550931,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-call-sub",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 985999, 986010, 983744, 986009, 986001, 983745, 983747, 983746 ],
+  "scores" : [ 2.310483870967742, 1.6739779649308153, 1.487179487179487, 1.3990881307765815, 1.3810829106601001, 1.202807740363957, 0.9765369773251927, 0.8358494466935972 ],
+  "keywordRanks" : [ 2, 11, 31, 4, 26, 22, 41, 58 ],
+  "vectorRanks" : [ 4, 13, 3, null, 39, null, null, null ],
+  "expandedQuery" : "rufe COBOL-Unterprogramm subprogram calling",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 985999,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 4. Structuring complex applications > Chapter 28. Using subprograms > Main programs, subprograms, and calls",
+    "score" : 2.310483870967742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986010,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 4. Structuring complex applications > Chapter 28. Using subprograms > Transferring control to another program > Making dynamic calls > When to use a dynamic call with subprograms",
+    "score" : 1.6739779649308153,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983744,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > CALL statement",
+    "score" : 1.487179487179487,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986009,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 4. Structuring complex applications > Chapter 28. Using subprograms > Transferring control to another program > Making dynamic calls > Canceling a subprogram",
+    "score" : 1.3990881307765815,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986001,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 4. Structuring complex applications > Chapter 28. Using subprograms > Ending and reentering main programs or subprograms",
+    "score" : 1.3810829106601001,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983745,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > CALL statement > Calling static Java methods from COBOL",
+    "score" : 1.202807740363957,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983747,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > CALL statement > Calling static Java methods from COBOL",
+    "score" : 0.9765369773251927,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983746,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > CALL statement > Calling static Java methods from COBOL",
+    "score" : 0.8358494466935972,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-iebgener",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1044048, 1044049, 1050005, 1049919, 979325, 979308, 1046262, 976917, 1045518, 1038657 ],
+  "scores" : [ 0.07377049180327869, 0.07258064516129031, 0.0703125, 0.06818181818181818, 0.05314433075398298, 0.05112619161142667, 0.047619047619047616, 0.04808296592027031, 0.045454545454545456, 0.04411764705882353 ],
+  "keywordRanks" : [ 1, 2, 4, 6, 16, 19, 3, 24, 39, 8 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "kopiere Dataset IEBGENER?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1044048,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Appendix C. Utility programs > Basic utilities > IEBGENER",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044049,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Appendix C. Utility programs > Basic utilities > IEBGENER",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050005,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 25. Setting up and using an internal reader > Closing the internal reader data set",
+    "score" : 0.0703125,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1049919,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 22. Translating messages > Creating install message files > Message text in a skeleton",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 979325,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 17. Migrating CICS to a Parallel Sysplex > Parallel Sysplex principles",
+    "score" : 0.05314433075398298,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979308,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 15. Configuring REXX > Security > Security definitions",
+    "score" : 0.05112619161142667,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046262,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -731 USER-DEFINED DATASET dsname MUST BE DEFINED WITH SHAREOPTIONS(1,3)",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976917,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 15. Deploying applications > Installing application programs > Including the CICS-supplied interface modules",
+    "score" : 0.04808296592027031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045518,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > Appendix F. Programming examples for binder APIs > Examples for binder regular API",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1038657,
+    "docId" : 4122,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide > Chapter 7. Programs on z/OS > Assembling your program on z/OS > Invoking the assembler on TSO",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-disp",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1043373, 1043375, 985327, 986434, 978441, 1066660, 978282, 1066650, 1038670, 1042831 ],
+  "scores" : [ 0.0813570909476402, 0.08057318733090094, 0.06458885941644563, 0.06338028169014084, 0.046875, 0.045454545454545456, 0.046153846153846156, 0.04477611940298507, 0.044024330100279466, 0.0418818996508477 ],
+  "keywordRanks" : [ 1, 2, 18, 11, 4, 6, 5, 7, 17, 46 ],
+  "vectorRanks" : [ 9, 6, 27, null, null, null, null, null, 19, null ],
+  "expandedQuery" : "bedeutet Parameter DISP DD-Statement?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1043373,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.2 JOB, EXEC, and DD parameters > 6.2.3 DD parameters",
+    "score" : 0.0813570909476402,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043375,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.3 Data set disposition and the DISP parameter",
+    "score" : 0.08057318733090094,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985327,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 14. Compiling under z/OS > Defining compiler input and output > Creating object code (SYSLIN or SYSPUNCH)",
+    "score" : 0.06458885941644563,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986434,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 8. Specialized processing > Chapter 47. Interrupts and checkpoint/restart > Restarting programs > Example: resubmitting a job for a checkpoint restart",
+    "score" : 0.06338028169014084,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978441,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > CICS startup > Using the sample startup job stream > A sample CICS startup job",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066660,
+    "docId" : 6168,
+    "title" : "Parameter Resolution",
+    "product" : "junit",
+    "headingPath" : "Parameter Resolution > Parameter Conflicts",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978282,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS > Using the DSNAME and DISP file resource definition parameters",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066650,
+    "docId" : 6168,
+    "title" : "Parameter Resolution",
+    "product" : "junit",
+    "headingPath" : "Parameter Resolution",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1038670,
+    "docId" : 4122,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide > Chapter 7. Programs on z/OS > Assembling your program on z/OS > Input and output data sets > Specifying the source data set: SYSIN",
+    "score" : 0.044024330100279466,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042831,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 15. z/OS UNIX shell and programming tools > 15.16 BPXBATCH summary",
+    "score" : 0.0418818996508477,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-catalog",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1043230, 1049919, 985477, 1049917, 985522, 1046262, 1045518, 1038657, 1043326, 1042492 ],
+  "scores" : [ 0.07002380380649724, 0.06891231485718775, 0.06818181818181818, 0.0678355599375442, 0.06521739130434782, 0.04918032786885246, 0.04668253587099816, 0.046153846153846156, 0.04569974564213504, 0.04475748284538999 ],
+  "keywordRanks" : [ 2, 3, 6, 4, 9, 1, 33, 5, 35, 37 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "katalogisiere Dataset?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1043230,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 4. TSO/E, ISPF, and UNIX: Interactive facilities of z/OS > 4.2 Time Sharing Option/Extensions overview > 4.2.2 Using TSO commands in native mode",
+    "score" : 0.07002380380649724,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1049919,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 22. Translating messages > Creating install message files > Message text in a skeleton",
+    "score" : 0.06891231485718775,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 985477,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 18. Compiling, binding, and running COBOL AMODE 64 applications > Compiling and binding AMODE 64 programs under z/OS UNIX",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1049917,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 22. Translating messages > Creating install message files > Message skeleton format",
+    "score" : 0.0678355599375442,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985522,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 19. COBOL compiler and runtime options > COBOL compiler options > COPYLOC",
+    "score" : 0.06521739130434782,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046262,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -731 USER-DEFINED DATASET dsname MUST BE DEFINED WITH SHAREOPTIONS(1,3)",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045518,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > Appendix F. Programming examples for binder APIs > Examples for binder regular API",
+    "score" : 0.04668253587099816,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1038657,
+    "docId" : 4122,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide > Chapter 7. Programs on z/OS > Assembling your program on z/OS > Invoking the assembler on TSO",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043326,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 5. Working with data sets > 5.9 Types of data sets > 5.9.4 When a data set runs out of space",
+    "score" : 0.04569974564213504,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042492,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 9. Managing file systems > 9.52 Messages for the restart of ZFS",
+    "score" : 0.04475748284538999,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-job",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1050002, 1050003, 1041690, 1044271, 1043442, 1044264, 1041942, 1043424, 1041812, 1048976 ],
+  "scores" : [ 1.8181818181818183, 1.791044776119403, 1.7763975155279503, 1.3238081980172103, 1.3366443604632783, 1.2962962962962963, 1.1199822069947265, 1.1252323592414315, 1.0812012097329506, 1.189233565163373 ],
+  "keywordRanks" : [ 6, 7, 24, 9, 3, 21, 10, 2, 16, 14 ],
+  "vectorRanks" : [ null, null, 9, null, null, null, null, null, 38, null ],
+  "expandedQuery" : "läuft Job z/OS ab?",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1050002,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 25. Setting up and using an internal reader > Sending job output to the internal reader > Obtaining a job identifier",
+    "score" : 1.8181818181818183,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050003,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 25. Setting up and using an internal reader > Sending job output to the internal reader > Obtaining a job identifier",
+    "score" : 1.791044776119403,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041690,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.3 Job Entry Subsystems",
+    "score" : 1.7763975155279503,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044271,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > About this document > z/OS information",
+    "score" : 1.3238081980172103,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043442,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 7. Batch processing and the job entry subsystem > 7.4 Job and output management with job entry subsystem and initiators > 7.4.1 Batch job scenario 1",
+    "score" : 1.3366443604632783,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044264,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > About this document > Related publications",
+    "score" : 1.2962962962962963,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041942,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 4. z/OS UNIX System Services installation > 4.6 z/OS HFS root",
+    "score" : 1.1199822069947265,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043424,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 7. Batch processing and the job entry subsystem > 7.1 What is batch processing",
+    "score" : 1.1252323592414315,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041812,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 1. Products and components > 1.2 z/OS UNIX System Services and z/OS",
+    "score" : 1.0812012097329506,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1048976,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > About this information > z/OS information",
+    "score" : 1.189233565163373,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-sdsf",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1043395, 1043396, 1043462, 1043398, 1041692, 1041702, 1042327, 1041693, 1041694, 1042328 ],
+  "scores" : [ 1.9139860139860136, 1.7717661691542288, 1.6488188878827623, 1.4999999999999998, 1.1052631578947367, 1.1340236846372422, 1.0577941536242965, 1.0714285714285714, 0.9999999999999998, 0.9983675157802349 ],
+  "keywordRanks" : [ 6, 12, 11, 10, 35, 5, 24, 38, 45, 29 ],
+  "vectorRanks" : [ 5, 7, 12, null, null, 3, null, null, null, null ],
+  "expandedQuery" : "prüfe Status Jobs SDSF? check",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1043395,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.8 Understanding SDSF",
+    "score" : 1.9139860139860136,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043396,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.8 Understanding SDSF",
+    "score" : 1.7717661691542288,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1043462,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 7. Batch processing and the job entry subsystem > 7.9 Exercises > 7.9.5 Using SDSF",
+    "score" : 1.6488188878827623,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043398,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 6. Using Job Control Language and System Display and Search Facility > 6.8 Understanding SDSF",
+    "score" : 1.4999999999999998,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041692,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.4 Job Entry Subsystem 2",
+    "score" : 1.1052631578947367,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041702,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.4 System Display and Search Facility",
+    "score" : 1.1340236846372422,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042327,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 7. zFS file systems > 7.55 Check with RUN_ON_MOUNT=YES",
+    "score" : 1.0577941536242965,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041693,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.4 Job Entry Subsystem 2",
+    "score" : 1.0714285714285714,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041694,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 3. TSO/E, ISPF, JCL, and SDSF > 3.3 Job control language > 3.3.4 Job Entry Subsystem 2",
+    "score" : 0.9999999999999998,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042328,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 7. zFS file systems > 7.55 Check with RUN_ON_MOUNT=YES",
+    "score" : 0.9983675157802349,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-datasource",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1013176, 1013177, 1062135, 1062134, 1060666, 1060669, 1084809, 1061734, 1083784, 1084742 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.046153846153846156, 0.045454545454545456, 0.043478260869565216, 0.04285714285714286, 0.04062865720898463, 0.04, 0.03954038960517254, 0.03989660933134526 ],
+  "keywordRanks" : [ 1, 2, 5, 6, 9, 10, 49, 15, 52, 51 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "konfiguriere Datenbankverbindung? configure",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1013176,
+    "docId" : 656,
+    "title" : "Configure",
+    "product" : "home-assistant",
+    "headingPath" : "Configure",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013177,
+    "docId" : 656,
+    "title" : "Configure",
+    "product" : "home-assistant",
+    "headingPath" : "Configure > Options in the UI",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062135,
+    "docId" : 5707,
+    "title" : "Configure logging drivers | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Configure logging drivers | Docker Docs > Configure the default logging driver",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062134,
+    "docId" : 5707,
+    "title" : "Configure logging drivers | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Configure logging drivers | Docker Docs > Configure the default logging driver",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1060666,
+    "docId" : 5555,
+    "title" : "Configure BuildKit | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Configure BuildKit | Docker Docs",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1060669,
+    "docId" : 5555,
+    "title" : "Configure BuildKit | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Configure BuildKit | Docker Docs > Setting registry certificates",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084809,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Configure SSL",
+    "score" : 0.04062865720898463,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061734,
+    "docId" : 5682,
+    "title" : "Configure remote access for Docker daemon | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Configure remote access for Docker daemon | Docker Docs",
+    "score" : 0.04,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083784,
+    "docId" : 8,
+    "title" : "Loggers",
+    "product" : "spring-boot",
+    "headingPath" : "Loggers > Configure a Logger",
+    "score" : 0.03954038960517254,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084742,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging > Use Composite Configuration to Configure Log4j 2",
+    "score" : 0.03989660933134526,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-port",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1062411, 1062410, 1084805, 1084806, 1059924, 1059923, 1022530, 1055683, 1030419, 1030415 ],
+  "scores" : [ 0.0686237012903157, 0.06756795203969546, 0.04838709677419355, 0.04918032786885246, 0.0375, 0.037037037037037035, 0.036585365853658534, 0.03125, 0.028037383177570093, 0.026785714285714284 ],
+  "keywordRanks" : [ 4, 5, 2, 1, 20, 21, 22, 36, 47, 52 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "ändere Port eingebetteten Servers?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1062411,
+    "docId" : 5737,
+    "title" : "Port publishing and mapping | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Port publishing and mapping | Docker Docs > Publishing ports",
+    "score" : 0.0686237012903157,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062410,
+    "docId" : 5737,
+    "title" : "Port publishing and mapping | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Port publishing and mapping | Docker Docs",
+    "score" : 0.06756795203969546,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084805,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Use a Random Unassigned HTTP Port",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084806,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Discover the HTTP Port at Runtime",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059924,
+    "docId" : 5455,
+    "title" : "PostgreSQL: Documentation: 19: 26.2. Log-Shipping Standby Servers",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 26.2. Log-Shipping Standby Servers > 26.2. Log-Shipping Standby Servers # > Note > 26.2.5.1. Authentication #",
+    "score" : 0.0375,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1059923,
+    "docId" : 5455,
+    "title" : "PostgreSQL: Documentation: 19: 26.2. Log-Shipping Standby Servers",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 26.2. Log-Shipping Standby Servers > 26.2. Log-Shipping Standby Servers # > Note > 26.2.5.1. Authentication #",
+    "score" : 0.037037037037037035,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1022530,
+    "docId" : 2219,
+    "title" : "debugpy",
+    "product" : "home-assistant",
+    "headingPath" : "debugpy > Security > Listen on a different host or port",
+    "score" : 0.036585365853658534,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055683,
+    "docId" : 4983,
+    "title" : "PostgreSQL: Documentation: 19: F.40. postgres_fdw — access data stored in external PostgreSQL servers",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.40. postgres_fdw — access data stored in external PostgreSQL servers > F.40. postgres_fdw — access data stored in external PostgreSQL servers # > F.40.11. Examples #",
+    "score" : 0.03125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1030419,
+    "docId" : 3178,
+    "title" : "serial",
+    "product" : "home-assistant",
+    "headingPath" : "serial > Finding the device path of a serial port > Symptom: the integration fails to set up, but the port is listed under Connected > Resolution",
+    "score" : 0.028037383177570093,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1030415,
+    "docId" : 3178,
+    "title" : "serial",
+    "product" : "home-assistant",
+    "headingPath" : "serial > Finding the device path of a serial port > Symptom: the port of your device is not listed > Description",
+    "score" : 0.026785714285714284,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-logging",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084087, 1084100, 1084740, 1084735, 1012509, 1012472, 1017267, 1017265, 1017063, 1014368 ],
+  "scores" : [ 0.07377049180327869, 0.07258064516129031, 0.060810810810810814, 0.05844155844155844, 0.04411764705882353, 0.04285714285714286, 0.04, 0.043478260869565216, 0.04225352112676056, 0.0410958904109589 ],
+  "keywordRanks" : [ 1, 2, 14, 17, 8, 10, 15, 9, 11, 13 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "aktiviere Logging Paket? enable",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084087,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Console Output",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084100,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084740,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging",
+    "score" : 0.060810810810810814,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084735,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging",
+    "score" : 0.05844155844155844,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012509,
+    "docId" : 526,
+    "title" : "Enable alerts",
+    "product" : "home-assistant",
+    "headingPath" : "Enable alerts",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012472,
+    "docId" : 518,
+    "title" : "Enable URL",
+    "product" : "home-assistant",
+    "headingPath" : "Enable URL",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017267,
+    "docId" : 1562,
+    "title" : "Enable output",
+    "product" : "home-assistant",
+    "headingPath" : "Enable output > Options in YAML",
+    "score" : 0.04,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017265,
+    "docId" : 1562,
+    "title" : "Enable output",
+    "product" : "home-assistant",
+    "headingPath" : "Enable output",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017063,
+    "docId" : 1509,
+    "title" : "Enable autolock",
+    "product" : "home-assistant",
+    "headingPath" : "Enable autolock",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014368,
+    "docId" : 938,
+    "title" : "Enable",
+    "product" : "home-assistant",
+    "headingPath" : "Enable",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-testing",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1022994, 985818, 1071989, 1039367, 996997, 1039237, 980078, 1073854, 1042857, 1041143 ],
+  "scores" : [ 0.04918032786885246, 0.006557377049180328, 0.0064516129032258064, 0.00625, 0.006349206349206349, 0.005970149253731343, 0.005128205128205128, 0.00425531914893617, 0.00404040404040404, 0.003738317757009346 ],
+  "keywordRanks" : [ 1, null, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ null, 1, 2, 4, 3, 7, 18, 34, 39, 47 ],
+  "expandedQuery" : "schreibe Integrationstest?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_no_informative_terms",
+  "answerabilityStatus" : "no_match",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1022994,
+    "docId" : 2292,
+    "title" : "edl21",
+    "product" : "home-assistant",
+    "headingPath" : "edl21",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985818,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 21. Debugging > Getting listings > Reading LIST output > Signature information bytes",
+    "score" : 0.006557377049180328,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1071989,
+    "docId" : 6940,
+    "title" : "Best Practices for Testing",
+    "product" : "gradle",
+    "headingPath" : "Best Practices for Testing > Test your custom Task and Plugins with TestKit > Tags",
+    "score" : 0.0064516129032258064,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1039367,
+    "docId" : 4122,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide > Appendix H. Index of supported instructions > Table of all supported instructions",
+    "score" : 0.00625,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 996997,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Lock modes and access plans for standard tables",
+    "score" : 0.006349206349206349,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1039237,
+    "docId" : 4122,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide > Appendix G. ASMADOP - Common machine instruction disassembly routine > Invocation > Instruction characteristics",
+    "score" : 0.005970149253731343,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 980078,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > CICS-to-IMS applications > CICS-to-IMS applications: DTP > Command sequences for CICS-to-IMS sessions > Initial states",
+    "score" : 0.005128205128205128,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1073854,
+    "docId" : 7106,
+    "title" : "Testing in Java & JVM projects",
+    "product" : "gradle",
+    "headingPath" : "Testing in Java & JVM projects > Configuring integration tests",
+    "score" : 0.00425531914893617,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042857,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 16. Performance, debugging, recovery, and tuning > 16.10 Classification rules for STC",
+    "score" : 0.00404040404040404,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1041143,
+    "docId" : 4124,
+    "title" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide",
+    "product" : "hlasm",
+    "headingPath" : "High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide > Chapter 5. Using the Cross-Reference Facility > Understanding the reports > Languages supported by reports",
+    "score" : 0.003738317757009346,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-properties",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1056188, 1050529, 1051109, 1056189, 1059010, 1050968, 1054439, 1050395, 1057476, 1059192 ],
+  "scores" : [ 0.01639344262295082, 0.01639344262295082, 0.016129032258064516, 0.016129032258064516, 0.015873015873015872, 0.015873015873015872, 0.015625, 0.015625, 0.015384615384615385, 0.015384615384615385 ],
+  "keywordRanks" : [ 1, null, null, 2, null, 3, 4, null, null, 5 ],
+  "vectorRanks" : [ null, 1, 2, null, 3, null, null, 4, 5, null ],
+  "expandedQuery" : "lese Konfigurationswerte Datei? file",
+  "effectiveProduct" : "postgresql",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1056188,
+    "docId" : 5047,
+    "title" : "PostgreSQL: Documentation: 19: 19.2. File Locations",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.2. File Locations > 19.2. File Locations #",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050529,
+    "docId" : 4338,
+    "title" : "PostgreSQL: Documentation: 19: pg_config",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: pg_config > Synopsis",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051109,
+    "docId" : 4394,
+    "title" : "Index",
+    "product" : "postgresql",
+    "headingPath" : "Index > A",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056189,
+    "docId" : 5047,
+    "title" : "PostgreSQL: Documentation: 19: 19.2. File Locations",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.2. File Locations > 19.2. File Locations #",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059010,
+    "docId" : 5310,
+    "title" : "PostgreSQL: Documentation: 19: SET",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SET > SET",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050968,
+    "docId" : 4372,
+    "title" : "PostgreSQL: Documentation: 19: 20.1. The pg_hba.conf File",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 20.1. The pg_hba.conf File > 20.1. The pg_hba.conf File #",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1054439,
+    "docId" : 4838,
+    "title" : "PostgreSQL: Documentation: 19: 24.3. Log File Maintenance",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 24.3. Log File Maintenance > 24.3. Log File Maintenance # > Note",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1050395,
+    "docId" : 4329,
+    "title" : "PostgreSQL: Documentation: 19: ecpg",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: ecpg > Synopsis",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057476,
+    "docId" : 5184,
+    "title" : "PostgreSQL: Documentation: 19: COPY",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: COPY > Examples",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1059192,
+    "docId" : 5327,
+    "title" : "PostgreSQL: Documentation: 19: 66.1. Database File Layout",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 66.1. Database File Layout > 66.1. Database File Layout #",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-step",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011925, 1011964, 1011969, 1011937, 1011935, 1011953, 1011940, 1011939, 1011936, 1011934 ],
+  "scores" : [ 0.09809624537281861, 0.09269335406140691, 0.0912828947368421, 0.08871087375760273, 0.08728509351974305, 0.08051948051948052, 0.07855657855657856, 0.0785941607859416, 0.07867575462512172, 0.07352941176470588 ],
+  "keywordRanks" : [ 1, 2, 4, 3, 7, 10, 14, 13, 19, 8 ],
+  "vectorRanks" : [ 2, 23, 16, 47, 19, 50, 31, 39, 5, null ],
+  "expandedQuery" : "definiere Step? defining",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011925,
+    "docId" : 262,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.09809624537281861,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011964,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Conditional Flow",
+    "score" : 0.09269335406140691,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011969,
+    "docId" : 273,
+    "title" : "Controlling Step Flow",
+    "product" : "spring-batch",
+    "headingPath" : "Controlling Step Flow > Configuring for Stop",
+    "score" : 0.0912828947368421,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011937,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step > Abstract Step",
+    "score" : 0.08871087375760273,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011935,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.08728509351974305,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011953,
+    "docId" : 270,
+    "title" : "Configuring a Step for Restart",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step for Restart > Restarting a Completed Step",
+    "score" : 0.08051948051948052,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011940,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution",
+    "score" : 0.07855657855657856,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011939,
+    "docId" : 268,
+    "title" : "Intercepting Step Execution",
+    "product" : "spring-batch",
+    "headingPath" : "Intercepting Step Execution",
+    "score" : 0.0785941607859416,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011936,
+    "docId" : 267,
+    "title" : "Inheriting from a Parent Step",
+    "product" : "spring-batch",
+    "headingPath" : "Inheriting from a Parent Step",
+    "score" : 0.07867575462512172,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011934,
+    "docId" : 266,
+    "title" : "Configuring a Step",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Step",
+    "score" : 0.07352941176470588,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-jobstart",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011608, 1011900, 1011656, 1011616, 1011899, 1011675, 1012004, 1012010, 1011604, 1011861 ],
+  "scores" : [ 0.0807472359893252, 0.0796875, 0.07932330827067668, 0.07756410256410257, 0.07391304347826087, 0.07276987718164189, 0.07159090909090908, 0.07116764514024787, 0.06582524271844661, 0.06428571428571428 ],
+  "keywordRanks" : [ 1, 4, 3, 5, 9, 8, 12, 13, 15, 10 ],
+  "vectorRanks" : [ 26, 4, 16, 12, 9, 31, 6, 3, 43, null ],
+  "expandedQuery" : "starte Batch-Job? start",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1011608,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job",
+    "score" : 0.0807472359893252,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011900,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages",
+    "score" : 0.0796875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.07932330827067668,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011616,
+    "docId" : 216,
+    "title" : "The Domain Language of Batch",
+    "product" : "spring-batch",
+    "headingPath" : "The Domain Language of Batch > Job > JobExecution",
+    "score" : 0.07756410256410257,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011899,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages",
+    "score" : 0.07391304347826087,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011675,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from the Command Line > The CommandLineJobOperator",
+    "score" : 0.07276987718164189,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012004,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Batch infrastructure configuration improvements > New annotations and classes for batch infrastructure configuration",
+    "score" : 0.07159090909090908,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012010,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New command line operator",
+    "score" : 0.07116764514024787,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011604,
+    "docId" : 215,
+    "title" : "Common Batch Patterns",
+    "product" : "spring-batch",
+    "headingPath" : "Common Batch Patterns > Passing Data to Future Steps",
+    "score" : 0.06582524271844661,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011861,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.06428571428571428,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-flatfile",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1059248, 1052949, 1057445, 1058690, 1052951, 1057552, 1056825, 1059192, 1056189, 1052640 ],
+  "scores" : [ 0.020186650436193956, 0.01639344262295082, 0.01639344262295082, 0.016129032258064516, 0.016129032258064516, 0.015873015873015872, 0.015625, 0.015625, 0.015384615384615385, 0.015384615384615385 ],
+  "keywordRanks" : [ 46, 1, null, null, 2, null, null, 4, 5, null ],
+  "vectorRanks" : [ 33, null, 1, 2, null, 3, 4, null, null, 5 ],
+  "expandedQuery" : "schreibe Daten Datei? file data",
+  "effectiveProduct" : "postgresql",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1059248,
+    "docId" : 5338,
+    "title" : "PostgreSQL: Documentation: 19: 68.2. System Catalog Initial Data",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 68.2. System Catalog Initial Data > 68.2. System Catalog Initial Data #",
+    "score" : 0.020186650436193956,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052949,
+    "docId" : 4642,
+    "title" : "PostgreSQL: Documentation: 19: F.15. file_fdw — access data files in the server's file system",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.15. file_fdw — access data files in the server's file system > F.15. file_fdw — access data files in the server's file system #",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057445,
+    "docId" : 5184,
+    "title" : "PostgreSQL: Documentation: 19: COPY",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: COPY > COPY",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058690,
+    "docId" : 5285,
+    "title" : "PostgreSQL: Documentation: 19: LOAD",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOAD > Synopsis",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1052951,
+    "docId" : 4642,
+    "title" : "PostgreSQL: Documentation: 19: F.15. file_fdw — access data files in the server's file system",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: F.15. file_fdw — access data files in the server's file system > F.15. file_fdw — access data files in the server's file system #",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1057552,
+    "docId" : 5190,
+    "title" : "PostgreSQL: Documentation: 19: CREATE DATABASE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: CREATE DATABASE > CREATE DATABASE",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056825,
+    "docId" : 5119,
+    "title" : "PostgreSQL: Documentation: 19: SPI_register_trigger_data",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: SPI_register_trigger_data > Synopsis",
+    "score" : 0.015625,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1059192,
+    "docId" : 5327,
+    "title" : "PostgreSQL: Documentation: 19: 66.1. Database File Layout",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 66.1. Database File Layout > 66.1. Database File Layout #",
+    "score" : 0.015625,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1056189,
+    "docId" : 5047,
+    "title" : "PostgreSQL: Documentation: 19: 19.2. File Locations",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.2. File Locations > 19.2. File Locations #",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052640,
+    "docId" : 4605,
+    "title" : "PostgreSQL: Documentation: 19: TYPE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: TYPE > TYPE",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-free-rerun",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011656, 1011657, 1011658, 1011673, 1011676, 1011984, 1011643, 1011985, 1011879, 1011878 ],
+  "scores" : [ 0.0799899193548387, 0.07366071428571429, 0.07377049180327869, 0.07142857142857142, 0.0697632604135451, 0.06, 0.05921052631578947, 0.057692307692307696, 0.056249999999999994, 0.0548780487804878 ],
+  "keywordRanks" : [ 4, 10, 1, 3, 11, 15, 16, 18, 20, 22 ],
+  "vectorRanks" : [ 2, 4, null, null, 34, null, null, null, null, null ],
+  "expandedQuery" : "verhindere Job erneut läuft?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.0799899193548387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011657,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.07366071428571429,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011658,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Intercepting Job Execution",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011673,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011676,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from the Command Line > The CommandLineJobOperator",
+    "score" : 0.0697632604135451,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011984,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes > Job Scope",
+    "score" : 0.06,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011643,
+    "docId" : 221,
+    "title" : "Configuring and Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring and Running a Job",
+    "score" : 0.05921052631578947,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011985,
+    "docId" : 274,
+    "title" : "Late Binding of Job and Step Attributes",
+    "product" : "spring-batch",
+    "headingPath" : "Late Binding of Job and Step Attributes > Job Scope",
+    "score" : 0.057692307692307696,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011879,
+    "docId" : 253,
+    "title" : "Available Attributes of the Job-Launching Gateway",
+    "product" : "spring-batch",
+    "headingPath" : "Available Attributes of the Job-Launching Gateway",
+    "score" : 0.056249999999999994,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011878,
+    "docId" : 253,
+    "title" : "Available Attributes of the Job-Launching Gateway",
+    "product" : "spring-batch",
+    "headingPath" : "Available Attributes of the Job-Launching Gateway",
+    "score" : 0.0548780487804878,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

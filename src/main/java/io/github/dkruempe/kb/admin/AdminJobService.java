@@ -111,8 +111,7 @@ public class AdminJobService {
     private final KbProperties properties;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.beans.factory.ObjectProvider<RankingOptimizer> optimizerProvider;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private MaintenanceGuard maintenanceGuard;
+    private MaintenanceGuard maintenanceGuard = new MaintenanceGuard();
     private final ObjectMapper mapper = new ObjectMapper();
 
     private final ExecutorService executor;
@@ -155,6 +154,13 @@ public class AdminJobService {
         this.executor = executor;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMaintenanceGuard(MaintenanceGuard maintenanceGuard) {
+        if (maintenanceGuard != null) {
+            this.maintenanceGuard = maintenanceGuard;
+        }
+    }
+
     @jakarta.annotation.PreDestroy
     public void close() {
         executor.shutdownNow();
@@ -176,6 +182,17 @@ public class AdminJobService {
             throw new AdminJobConflictException("Another admin job is already running: "
                     + activeId.get());
         }
+        AdminIngestService ingestService = ingest.getIfAvailable();
+        if (ingestService != null && ingestService.isRunning()) {
+            activeId.compareAndSet(id, null);
+            throw new AdminJobConflictException("An ingest job is already running; wait for it to finish.");
+        }
+        String leaseOwner = "admin-job:" + id;
+        if (!maintenanceGuard.tryAcquireExclusive(leaseOwner)) {
+            activeId.compareAndSet(id, null);
+            throw new AdminJobConflictException("Another job is already running: "
+                    + maintenanceGuard.exclusiveOwner());
+        }
         JobState state = new JobState(id, type, json(safeParams), owner);
         active.put(id, state);
         try {
@@ -183,6 +200,7 @@ public class AdminJobService {
         } catch (RuntimeException e) {
             active.remove(id);
             activeId.compareAndSet(id, null);
+            maintenanceGuard.releaseExclusive(leaseOwner);
             throw e;
         }
         try {
@@ -192,6 +210,7 @@ public class AdminJobService {
             state.failed("Cannot start job: " + e.getMessage());
             active.remove(id);
             activeId.compareAndSet(id, null);
+            maintenanceGuard.releaseExclusive(leaseOwner);
             jobs.save(state.snapshot());
             throw e;
         }
@@ -254,6 +273,7 @@ public class AdminJobService {
                 // will clear the active slot.
                 active.remove(id);
                 activeId.compareAndSet(id, null);
+                maintenanceGuard.releaseExclusive("admin-job:" + id);
                 try {
                     jobs.save(state.snapshot());
                 } catch (RuntimeException e) {
@@ -342,6 +362,7 @@ public class AdminJobService {
                     state.type.name() + ":" + state.id, snapshot.status().name());
             active.remove(state.id);
             activeId.compareAndSet(state.id, null);
+            maintenanceGuard.releaseExclusive("admin-job:" + state.id);
         }
     }
 
@@ -352,8 +373,13 @@ public class AdminJobService {
         }
         String source = blankToNull(params.get("source"));
         boolean fullRescan = Boolean.parseBoolean(params.getOrDefault("fullRescan", "false"));
-        AdminIngestService.IngestLaunch launch = service.launch(
-                source, fullRescan, "admin:" + state.createdBy);
+        AdminIngestService.IngestLaunch launch;
+        maintenanceGuard.enterOwnedScope("admin-job:" + state.id);
+        try {
+            launch = service.launch(source, fullRescan, "admin:" + state.createdBy);
+        } finally {
+            maintenanceGuard.exitOwnedScope();
+        }
         state.executionId(launch.executionId());
         state.message("Ingest started");
         while (true) {
@@ -402,7 +428,7 @@ public class AdminJobService {
 
     private void runBackup(JobState state) throws IOException {
         state.message("Creating backup");
-        String target = backups.backup(null);
+        String target = backups.backup(BackupService.backupTarget(properties));
         state.detail(target);
         state.completed("Backup written to " + target);
     }
@@ -473,9 +499,7 @@ public class AdminJobService {
             optimizer.fail(runId, "Optimizer failed: " + e.getMessage());
             throw e;
         } finally {
-            if (maintenanceGuard != null) {
-                maintenanceGuard.finishOptimization();
-            }
+            maintenanceGuard.finishOptimization();
         }
     }
 

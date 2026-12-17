@@ -51,7 +51,7 @@ public class McpDiscoveryController {
     public Map<String, Object> protectedResource(HttpServletRequest request) {
         String base = baseUrl(request);
         Map<String, Object> document = new LinkedHashMap<>();
-        document.put("resource", base + "/mcp");
+        document.put("resource", base + mcpPath());
         document.put("resource_name", "rag-mcp");
         document.put("bearer_methods_supported", List.of("header"));
         if (oauthEnabled()) {
@@ -59,6 +59,14 @@ public class McpDiscoveryController {
             document.put("scopes_supported", scopes());
         }
         return document;
+    }
+
+    private String mcpPath() {
+        if (properties == null || properties.getMcp() == null) {
+            return "/mcp";
+        }
+        String configured = properties.getMcp().getPath();
+        return configured == null || configured.isBlank() ? "/mcp" : configured;
     }
 
     private boolean oauthEnabled() {

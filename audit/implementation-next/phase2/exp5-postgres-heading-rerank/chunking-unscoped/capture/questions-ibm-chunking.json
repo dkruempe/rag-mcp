@@ -1,0 +1,3789 @@
+[ {
+  "id" : "chunk-db2-lock-table-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1002919, 1045821, 1002920, 996961, 997057, 1046756, 1046068, 1000961, 1046482, 1003091 ],
+  "scores" : [ 2.512720156555773, 2.2131147540983607, 2.17741935483871, 1.368402662226645, 1.1909640160347557, 0.9915926329100729, 0.922615299904112, 0.7787118326262149, 0.7621041046116921, 0.7155549546705375 ],
+  "keywordRanks" : [ 3, 1, 2, 7, 40, 6, 18, 9, 30, 11 ],
+  "vectorRanks" : [ 13, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "What is the syntax of the Db2 LOCK TABLE statement?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 1.3509,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.9552,
+      "raw_score" : 1.2904,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "cobol",
+      "score" : 0.4944,
+      "raw_score" : 0.6678,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "postgresql",
+      "score" : 0.4494,
+      "raw_score" : 0.6071,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "cics",
+      "score" : 0.3814,
+      "raw_score" : 0.5153,
+      "coverage" : 1.0,
+      "documents" : 7887
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1002919,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
+    "score" : 2.512720156555773,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045821,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -240 THE PARTITION CLAUSE OF A LOCK TABLE STATEMENT IS INVALID",
+    "score" : 2.2131147540983607,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002920,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
+    "score" : 2.17741935483871,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996961,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Lock granularity",
+    "score" : 1.368402662226645,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997057,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Lock management > Locking behavior on partitioned tables",
+    "score" : 1.1909640160347557,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046756,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -20422 A CREATE TABLE, DECLARE GLOBAL TEMPORARY TABLE, or ALTER TABLE STATEMENT FOR table-name WOULD RESULT IN A TABLE WITH ALL THE COLUMNS DEFINED AS HIDDEN",
+    "score" : 0.9915926329100729,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046068,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -544 THE CHECK CONSTRAINT SPECIFIED IN THE ALTER TABLE STATEMENT CANNOT BE ADDED BECAUSE AN EXISTING ROW VIOLATES THE CHECK CONSTRAINT",
+    "score" : 0.922615299904112,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1000961,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Queries > select-statement > lock-request-clause",
+    "score" : 0.7787118326262149,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046482,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -4747 THE CREATE OR ALTER TABLE STATEMENT FAILED BECAUSE SOME FUNCTIONALITY WAS SPECIFIED IN THE TABLE DEFINITION THAT IS NOT SUPPORTED WITH THE TABLE TYPE. UNSUPPORTED FUNCTIONALITY:functionality- keyword.",
+    "score" : 0.7621041046116921,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1003091,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > SET CURRENT LOCK TIMEOUT",
+    "score" : 0.7155549546705375,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-lock-modes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1058702, 1058704, 1014669, 1014672, 1026746, 1014759, 1014677, 1056194, 1014503, 1014685 ],
+  "scores" : [ 0.06179504059688391, 0.05857331074722379, 0.04918032786885246, 0.04838709677419355, 0.046875, 0.043478260869565216, 0.04477611940298507, 0.04130808950086058, 0.0410958904109589, 0.04411764705882353 ],
+  "keywordRanks" : [ 3, 6, 1, 2, 4, 9, 7, 23, 13, 8 ],
+  "vectorRanks" : [ 2, 9, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "Which lock modes can LOCK TABLE request and what do they mean?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "clean-code",
+      "score" : 1.0,
+      "raw_score" : 0.8117,
+      "coverage" : 0.8,
+      "documents" : 782
+    }, {
+      "product" : "zos",
+      "score" : 0.9859,
+      "raw_score" : 0.8003,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.9663,
+      "raw_score" : 0.7844,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.9419,
+      "raw_score" : 0.7646,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "postgresql",
+      "score" : 0.8709,
+      "raw_score" : 0.7069,
+      "coverage" : 1.0,
+      "documents" : 9886
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1058702,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Notes",
+    "score" : 0.06179504059688391,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058704,
+    "docId" : 5286,
+    "title" : "PostgreSQL: Documentation: 19: LOCK",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: LOCK > Compatibility",
+    "score" : 0.05857331074722379,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014669,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014672,
+    "docId" : 997,
+    "title" : "Lock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Lock lock > Good to know",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1026746,
+    "docId" : 2745,
+    "title" : "lock",
+    "product" : "home-assistant",
+    "headingPath" : "lock > Lock states",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014759,
+    "docId" : 1014,
+    "title" : "Get lock info",
+    "product" : "home-assistant",
+    "headingPath" : "Get lock info",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014677,
+    "docId" : 998,
+    "title" : "Open lock",
+    "product" : "home-assistant",
+    "headingPath" : "Open lock",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056194,
+    "docId" : 5048,
+    "title" : "PostgreSQL: Documentation: 19: 19.12. Lock Management",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.12. Lock Management > 19.12. Lock Management #",
+    "score" : 0.04130808950086058,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014503,
+    "docId" : 969,
+    "title" : "Lock keys",
+    "product" : "home-assistant",
+    "headingPath" : "Lock keys",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014685,
+    "docId" : 999,
+    "title" : "Unlock lock",
+    "product" : "home-assistant",
+    "headingPath" : "Unlock lock",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-merge-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1046312, 1046311, 1046381, 1002939, 1002933, 1002923, 1045735, 1002937, 993165, 993248 ],
+  "scores" : [ 2.571514423076923, 2.5698636262016543, 1.9980811506340383, 1.8442622950819672, 1.8728583666476297, 1.8317597895062685, 1.7923356382823779, 1.7307692307692308, 1.3414409434309933, 1.2075050417747046 ],
+  "keywordRanks" : [ 4, 3, 2, 1, 8, 11, 27, 5, 21, 29 ],
+  "vectorRanks" : [ 5, 11, null, null, 43, 31, 4, null, 7, 18 ],
+  "expandedQuery" : "How do I merge rows into a Db2 table with the MERGE statement?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 1.4835,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.8018,
+      "raw_score" : 1.1894,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "cobol",
+      "score" : 0.6374,
+      "raw_score" : 0.9456,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "postgresql",
+      "score" : 0.6107,
+      "raw_score" : 0.9059,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.4699,
+      "raw_score" : 0.6971,
+      "coverage" : 1.0,
+      "documents" : 437
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1046312,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -788 THE SAME ROW OF TARGET TABLE table-name WAS IDENTIFIED MORE THAN ONCE FOR AN UPDATE, DELETE, OR CHANGE OPERATION OF THE MERGE STATEMENT",
+    "score" : 2.571514423076923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046311,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -788 THE SAME ROW OF TARGET TABLE table-name WAS IDENTIFIED MORE THAN ONCE FOR AN UPDATE, DELETE, OR CHANGE OPERATION OF THE MERGE STATEMENT",
+    "score" : 2.5698636262016543,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046381,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -907 AN ATTEMPT WAS MADE TO MODIFY THE TARGET TABLE, table-name, OF THE MERGE STATEMENT BY CONSTRAINT OR TRIGGER trigger-name.",
+    "score" : 1.9980811506340383,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002939,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8442622950819672,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002933,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8728583666476297,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002923,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.8317597895062685,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045735,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -150 THE OBJECT OF THE INSERT, DELETE, UPDATE, MERGE, OR TRUNCATE STATEMENT IS A VIEW, SYSTEM-MAINTAINED MATERIALIZED QUERY TABLE, OR TRANSITION TABLE FOR WHICH THE REQUESTED OPERATION IS NOT PERMITTED",
+    "score" : 1.7923356382823779,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002937,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > MERGE",
+    "score" : 1.7307692307692308,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993165,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > INGEST",
+    "score" : 1.3414409434309933,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993248,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > INGEST",
+    "score" : 1.2075050417747046,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-rename-table",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1046280, 1002981, 1002982, 1002979, 1002977, 1046279, 1046278, 987188, 1046385, 995799 ],
+  "scores" : [ 2.278919418148234, 2.0833333333333335, 2.05078125, 1.9505542435475962, 1.9190936912323124, 1.6613924050632913, 1.3962765957446808, 0.5885813124026905, 0.5081792283227426, 0.20604395604395606 ],
+  "keywordRanks" : [ 11, 3, 4, 1, 2, 19, 34, 23, 29, null ],
+  "vectorRanks" : [ 1, null, null, null, null, null, null, null, null, 31 ],
+  "expandedQuery" : "How do I rename a Db2 table with the RENAME statement?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 1.4886,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.6814,
+      "raw_score" : 1.0144,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "postgresql",
+      "score" : 0.5269,
+      "raw_score" : 0.7844,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "zos",
+      "score" : 0.5023,
+      "raw_score" : 0.7477,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.3811,
+      "raw_score" : 0.5673,
+      "coverage" : 1.0,
+      "documents" : 7887
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1046280,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -750 THE SOURCE TABLE source-name CANNOT BE RENAMED OR ALTERED AS SPECIFIED",
+    "score" : 2.278919418148234,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002981,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > RENAME TABLESPACE",
+    "score" : 2.0833333333333335,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002982,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > RENAME TABLESPACE",
+    "score" : 2.05078125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002979,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > RENAME",
+    "score" : 1.9505542435475962,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002977,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > RENAME",
+    "score" : 1.9190936912323124,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046279,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -750 THE SOURCE TABLE source-name CANNOT BE RENAMED OR ALTERED AS SPECIFIED",
+    "score" : 1.6613924050632913,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046278,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -750 THE SOURCE TABLE source-name CANNOT BE RENAMED OR ALTERED AS SPECIFIED",
+    "score" : 1.3962765957446808,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 987188,
+    "docId" : 100,
+    "title" : "IBM Db2 V11.5: APIs",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: APIs > Chapter 5. Administrative APIs > db2Ingest API - Ingest data from an input file or pipe into a Db2 table.",
+    "score" : 0.5885813124026905,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046385,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -910 THE SQL STATEMENT CANNOT ACCESS AN OBJECT ON WHICH UNCOMMITTED CHANGES ARE PENDING",
+    "score" : 0.5081792283227426,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995799,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 1. High availability > Administering and maintaining a highly available solution > Log file management > Including log files with a backup image",
+    "score" : 0.20604395604395606,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-explain-operator",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1004161, 1004163, 1004169, 1004164, 997239, 1045810, 997292, 997264, 988814, 999030 ],
+  "scores" : [ 2.3606557377049184, 2.1447619047619044, 1.9672131147540985, 1.935483870967742, 0.3387096774193548, 0.29166666666666663, 0.2200329508973881, 0.23029732319757024, 0.18556701030927833, 0.16853932584269662 ],
+  "keywordRanks" : [ 1, null, null, 2, null, null, null, null, null, null ],
+  "vectorRanks" : [ 1, 40, null, null, 2, 12, 33, 4, 37, 29 ],
+  "expandedQuery" : "Which columns are in the EXPLAIN_OPERATOR table?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "db2",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "db2",
+      "score" : 1.0,
+      "raw_score" : 1.4739,
+      "coverage" : 1.0,
+      "documents" : 20666
+    }, {
+      "product" : "postgresql",
+      "score" : 0.4807,
+      "raw_score" : 0.7085,
+      "coverage" : 0.8,
+      "documents" : 9886
+    }, {
+      "product" : "typescript",
+      "score" : 0.2281,
+      "raw_score" : 0.3362,
+      "coverage" : 0.8,
+      "documents" : 564
+    }, {
+      "product" : "cics",
+      "score" : 0.2181,
+      "raw_score" : 0.3215,
+      "coverage" : 0.8,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.2124,
+      "raw_score" : 0.313,
+      "coverage" : 0.8,
+      "documents" : 5243
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1004161,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_OPERATOR",
+    "score" : 2.3606557377049184,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1004163,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_OPERATOR",
+    "score" : 2.1447619047619044,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1004169,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_OPERATOR",
+    "score" : 1.9672131147540985,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1004164,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_OPERATOR",
+    "score" : 1.935483870967742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997239,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Explain facility > Explain tables and the organization of explain information",
+    "score" : 0.3387096774193548,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045810,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -221 \"SET OF OPTIONAL COLUMNS\" IN EXPLANATION TABLE table- name IS INCOMPLETE. OPTIONAL COLUMN column-name IS MISSING",
+    "score" : 0.29166666666666663,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997292,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Explain facility > Explain information for column-organized tables",
+    "score" : 0.2200329508973881,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997264,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Explain facility > Guidelines for capturing section explain information > Differences between section explain and EXPLAIN statement output",
+    "score" : 0.23029732319757024,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988814,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Explain routines > EXPLAIN_FROM_CATALOG procedure - Explain a statement using section information from catalogs",
+    "score" : 0.18556701030927833,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 999030,
+    "docId" : 106,
+    "title" : "IBM Db2 11.5: Database Security Guide",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 11.5: Database Security Guide > Chapter 11. Audit facility record layouts > Audit record layout for OBJMAINT events",
+    "score" : 0.16853932584269662,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-explain-tables",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1004134, 1004146, 1004138, 1004047, 997339, 997236, 1046181, 998360, 998366, 997499 ],
+  "scores" : [ 1.3593730806349684, 1.3323588692638677, 1.2045077929676935, 1.1818827328718162, 0.9167808900007657, 0.6628502104510742, 0.2798507462686567, 0.25, 0.24671052631578946, 0.24264705882352938 ],
+  "keywordRanks" : [ 10, 8, 19, 2, 26, 37, null, null, null, null ],
+  "vectorRanks" : [ null, null, null, null, null, null, 7, 15, 16, 25 ],
+  "expandedQuery" : "Which EXPLAIN tables does Db2 provide for access-plan analysis?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2",
+      "score" : 1.0,
+      "raw_score" : 1.1767,
+      "coverage" : 1.0,
+      "documents" : 20666
+    }, {
+      "product" : "cics",
+      "score" : 0.7298,
+      "raw_score" : 0.8587,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "postgresql",
+      "score" : 0.6655,
+      "raw_score" : 0.7832,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "zos",
+      "score" : 0.5477,
+      "raw_score" : 0.6445,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "typescript",
+      "score" : 0.3865,
+      "raw_score" : 0.4548,
+      "coverage" : 0.625,
+      "documents" : 564
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1004134,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_DIAGNOSTIC_DATA",
+    "score" : 1.3593730806349684,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1004146,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_OBJECT",
+    "score" : 1.3323588692638677,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1004138,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables > EXPLAIN_DIAGNOSTIC_DATA",
+    "score" : 1.2045077929676935,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1004047,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Explain tables",
+    "score" : 1.1818827328718162,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997339,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Optimizing access plans > Access plan reuse",
+    "score" : 0.9167808900007657,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 997236,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Explain facility > Explain tables and the organization of explain information",
+    "score" : 0.6628502104510742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046181,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -646 TABLE table-name CANNOT BE CREATED IN OR MOVED TO SPECIFIED TABLE SPACE table- space-name BECAUSE IT ALREADY CONTAINS A TABLE",
+    "score" : 0.2798507462686567,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 998360,
+    "docId" : 106,
+    "title" : "IBM Db2 11.5: Database Security Guide",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 11.5: Database Security Guide > Chapter 1. Db2 security model > Authorization, privileges, and object ownership > Gaining access to data through indirect means",
+    "score" : 0.25,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 998366,
+    "docId" : 106,
+    "title" : "IBM Db2 11.5: Database Security Guide",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 11.5: Database Security Guide > Chapter 1. Db2 security model > Authorization, privileges, and object ownership > Gaining access to data through indirect means",
+    "score" : 0.24671052631578946,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 997499,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Query optimization > Optimizing access plans > Column group statistics",
+    "score" : 0.24264705882352938,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-truncate",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1059543, 1059542, 1059080, 1059078, 1058123, 1052303, 1058122, 1052304, 1059547, 1003236 ],
+  "scores" : [ 0.10327868852459016, 0.10161290322580643, 0.09184701492537312, 0.09121504339440695, 0.08458587619877943, 0.07714285714285714, 0.07288006111535524, 0.06666666666666665, 0.05869565217391304, 0.056522575175294944 ],
+  "keywordRanks" : [ 1, 2, 7, 8, 14, 10, 25, 21, 32, 48 ],
+  "vectorRanks" : [ null, null, 4, 1, 2, null, 17, null, null, 7 ],
+  "expandedQuery" : "How do I delete all rows from a table with TRUNCATE?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "query_too_generic",
+  "answerabilityReason" : "query_too_generic",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "postgresql",
+      "score" : 1.0,
+      "raw_score" : 1.4098,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.7914,
+      "raw_score" : 1.1157,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.7125,
+      "raw_score" : 1.0044,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "cobol",
+      "score" : 0.3254,
+      "raw_score" : 0.4587,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.2766,
+      "raw_score" : 0.39,
+      "coverage" : 0.75,
+      "documents" : 437
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1059543,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows > 2.4. Populating a Table With Rows #",
+    "score" : 0.10327868852459016,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059542,
+    "docId" : 5380,
+    "title" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows",
+    "score" : 0.10161290322580643,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059080,
+    "docId" : 5316,
+    "title" : "PostgreSQL: Documentation: 19: TRUNCATE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: TRUNCATE > Notes",
+    "score" : 0.09184701492537312,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059078,
+    "docId" : 5316,
+    "title" : "PostgreSQL: Documentation: 19: TRUNCATE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: TRUNCATE > Description",
+    "score" : 0.09121504339440695,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058123,
+    "docId" : 5229,
+    "title" : "PostgreSQL: Documentation: 19: DELETE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DELETE > Description > Tip",
+    "score" : 0.08458587619877943,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052303,
+    "docId" : 4562,
+    "title" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows > 6.4. Returning Data from Modified Rows #",
+    "score" : 0.07714285714285714,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1058122,
+    "docId" : 5229,
+    "title" : "PostgreSQL: Documentation: 19: DELETE",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: DELETE > Description",
+    "score" : 0.07288006111535524,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1052304,
+    "docId" : 4562,
+    "title" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 6.4. Returning Data from Modified Rows > 6.4. Returning Data from Modified Rows #",
+    "score" : 0.06666666666666665,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059547,
+    "docId" : 5381,
+    "title" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 2.5. Querying a Table > 2.5. Querying a Table #",
+    "score" : 0.05869565217391304,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1003236,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > TRUNCATE",
+    "score" : 0.056522575175294944,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-restore-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 993582, 993603, 993615, 993583, 996328, 996327, 996329, 996326, 995233, 987350 ],
+  "scores" : [ 1.9735483870967738, 1.9197324414715717, 1.913725490196078, 1.8765800561797752, 0.6973967014529499, 0.6909985665772348, 0.6785481419542214, 0.6724896764010588, 0.3181818181818181, 0.23863636363636362 ],
+  "keywordRanks" : [ 2, 5, 3, 4, 48, 49, 51, 52, null, null ],
+  "vectorRanks" : [ 15, 9, 25, 29, null, null, null, null, 6, 28 ],
+  "expandedQuery" : "What is the syntax and required options of RESTORE DATABASE?",
+  "effectiveProduct" : "db2-luw",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "db2-luw",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "db2-luw",
+      "score" : 1.0,
+      "raw_score" : 1.1957,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "postgresql",
+      "score" : 0.5823,
+      "raw_score" : 0.6962,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "docker",
+      "score" : 0.4882,
+      "raw_score" : 0.5838,
+      "coverage" : 1.0,
+      "documents" : 4086
+    }, {
+      "product" : "zos",
+      "score" : 0.4817,
+      "raw_score" : 0.576,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.4352,
+      "raw_score" : 0.5203,
+      "coverage" : 1.0,
+      "documents" : 3415
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 993582,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > RESTORE DATABASE",
+    "score" : 1.9735483870967738,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993603,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > RESTORE DATABASE",
+    "score" : 1.9197324414715717,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993615,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > RESTORE DATABASE",
+    "score" : 1.913725490196078,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993583,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > RESTORE DATABASE",
+    "score" : 1.8765800561797752,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996328,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Database schema transporting",
+    "score" : 0.6973967014529499,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996327,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Database schema transporting",
+    "score" : 0.6909985665772348,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996329,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Database schema transporting",
+    "score" : 0.6785481419542214,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996326,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Database schema transporting",
+    "score" : 0.6724896764010588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 995233,
+    "docId" : 103,
+    "title" : "IBM Db2 V11.5: Configuration Parameters",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Configuration Parameters > Chapter 1. Configuration parameters > Database configuration parameters > restore_pending - Restore pending",
+    "score" : 0.3181818181818181,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 987350,
+    "docId" : 100,
+    "title" : "IBM Db2 V11.5: APIs",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: APIs > Chapter 5. Administrative APIs > db2Restore - Restore a database or table space",
+    "score" : 0.23863636363636362,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-rollforward-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 996271, 996270, 987377, 987376, 979205, 978204, 977592, 1020408, 1012942, 1055626 ],
+  "scores" : [ 0.11065573770491803, 0.10887096774193547, 0.08695652173913043, 0.08622540250447228, 0.059727122658795546, 0.049315972837537615, 0.04799500927938928, 0.04477611940298507, 0.04411764705882353, 0.043750000000000004 ],
+  "keywordRanks" : [ 1, 2, 9, 18, 30, 49, 52, 7, 8, 20 ],
+  "vectorRanks" : [ null, null, null, 26, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I roll forward transaction logs after a restore?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2-luw",
+      "score" : 1.0,
+      "raw_score" : 1.2187,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "cics",
+      "score" : 0.6877,
+      "raw_score" : 0.8382,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "docker",
+      "score" : 0.5804,
+      "raw_score" : 0.7074,
+      "coverage" : 0.8,
+      "documents" : 4086
+    }, {
+      "product" : "zos",
+      "score" : 0.5283,
+      "raw_score" : 0.6438,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "postgresql",
+      "score" : 0.5074,
+      "raw_score" : 0.6184,
+      "coverage" : 1.0,
+      "documents" : 9886
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 996271,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Restoring data > Restore and roll forward through a topology change",
+    "score" : 0.11065573770491803,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996270,
+    "docId" : 104,
+    "title" : "IBM Db2 V11.5: Data Recovery and High Availability",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Data Recovery and High Availability > Chapter 2. Data recovery > Restore > Restoring data > Restore and roll forward through a topology change",
+    "score" : 0.10887096774193547,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 987377,
+    "docId" : 100,
+    "title" : "IBM Db2 V11.5: APIs",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: APIs > Chapter 5. Administrative APIs > db2Rollforward - Roll forward a database",
+    "score" : 0.08695652173913043,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 987376,
+    "docId" : 100,
+    "title" : "IBM Db2 V11.5: APIs",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: APIs > Chapter 5. Administrative APIs > db2Rollforward - Roll forward a database",
+    "score" : 0.08622540250447228,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979205,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 14. Configuring for recovery and restart > Logging and journaling > Defining forward recovery log streams",
+    "score" : 0.059727122658795546,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978204,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Setting up CICS log streams > Defining CICS general logs > Planning log streams for use by your forward recovery logs",
+    "score" : 0.049315972837537615,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977592,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.5 CICS logging and journaling > 2.5.2 CICS MVS logging and journaling",
+    "score" : 0.04799500927938928,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012942,
+    "docId" : 614,
+    "title" : "Seek forward",
+    "product" : "home-assistant",
+    "headingPath" : "Seek forward",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055626,
+    "docId" : 4979,
+    "title" : "PostgreSQL: Documentation: 19: 42.10. Transaction Management",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 42.10. Transaction Management > 42.10. Transaction Management #",
+    "score" : 0.043750000000000004,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-db2-reorg-syntax",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 993532, 993530, 993533, 993516, 988225, 996837, 991206, 996801, 996839, 996793 ],
+  "scores" : [ 1.9244087837837838, 1.895471464019851, 1.7259320629660315, 1.721311475409836, 1.2489093105258198, 1.2296855310263883, 1.0607169220927912, 1.0775868871780805, 1.0758971765437906, 1.0344357385453422 ],
+  "keywordRanks" : [ 4, 2, 11, 1, 28, 32, 37, 29, 54, 39 ],
+  "vectorRanks" : [ 14, 44, 25, null, 9, 8, null, 6, 28, 7 ],
+  "expandedQuery" : "How do I reorganize a table and reclaim space with REORG TABLE?",
+  "effectiveProduct" : "db2",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2-luw",
+      "score" : 1.0,
+      "raw_score" : 1.588,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.7667,
+      "raw_score" : 1.2176,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.4317,
+      "raw_score" : 0.6856,
+      "coverage" : 0.8,
+      "documents" : 2784
+    }, {
+      "product" : "zos",
+      "score" : 0.2366,
+      "raw_score" : 0.3757,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "docker",
+      "score" : 0.215,
+      "raw_score" : 0.3414,
+      "coverage" : 0.8,
+      "documents" : 4086
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 993532,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > REORG TABLE",
+    "score" : 1.9244087837837838,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993530,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > REORG TABLE",
+    "score" : 1.895471464019851,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993533,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > REORG TABLE",
+    "score" : 1.7259320629660315,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 993516,
+    "docId" : 102,
+    "title" : "IBM Db2 V11.5: Command Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Command Reference > Chapter 5. CLP commands > REORG TABLE",
+    "score" : 1.721311475409836,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 988225,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 1. Built-in routines and views > Supported built-in routines and views > Administrative routines and ADMIN_CMD procedure > ADMIN_CMD - run administrative commands > REORG TABLE command using ADMIN_CMD",
+    "score" : 1.2489093105258198,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996837,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Data organization > Scenario: ExampleBANK reclaiming table and index space > Scenario: ExampleBANK reclaiming table and index space - Evaluating the effectiveness of reclaiming space from a table",
+    "score" : 1.2296855310263883,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 991206,
+    "docId" : 101,
+    "title" : "IBM Db2 V11.5: Built-In Routines and Views",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Built-In Routines and Views > Chapter 4. Snapshot routines and views > SNAP_GET_TAB_REORG - table reorganization snapshot",
+    "score" : 1.0607169220927912,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996801,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Data organization > Table reorganization > Monitoring a table reorganization",
+    "score" : 1.0775868871780805,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996839,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Data organization > Scenario: ExampleBANK reclaiming table and index space > Scenario: ExampleBANK reclaiming table and index space - Evaluating the effectiveness of reclaiming space from an index",
+    "score" : 1.0758971765437906,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996793,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Data organization > Table reorganization > Inplace (online) table reorganization > Reorganizing tables online",
+    "score" : 1.0344357385453422,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-file-attributes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981132, 981133, 981587, 981165, 981588, 978282, 978878, 978894, 978879, 977555 ],
+  "scores" : [ 0.15997117636461902, 0.1596774193548387, 0.13921725773058172, 0.13392857142857145, 0.12880562060889927, 0.12880562060889927, 0.10822510822510822, 0.08818342151675485, 0.08710801393728224, 0.02197802197802198 ],
+  "keywordRanks" : [ 5, 2, 9, null, null, 1, 6, 21, 22, null ],
+  "vectorRanks" : [ 1, 20, 2, null, null, null, null, null, null, 5 ],
+  "expandedQuery" : "Which attributes does a CICS FILE resource definition support?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.6228,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.5291,
+      "raw_score" : 0.8585,
+      "coverage" : 0.8333,
+      "documents" : 437
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.4453,
+      "raw_score" : 0.7226,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "zos",
+      "score" : 0.413,
+      "raw_score" : 0.6702,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.3819,
+      "raw_score" : 0.6197,
+      "coverage" : 0.8333,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 981132,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources",
+    "score" : 0.15997117636461902,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981133,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources",
+    "score" : 0.1596774193548387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981587,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > Obsolete attributes retained for compatibility",
+    "score" : 0.13921725773058172,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981165,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > FILE resources > FILE attributes",
+    "score" : 0.13392857142857145,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 981588,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > Obsolete attributes retained for compatibility",
+    "score" : 0.12880562060889927,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 978282,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Defining data sets to CICS > Using the DSNAME and DISP file resource definition parameters",
+    "score" : 0.12880562060889927,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978878,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 0.10822510822510822,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978894,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Installing a LIBRARY resource definition by using CEDA",
+    "score" : 0.08818342151675485,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978879,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 0.08710801393728224,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977555,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.2 Defining my resources to CICS > 2.2.2 Where are my resource definitions are held",
+    "score" : 0.02197802197802198,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-tdqueue-attributes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981349, 981350, 981359, 981365, 981458, 978878, 978894, 978879, 982167, 976631 ],
+  "scores" : [ 2.3123019699683156, 2.0408163265306123, 1.9363097960111815, 1.9050789928497112, 1.731897062758639, 1.3349495452579958, 1.3066202090592336, 1.0531268634813078, 0.3243228696367589, 0.2795031055900621 ],
+  "keywordRanks" : [ 8, 3, 1, 2, 43, 11, 22, 30, null, null ],
+  "vectorRanks" : [ 1, null, null, null, 25, null, null, null, 4, 9 ],
+  "expandedQuery" : "Which attributes does a CICS TDQUEUE resource definition support?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.9947,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.2956,
+      "raw_score" : 0.5897,
+      "coverage" : 0.6667,
+      "documents" : 437
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.2799,
+      "raw_score" : 0.5583,
+      "coverage" : 0.8333,
+      "documents" : 3415
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.227,
+      "raw_score" : 0.4527,
+      "coverage" : 0.6667,
+      "documents" : 2784
+    }, {
+      "product" : "zos",
+      "score" : 0.2204,
+      "raw_score" : 0.4396,
+      "coverage" : 0.8333,
+      "documents" : 5243
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 981349,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TDQUEUE resources",
+    "score" : 2.3123019699683156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981350,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TDQUEUE resources",
+    "score" : 2.0408163265306123,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981359,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TDQUEUE resources > TDQUEUE attributes",
+    "score" : 1.9363097960111815,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981365,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TDQUEUE resources > TDQUEUE attributes",
+    "score" : 1.9050789928497112,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981458,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TRANSACTION resources > TRANSACTION attributes",
+    "score" : 1.731897062758639,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 978878,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 1.3349495452579958,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978894,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Installing a LIBRARY resource definition by using CEDA",
+    "score" : 1.3066202090592336,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978879,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Resource definition installation > Duplicate resource definition names",
+    "score" : 1.0531268634813078,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982167,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 2. Implementing RACF protection in a single CICS region > Resource security > Security for transient data > CICS-required transient data queue resource definitions",
+    "score" : 0.3243228696367589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976631,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Locking (enqueuing on) resources in application programs > Implicit enqueuing on logically recoverable TD destinations",
+    "score" : 0.2795031055900621,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-link-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975516, 975496, 975517, 975328, 979601, 979591, 982644, 977955, 977965, 983029 ],
+  "scores" : [ 0.0947296683325761, 0.09407096171802054, 0.09346146598831731, 0.08891547049441786, 0.08324304803178043, 0.0794821616739425, 0.0796157603386519, 0.07862903225806452, 0.08152958152958152, 0.07441184245307957 ],
+  "keywordRanks" : [ 2, 3, 1, 6, 11, 13, 14, 20, 10, 18 ],
+  "vectorRanks" : [ 11, 8, 27, 16, 18, 31, 23, 2, 39, 37 ],
+  "expandedQuery" : "How do I pass a COMMAREA with EXEC CICS LINK?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.9991,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.4701,
+      "raw_score" : 0.9398,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cobol",
+      "score" : 0.2816,
+      "raw_score" : 0.5629,
+      "coverage" : 0.8,
+      "documents" : 3904
+    }, {
+      "product" : "docker",
+      "score" : 0.2385,
+      "raw_score" : 0.4768,
+      "coverage" : 0.6,
+      "documents" : 4086
+    }, {
+      "product" : "hlasm",
+      "score" : 0.2223,
+      "raw_score" : 0.4445,
+      "coverage" : 0.8,
+      "documents" : 3634
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 975516,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using LINK to pass data",
+    "score" : 0.0947296683325761,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975496,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating LINK commands that pass COMMAREAs",
+    "score" : 0.09407096171802054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975517,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using LINK to pass data",
+    "score" : 0.09346146598831731,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975328,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Separating business and presentation logic",
+    "score" : 0.08891547049441786,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979601,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Dynamically routing DPL requests > Which requests can be dynamically routed?",
+    "score" : 0.08324304803178043,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979591,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Overview of DPL",
+    "score" : 0.0794821616739425,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982644,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Implementing MRO security > Distributed program link security with MRO",
+    "score" : 0.0796157603386519,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977955,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.20 Separating business and presentation logic",
+    "score" : 0.07862903225806452,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977965,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.08152958152958152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983029,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 17. Security for the CICS-MQ bridge",
+    "score" : 0.07441184245307957,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-return-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975518, 975519, 975498, 976511, 977904, 977965, 977966, 981461, 977963, 980274 ],
+  "scores" : [ 0.09836065573770492, 0.09415867480383609, 0.09306370950206566, 0.09220950704225352, 0.09046345811051694, 0.0874473784921546, 0.08489304812834225, 0.08271908271908272, 0.07539682539682539, 0.06167783569123852 ],
+  "keywordRanks" : [ 1, 2, 3, 4, 6, 7, 8, 14, 24, 42 ],
+  "vectorRanks" : [ 1, 14, 13, 11, 8, 18, 28, 6, 3, 19 ],
+  "expandedQuery" : "How do I return control with a COMMAREA using EXEC CICS RETURN?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.8811,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.4835,
+      "raw_score" : 0.9095,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cobol",
+      "score" : 0.2855,
+      "raw_score" : 0.5371,
+      "coverage" : 0.8333,
+      "documents" : 3904
+    }, {
+      "product" : "hlasm",
+      "score" : 0.2468,
+      "raw_score" : 0.4643,
+      "coverage" : 0.8333,
+      "documents" : 3634
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.2348,
+      "raw_score" : 0.4417,
+      "coverage" : 0.5,
+      "documents" : 437
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 975518,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using RETURN to pass data",
+    "score" : 0.09836065573770492,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975519,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Program control > Using RETURN to pass data",
+    "score" : 0.09415867480383609,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975498,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating pseudoconversational COMMAREAs on RETURN commands",
+    "score" : 0.09306370950206566,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976511,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 8. Developing COBOL applications > Calling subprograms from COBOL programs > Flow of control between programs and subprograms",
+    "score" : 0.09220950704225352,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977904,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.2 HelloWorld program > 9.2.3 What makes the HelloWorld Program a CICS program",
+    "score" : 0.09046345811051694,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977965,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.0874473784921546,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977966,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.08489304812834225,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981461,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > TRANSACTION resources > TRANSACTION attributes",
+    "score" : 0.08271908271908272,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977963,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.4 Channels and containers",
+    "score" : 0.07539682539682539,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980274,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Appendix C. Intercommunication rules and restrictions checklist",
+    "score" : 0.06167783569123852,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-handle-abend",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 976621, 976618, 976619, 976620, 977949, 981793, 980017, 981792, 979268, 980004 ],
+  "scores" : [ 2.942887361184558, 2.8287135749822316, 2.6018099547511313, 2.34375, 1.6230275706606552, 1.5551115551115549, 1.3235294117647058, 1.25, 0.9028088011225769, 0.9047385748016854 ],
+  "keywordRanks" : [ 1, 3, 5, 4, 13, 17, 25, 20, 55, 12 ],
+  "vectorRanks" : [ 2, 7, 42, null, 19, 18, null, null, 5, 34 ],
+  "expandedQuery" : "How do I handle an abend and program-level abend exits in CICS?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.5098,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "hlasm",
+      "score" : 0.7081,
+      "raw_score" : 1.0691,
+      "coverage" : 1.0,
+      "documents" : 3634
+    }, {
+      "product" : "zos",
+      "score" : 0.6963,
+      "raw_score" : 1.0513,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cobol",
+      "score" : 0.5946,
+      "raw_score" : 0.8977,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.5874,
+      "raw_score" : 0.8868,
+      "coverage" : 1.0,
+      "documents" : 3415
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 976621,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 2.942887361184558,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976618,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 2.8287135749822316,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976619,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 2.6018099547511313,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 976620,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 2.34375,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977949,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.16 Abend processing and dumps",
+    "score" : 1.6230275706606552,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981793,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table > Abend codes: DFHSRT TYPE=SYSTEM|USER",
+    "score" : 1.5551115551115549,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980017,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > Application programming for CICS DPL > DPL exception conditions > Mirror transaction abend: DPL",
+    "score" : 1.3235294117647058,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981792,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table > Abend codes: DFHSRT TYPE=SYSTEM|USER",
+    "score" : 1.25,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979268,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 14. Configuring for recovery and restart > Configuring for recovery of CICS-managed resources > Using a program error program (PEP) > Your own PEP",
+    "score" : 0.9028088011225769,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980004,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > Application programming for CICS function shipping > Function shipping exception conditions > Mirror transaction abend: remote resource",
+    "score" : 0.9047385748016854,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-dpl",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975646, 975648, 975633, 975647, 979405, 982538, 979600, 979606, 979599, 982540 ],
+  "scores" : [ 2.660665262742901, 2.599193972806822, 2.531094527363184, 2.365128321511746, 2.414697552962316, 1.96710875331565, 1.9389901823281908, 1.81684974802837, 1.6223473283471583, 1.4999999999999998 ],
+  "keywordRanks" : [ 4, 2, 12, 1, 13, 27, 33, 37, 48, 30 ],
+  "vectorRanks" : [ 11, 46, 7, null, 4, 5, 32, 6, 24, null ],
+  "expandedQuery" : "How does distributed program link (DPL) work in CICS?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.9611,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.3876,
+      "raw_score" : 0.7602,
+      "coverage" : 0.8333,
+      "documents" : 5243
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.3346,
+      "raw_score" : 0.6562,
+      "coverage" : 0.8333,
+      "documents" : 3415
+    }, {
+      "product" : "cobol",
+      "score" : 0.242,
+      "raw_score" : 0.4747,
+      "coverage" : 0.8333,
+      "documents" : 3904
+    }, {
+      "product" : "clean-code",
+      "score" : 0.1965,
+      "raw_score" : 0.3855,
+      "coverage" : 0.6667,
+      "documents" : 782
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 975646,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS intercommunication > Distributed program link (DPL) > Programming considerations for distributed program link",
+    "score" : 2.660665262742901,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975648,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS intercommunication > Distributed program link (DPL) > Programming considerations for distributed program link",
+    "score" : 2.599193972806822,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975633,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS intercommunication > Distributed program link (DPL)",
+    "score" : 2.531094527363184,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975647,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > CICS intercommunication > Distributed program link (DPL) > Programming considerations for distributed program link",
+    "score" : 2.365128321511746,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979405,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Intercommunication facilities > Distributed program link (DPL)",
+    "score" : 2.414697552962316,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982538,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Implementing LU6.2 security > Distributed program link security with LU6.2",
+    "score" : 1.96710875331565,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979600,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Dynamically routing DPL requests",
+    "score" : 1.9389901823281908,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979606,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Daisy-chaining of DPL requests",
+    "score" : 1.81684974802837,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979599,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Statically routing DPL requests > Using global user exits to redirect DPL requests",
+    "score" : 1.6223473283471583,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982540,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Implementing LU6.2 security > Distributed program link security with LU6.2",
+    "score" : 1.4999999999999998,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-commarea-to-channels",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 975496, 977965, 977964, 975497, 977967, 977966, 975501, 975495, 982540, 979856 ],
+  "scores" : [ 2.9205548549810842, 2.1266233766233764, 1.9533595012699145, 2.1436684824376173, 1.9082125603864735, 1.6083395383469843, 1.433034081381762, 1.2918009252153002, 0.8027522935779817, 0.6303742238014899 ],
+  "keywordRanks" : [ 1, 3, 11, 5, 9, 25, 12, 33, 49, 32 ],
+  "vectorRanks" : [ 5, 6, 1, 25, 21, 19, 9, 2, null, null ],
+  "expandedQuery" : "How do I migrate LINK commands that pass COMMAREAs to channels?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cics",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.6925,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.503,
+      "raw_score" : 0.8513,
+      "coverage" : 0.8333,
+      "documents" : 5243
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3525,
+      "raw_score" : 0.5966,
+      "coverage" : 0.8333,
+      "documents" : 437
+    }, {
+      "product" : "docker",
+      "score" : 0.3411,
+      "raw_score" : 0.5773,
+      "coverage" : 0.8333,
+      "documents" : 4086
+    }, {
+      "product" : "gradle",
+      "score" : 0.2611,
+      "raw_score" : 0.4419,
+      "coverage" : 0.6667,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 975496,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating LINK commands that pass COMMAREAs",
+    "score" : 2.9205548549810842,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977965,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 2.1266233766233764,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977964,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 1.9533595012699145,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975497,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating XCTL commands that pass COMMAREAs",
+    "score" : 2.1436684824376173,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977967,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 1.9082125603864735,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977966,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 1.6083395383469843,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975501,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels > Migrating dynamically-routed applications",
+    "score" : 1.433034081381762,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975495,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Transferring data between programs using channels > Migrating from COMMAREAs to channels",
+    "score" : 1.2918009252153002,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982540,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 7. Security for intercommunication > Implementing LU6.2 security > Distributed program link security with LU6.2",
+    "score" : 0.8027522935779817,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979856,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 2. Configuring CICS interconnectivity > Defining intercommunication resources > Managing APPC connections > Summary of APPC link management",
+    "score" : 0.6303742238014899,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-initialize",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983803, 983805, 983804, 984831, 983800, 984706, 985736, 985826 ],
+  "scores" : [ 2.151639344262295, 2.1169354838709675, 2.0833333333333335, 1.7884615384615383, 1.7075512519106264, 0.92874844693826, 0.250729991027516, 0.1774089490831354 ],
+  "keywordRanks" : [ 1, 2, 3, 18, 4, 24, null, null ],
+  "vectorRanks" : [ null, null, null, 5, null, null, 11, 2 ],
+  "expandedQuery" : "What is the syntax of the COBOL INITIALIZE statement?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cobol",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 1.8559,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.428,
+      "raw_score" : 0.7943,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "zos",
+      "score" : 0.4198,
+      "raw_score" : 0.7791,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.4059,
+      "raw_score" : 0.7532,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.38,
+      "raw_score" : 0.7052,
+      "coverage" : 1.0,
+      "documents" : 3415
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 983803,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.151639344262295,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983805,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.1169354838709675,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983804,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement > INITIALIZE statement rules",
+    "score" : 2.0833333333333335,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 984831,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 4. Handling tables > Putting values into a table > Initializing a table (INITIALIZE)",
+    "score" : 1.7884615384615383,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983800,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > INITIALIZE statement",
+    "score" : 1.7075512519106264,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984706,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 2. Using data > Assigning values to data items > Initializing a structure (INITIALIZE)",
+    "score" : 0.92874844693826,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985736,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 21. Debugging > Debugging with source language > Moving, initializing or setting uninitialized data",
+    "score" : 0.250729991027516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985826,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 21. Debugging > Getting listings > Reading LIST output > Example: Program initialization code",
+    "score" : 0.1774089490831354,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-evaluate",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983782, 983777, 984876, 983775, 984875, 983778, 984874, 984872 ],
+  "scores" : [ 2.073854131816661, 2.014250219541092, 1.7361111111111112, 1.7233736519718093, 1.6891891891891893, 1.6437925584013713, 1.5514791949043725, 1.5122053536884466 ],
+  "keywordRanks" : [ 1, 4, 12, 2, 14, 6, 11, 8 ],
+  "vectorRanks" : [ 38, 8, null, 3, null, null, null, 2 ],
+  "expandedQuery" : "How does the COBOL EVALUATE statement choose among conditions?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cobol",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 1.4597,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "cics",
+      "score" : 0.5383,
+      "raw_score" : 0.7858,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.4431,
+      "raw_score" : 0.6468,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.4305,
+      "raw_score" : 0.6284,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.4112,
+      "raw_score" : 0.6002,
+      "coverage" : 0.6667,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 983782,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > EVALUATE statement > Executing the EVALUATE statement",
+    "score" : 2.073854131816661,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983777,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > EVALUATE statement > Determining values",
+    "score" : 2.014250219541092,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984876,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Selecting program actions > Coding a choice of actions > Using the EVALUATE statement > Example: EVALUATE testing several conditions",
+    "score" : 1.7361111111111112,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983775,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > EVALUATE statement",
+    "score" : 1.7233736519718093,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984875,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Selecting program actions > Coding a choice of actions > Using the EVALUATE statement > Example: EVALUATE testing several conditions",
+    "score" : 1.6891891891891893,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983778,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > EVALUATE statement > Determining values",
+    "score" : 1.6437925584013713,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 984874,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Selecting program actions > Coding a choice of actions > Using the EVALUATE statement > Example: EVALUATE using multiple WHEN phrases",
+    "score" : 1.5514791949043725,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984872,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 5. Selecting and repeating program actions > Selecting program actions > Coding a choice of actions > Using the EVALUATE statement",
+    "score" : 1.5122053536884466,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-picture",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983504, 983481, 983479, 983474, 984747, 984979, 984745, 984743 ],
+  "scores" : [ 1.776950316342176, 1.6311694438787572, 1.6380403545045408, 1.4742913353034408, 0.9102356724241516, 0.9185896536931963, 0.795258534854785, 0.686814189192769 ],
+  "keywordRanks" : [ 4, 3, 1, 8, 23, 16, 35, 50 ],
+  "vectorRanks" : [ 36, 8, 20, 27, null, 43, null, null ],
+  "expandedQuery" : "Which PICTURE symbols can I use for numeric editing in COBOL?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cobol",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 2.0656,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "hlasm",
+      "score" : 0.4803,
+      "raw_score" : 0.9921,
+      "coverage" : 1.0,
+      "documents" : 3634
+    }, {
+      "product" : "zos",
+      "score" : 0.3841,
+      "raw_score" : 0.7935,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.3187,
+      "raw_score" : 0.6584,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "clean-code",
+      "score" : 0.2409,
+      "raw_score" : 0.4975,
+      "coverage" : 1.0,
+      "documents" : 782
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 983504,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 5. DATA DIVISION > Chapter 26. DATA DIVISION--data description entry > PICTURE clause > Floating insertion editing",
+    "score" : 1.776950316342176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983481,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 5. DATA DIVISION > Chapter 26. DATA DIVISION--data description entry > PICTURE clause > Symbols used in the PICTURE clause",
+    "score" : 1.6311694438787572,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983479,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 5. DATA DIVISION > Chapter 26. DATA DIVISION--data description entry > PICTURE clause > Symbols used in the PICTURE clause",
+    "score" : 1.6380403545045408,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983474,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 5. DATA DIVISION > Chapter 26. DATA DIVISION--data description entry > PICTURE clause > Symbols used in the PICTURE clause",
+    "score" : 1.4742913353034408,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984747,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 3. Working with numbers and arithmetic > Displaying numeric data",
+    "score" : 0.9102356724241516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984979,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 7. Processing data in an international environment > Using national data (Unicode) in COBOL > Defining national numeric data items",
+    "score" : 0.9185896536931963,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984745,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 3. Working with numbers and arithmetic > Displaying numeric data",
+    "score" : 0.795258534854785,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984743,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 3. Working with numbers and arithmetic > Displaying numeric data",
+    "score" : 0.686814189192769,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-move",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983903, 983904, 983907, 983906, 984710, 984993, 984711, 985031 ],
+  "scores" : [ 2.1077283372365336, 2.0737327188940093, 2.0408163265306123, 2.0089285714285716, 1.346938775510204, 0.6051652188620695, 0.21671876505194093, 0.17439563588647466 ],
+  "keywordRanks" : [ 1, 2, 3, 4, 30, 49, null, null ],
+  "vectorRanks" : [ null, null, null, null, 10, null, 26, 43 ],
+  "expandedQuery" : "Which rules apply to elementary MOVE statements in COBOL?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cobol",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 2.1659,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "cics",
+      "score" : 0.2839,
+      "raw_score" : 0.6149,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "hlasm",
+      "score" : 0.258,
+      "raw_score" : 0.5589,
+      "coverage" : 0.8333,
+      "documents" : 3634
+    }, {
+      "product" : "clean-code",
+      "score" : 0.2529,
+      "raw_score" : 0.5478,
+      "coverage" : 0.8333,
+      "documents" : 782
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.2384,
+      "raw_score" : 0.5163,
+      "coverage" : 0.8333,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 983903,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > MOVE statement > Elementary moves > Elementary move rules",
+    "score" : 2.1077283372365336,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983904,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > MOVE statement > Elementary moves > Elementary move rules",
+    "score" : 2.0737327188940093,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983907,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > MOVE statement > Elementary moves > Elementary move rules",
+    "score" : 2.0408163265306123,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983906,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > MOVE statement > Elementary moves > Elementary move rules",
+    "score" : 2.0089285714285716,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984710,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 2. Using data > Assigning values to data items > Assigning values to group data items (MOVE)",
+    "score" : 1.346938775510204,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984993,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 7. Processing data in an international environment > Using national data (Unicode) in COBOL > Using national groups > Using national groups as elementary items",
+    "score" : 0.6051652188620695,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984711,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 2. Using data > Assigning values to data items > Assigning arithmetic results (MOVE or COMPUTE)",
+    "score" : 0.21671876505194093,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985031,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 7. Processing data in an international environment > Using UTF-8 data (Unicode) in COBOL > Converting to or from UTF-8 (Unicode) representation > Converting alphanumeric or national to UTF-8 (MOVE)",
+    "score" : 0.17439563588647466,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-json-parse",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 983878, 986131, 983877, 983880, 983881, 986139, 986142, 986575 ],
+  "scores" : [ 2.875683060109289, 2.6865671641791042, 2.5993667660026833, 2.3251955923381673, 2.3055411171044926, 1.9412821879838706, 1.6724390748916507, 1.6747076691287293 ],
+  "keywordRanks" : [ 1, 7, 3, 4, 5, 18, 31, 23 ],
+  "vectorRanks" : [ 12, 7, 1, 24, 21, 6, 15, 18 ],
+  "expandedQuery" : "How does the COBOL JSON PARSE statement work?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "cobol",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 1.8964,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "clean-code",
+      "score" : 0.4523,
+      "raw_score" : 0.8578,
+      "coverage" : 0.8,
+      "documents" : 782
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.4152,
+      "raw_score" : 0.7874,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "docker",
+      "score" : 0.3774,
+      "raw_score" : 0.7158,
+      "coverage" : 0.8,
+      "documents" : 4086
+    }, {
+      "product" : "postgresql",
+      "score" : 0.3414,
+      "raw_score" : 0.6475,
+      "coverage" : 1.0,
+      "documents" : 9886
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 983878,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > JSON PARSE statement > Nested JSON GENERATE or JSON PARSE statements",
+    "score" : 2.875683060109289,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986131,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 5. Using COBOL for Web Services > Chapter 35. Processing JSON input > Preventing data items from being populated by the JSON PARSE statement",
+    "score" : 2.6865671641791042,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983877,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > JSON PARSE statement",
+    "score" : 2.5993667660026833,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983880,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > JSON PARSE statement > Operation of JSON PARSE",
+    "score" : 2.3251955923381673,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983881,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 6. PROCEDURE DIVISION > Chapter 28. PROCEDURE DIVISION statements > JSON PARSE statement > Operation of JSON PARSE",
+    "score" : 2.3055411171044926,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986139,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 5. Using COBOL for Web Services > Chapter 35. Processing JSON input > JSON PARSE example",
+    "score" : 1.9412821879838706,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986142,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 5. Using COBOL for Web Services > Chapter 35. Processing JSON input > JSON PARSE example",
+    "score" : 1.6724390748916507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986575,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Appendix D. JSON reference material > JSON PARSE conditions and associated codes and runtime messages > Exception conditions, and corresponding values of JSON-CODE",
+    "score" : 1.6747076691287293,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-zos-lpa",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1043863, 1041773, 1043869, 1043868, 1043866, 1042536, 1042807, 1042535, 1045038, 1044545 ],
+  "scores" : [ 2.529274004683841, 2.417091836734694, 1.900045595577574, 1.5690937253533113, 1.593233628820285, 1.2873301813393978, 1.1993857449380956, 1.1479591836734693, 1.0481366459627328, 0.984650977224423 ],
+  "keywordRanks" : [ 1, 4, 2, 6, 5, 33, 20, 24, 32, 22 ],
+  "vectorRanks" : [ 1, 3, 47, null, null, 17, null, null, null, null ],
+  "expandedQuery" : "What is the link pack area (LPA) used for in z/OS?",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "zos",
+      "score" : 1.0,
+      "raw_score" : 1.5176,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.9029,
+      "raw_score" : 1.3703,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "hlasm",
+      "score" : 0.5826,
+      "raw_score" : 0.8841,
+      "coverage" : 1.0,
+      "documents" : 3634
+    }, {
+      "product" : "cobol",
+      "score" : 0.3647,
+      "raw_score" : 0.5535,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.3382,
+      "raw_score" : 0.5132,
+      "coverage" : 0.8,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1043863,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 16. Overview of system programming > 16.3 Customizing the system > 16.3.3 Link pack area",
+    "score" : 2.529274004683841,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041773,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 5. z/OS storage concepts > 5.7 The common virtual storage area > 5.7.5 Link pack area",
+    "score" : 2.417091836734694,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043869,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 16. Overview of system programming > 16.3 Customizing the system > 16.3.6 Modified link pack area",
+    "score" : 1.900045595577574,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043868,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 16. Overview of system programming > 16.3 Customizing the system > 16.3.5 Fixed link pack area",
+    "score" : 1.5690937253533113,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043866,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 16. Overview of system programming > 16.3 Customizing the system > 16.3.5 Fixed link pack area",
+    "score" : 1.593233628820285,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042536,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 9. Managing file systems > 9.79 Sticky bit",
+    "score" : 1.2873301813393978,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042807,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 15. z/OS UNIX shell and programming tools > 15.1 Language Environment run-time library",
+    "score" : 1.1993857449380956,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042535,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 9. Managing file systems > 9.79 Sticky bit",
+    "score" : 1.1479591836734693,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1045038,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > Chapter 7. Setting options with the regular binder API > Setting options with the binder API",
+    "score" : 1.0481366459627328,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044545,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > Chapter 3. IEWBIND - Binder regular API functions > IEWBIND function reference > SAVEW: Save workmod > Return and reason codes",
+    "score" : 0.984650977224423,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-zos-acl",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1042149, 1042143, 1042153, 1042152, 1044248, 1043296, 1043674, 1043916 ],
+  "scores" : [ 2.4489795918367347, 2.435567345188007, 2.1106247409230736, 1.9562219124583953, 0.8928571428571428, 0.08694004758247521, 0.0645313181963558, 0.0469656185143465 ],
+  "keywordRanks" : [ 3, 1, 2, 5, 60, null, null, null ],
+  "vectorRanks" : [ 3, 5, 12, 34, null, 29, 38, 36 ],
+  "expandedQuery" : "How do I create an access ACL for a file in z/OS UNIX?",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "zos",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "zos",
+      "score" : 1.0,
+      "raw_score" : 1.7647,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "postgresql",
+      "score" : 0.4755,
+      "raw_score" : 0.8391,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "cics",
+      "score" : 0.4015,
+      "raw_score" : 0.7086,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "cobol",
+      "score" : 0.3225,
+      "raw_score" : 0.569,
+      "coverage" : 0.8,
+      "documents" : 3904
+    }, {
+      "product" : "gradle",
+      "score" : 0.3179,
+      "raw_score" : 0.561,
+      "coverage" : 1.0,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1042149,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.47 Create an access ACL using ISHELL",
+    "score" : 2.4489795918367347,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042143,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.41 Create an access ACL",
+    "score" : 2.435567345188007,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042153,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.51 Create an access ACL",
+    "score" : 2.1106247409230736,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042152,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.50 Select option to create an access ACL",
+    "score" : 1.9562219124583953,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044248,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Related publications > Other publications > z/OS UNIX references",
+    "score" : 0.8928571428571428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043296,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 5. Working with data sets",
+    "score" : 0.08694004758247521,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043674,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 11. Transaction management systems on z/OS > 11.4 What is Customer Information Control System > 11.4.5 CICS programming commands",
+    "score" : 0.0645313181963558,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043916,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 17. Using System Modification Program/Extended > 17.2 The SMP/E view of the system",
+    "score" : 0.0469656185143465,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-zos-encryption",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1041800, 1042104, 1041631, 1041632, 1042103, 1049908, 1041799, 1043344, 1043976, 1049588 ],
+  "scores" : [ 2.411499168448562, 1.9713438735177868, 1.9519056766595266, 1.862175400331099, 1.7475179087595827, 1.442307692307692, 1.462785064175656, 1.4051205831470528, 1.1763160203745382, 1.117940334161352 ],
+  "keywordRanks" : [ 1, 9, 2, 3, 13, 18, 6, 10, 15, 14 ],
+  "vectorRanks" : [ 9, 6, 18, 42, 49, null, 16, null, null, null ],
+  "expandedQuery" : "How does z/OS data set encryption protect data at rest?",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.079,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.8041,
+      "raw_score" : 0.8676,
+      "coverage" : 1.0,
+      "documents" : 2784
+    }, {
+      "product" : "zos",
+      "score" : 0.7634,
+      "raw_score" : 0.8236,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.6952,
+      "raw_score" : 0.75,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "clean-code",
+      "score" : 0.5755,
+      "raw_score" : 0.6209,
+      "coverage" : 0.8,
+      "documents" : 782
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1041800,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 5. z/OS storage concepts > 5.13 Pervasive Encryption > 5.13.3 DB2 and IMS and z/OS data set encryption",
+    "score" : 2.411499168448562,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042104,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.20 Data set security versus file security",
+    "score" : 1.9713438735177868,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041631,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 1. The World of IBM Z > 1.8 Data Facility Storage Management Subsystem > 1.8.1 z/OS Data Set Encryption",
+    "score" : 1.9519056766595266,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041632,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 1. The World of IBM Z > 1.8 Data Facility Storage Management Subsystem > 1.8.1 z/OS Data Set Encryption",
+    "score" : 1.862175400331099,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042103,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Chapter 6. Security customization > 6.20 Data set security versus file security",
+    "score" : 1.7475179087595827,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1049908,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 22. Translating messages > Allocating data sets for an application",
+    "score" : 1.442307692307692,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041799,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 5. z/OS storage concepts > 5.13 Pervasive Encryption > 5.13.2 z/OS DFSMS and pervasive encryption",
+    "score" : 1.462785064175656,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043344,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 5. Working with data sets > 5.13 z/OS UNIX file systems",
+    "score" : 1.4051205831470528,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043976,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 18. Security on z/OS > 18.8 Summary",
+    "score" : 1.1763160203745382,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1049588,
+    "docId" : 4221,
+    "title" : "z/OS: z/OS MVS Assembler Services Guide",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Assembler Services Guide > Chapter 14. Data-in-virtual > When to use data-in-virtual > Creating a linear data set",
+    "score" : 1.117940334161352,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-srt-abend-codes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981793, 981792, 976621, 981794, 976619, 981790, 975621, 976618, 977949, 980004 ],
+  "scores" : [ 2.615899876608496, 2.5370110643602923, 1.7937545388525782, 1.6306712040637725, 1.570048309178744, 1.585751563497278, 1.4897377777312986, 1.4444444444444444, 1.291079812206573, 1.238738738738739 ],
+  "keywordRanks" : [ 1, 2, 8, 4, 9, 3, 10, 15, 11, 14 ],
+  "vectorRanks" : [ 2, 9, 48, 42, null, 1, 11, null, null, null ],
+  "expandedQuery" : "Which CICS abend codes does the SRT system recovery table define?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.7201,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.6936,
+      "raw_score" : 1.1931,
+      "coverage" : 0.875,
+      "documents" : 3415
+    }, {
+      "product" : "zos",
+      "score" : 0.4119,
+      "raw_score" : 0.7085,
+      "coverage" : 0.875,
+      "documents" : 5243
+    }, {
+      "product" : "cobol",
+      "score" : 0.2791,
+      "raw_score" : 0.4801,
+      "coverage" : 0.875,
+      "documents" : 3904
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.2105,
+      "raw_score" : 0.3621,
+      "coverage" : 0.875,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 981793,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table > Abend codes: DFHSRT TYPE=SYSTEM|USER",
+    "score" : 2.615899876608496,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981792,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table > Abend codes: DFHSRT TYPE=SYSTEM|USER",
+    "score" : 2.5370110643602923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976621,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.7937545388525782,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981794,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table > DFHSRT example",
+    "score" : 1.6306712040637725,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976619,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.570048309178744,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 981790,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 4. Resource definition macros > SRT: system recovery table",
+    "score" : 1.585751563497278,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975621,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Abnormal termination recovery > Creating a program-level abend program or routine",
+    "score" : 1.4897377777312986,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976618,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.4444444444444444,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977949,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.16 Abend processing and dumps",
+    "score" : 1.291079812206573,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980004,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > Application programming for CICS function shipping > Function shipping exception conditions > Mirror transaction abend: remote resource",
+    "score" : 1.238738738738739,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cics-abend-processing",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 977949, 975621, 976619, 976620, 976618, 980017, 978257, 980004, 977196, 977643 ],
+  "scores" : [ 2.6557377049180326, 1.8046809296880113, 1.640625, 1.5671641791044773, 1.5217391304347825, 1.3636363636363635, 1.3291139240506329, 1.1491685263132339, 1.1216672591539283, 0.7091462879520449 ],
+  "keywordRanks" : [ 1, 3, 4, 7, 9, 17, 19, 13, 56, 33 ],
+  "vectorRanks" : [ 1, 48, null, null, null, null, null, null, 37, 2 ],
+  "expandedQuery" : "How does CICS abend processing and dump creation work?",
+  "effectiveProduct" : "cics",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 1.6196,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "cics",
+      "score" : 0.7097,
+      "raw_score" : 1.1494,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "zos",
+      "score" : 0.4777,
+      "raw_score" : 0.7737,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cobol",
+      "score" : 0.315,
+      "raw_score" : 0.5102,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.3148,
+      "raw_score" : 0.5098,
+      "coverage" : 1.0,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 977949,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.16 Abend processing and dumps",
+    "score" : 2.6557377049180326,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975621,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Abnormal termination recovery > Creating a program-level abend program or routine",
+    "score" : 1.8046809296880113,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976619,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.640625,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 976620,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.5671641791044773,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976618,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 11. Developing for recovery > Programming for recovery > Managing transaction and system failures > Handling abends and program level abend exits",
+    "score" : 1.5217391304347825,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980017,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > Application programming for CICS DPL > DPL exception conditions > Mirror transaction abend: DPL",
+    "score" : 1.3636363636363635,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978257,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining dump data sets > Defining system dump data sets",
+    "score" : 1.3291139240506329,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980004,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 5. Developing in an intersystem environment > Application programming for CICS function shipping > Function shipping exception conditions > Mirror transaction abend: remote resource",
+    "score" : 1.1491685263132339,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977196,
+    "docId" : 91,
+    "title" : "Architect's Guide to IBM CICS on System z",
+    "product" : "cics",
+    "headingPath" : "Architect's Guide to IBM CICS on System z > Chapter 4. CICS application modernization > 4.3 Event processing in CICS > 4.3.3 How CICS events work",
+    "score" : 1.1216672591539283,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977643,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.10 CICS dumps and traces > 2.10.2 Transaction dumps",
+    "score" : 0.7091462879520449,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-cobol-file-status",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 985269, 985270, 985277, 983356, 983355, 985273, 984342, 983114 ],
+  "scores" : [ 2.20415521978022, 2.162826420890937, 1.732726584388848, 1.7006802721088434, 1.5991471215351811, 1.4709909944491433, 0.6144948578858661, 0.6021246301532306 ],
+  "keywordRanks" : [ 4, 2, 8, 3, 7, 6, 46, 33 ],
+  "vectorRanks" : [ 5, 30, 9, null, null, 1, 26, null ],
+  "expandedQuery" : "What do COBOL file status codes mean and where are they documented?",
+  "effectiveProduct" : "cobol",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "cobol",
+      "score" : 1.0,
+      "raw_score" : 1.1635,
+      "coverage" : 1.0,
+      "documents" : 3904
+    }, {
+      "product" : "zos",
+      "score" : 0.8222,
+      "raw_score" : 0.9567,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.8142,
+      "raw_score" : 0.9473,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "cics",
+      "score" : 0.7102,
+      "raw_score" : 0.8263,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "clean-code",
+      "score" : 0.699,
+      "raw_score" : 0.8133,
+      "coverage" : 1.0,
+      "documents" : 782
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 985269,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Using file status keys",
+    "score" : 2.20415521978022,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985270,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Using file status keys",
+    "score" : 2.162826420890937,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985277,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Example: FILE STATUS and INVALID KEY",
+    "score" : 1.732726584388848,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983356,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 4. ENVIRONMENT DIVISION > Chapter 23. Input-Output section > FILE STATUS clause",
+    "score" : 1.7006802721088434,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983355,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 4. ENVIRONMENT DIVISION > Chapter 23. Input-Output section > FILE STATUS clause",
+    "score" : 1.5991471215351811,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985273,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 1. Coding your program > Chapter 13. Handling errors > Handling errors in input and output operations > Using VSAM status codes (VSAM files only)",
+    "score" : 1.4709909944491433,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984342,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 8. Compiler-directing statements and compiler directives > Chapter 113. Compiler-directing statements > USE statement > EXCEPTION/ERROR declarative",
+    "score" : 0.6144948578858661,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983114,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Part 1. COBOL language structure > Chapter 3. Character-strings: COBOL words and literals > Special registers > JSON-STATUS",
+    "score" : 0.6021246301532306,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "chunk-zos-completion-codes",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1041638, 1041807, 1041640, 1041729, 1042936, 1042937, 1041647, 1042933, 1043853, 1044265 ],
+  "scores" : [ 1.4107007793686603, 1.3580833782803106, 1.3246584384312452, 1.2686011904761902, 1.2339190896446544, 1.2180098258429157, 1.20726350413004, 1.1421574477175858, 0.3033088235294118, 0.25 ],
+  "keywordRanks" : [ 2, 9, 1, 45, 8, 10, 6, 24, null, null ],
+  "vectorRanks" : [ 19, null, 24, 12, null, null, 41, null, 8, 15 ],
+  "expandedQuery" : "Where are z/OS system and product completion codes explained?",
+  "effectiveProduct" : "zos",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 1.3462,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "zos",
+      "score" : 0.8584,
+      "raw_score" : 1.1556,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "cics",
+      "score" : 0.8038,
+      "raw_score" : 1.082,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.5955,
+      "raw_score" : 0.8016,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "hlasm",
+      "score" : 0.5453,
+      "raw_score" : 0.7341,
+      "coverage" : 1.0,
+      "documents" : 3634
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1041638,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 2. The z/OS system programmer",
+    "score" : 1.4107007793686603,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041807,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Front cover",
+    "score" : 1.3580833782803106,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041640,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 2. The z/OS system programmer > 2.2 z/OS system programmer management overview",
+    "score" : 1.3246584384312452,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041729,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 4. z/OS maintenance concepts > 4.3 The z/OS software management cycle > 4.3.5 System Modification Program Extended (SMP/E)",
+    "score" : 1.2686011904761902,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042936,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Related publications > Help from IBM",
+    "score" : 1.2339190896446544,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042937,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Back cover",
+    "score" : 1.2180098258429157,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1041647,
+    "docId" : 109,
+    "title" : "ABCs of z/OS System Programming Volume 1",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 1 > Chapter 2. The z/OS system programmer > 2.3 The system programmer and z/OS operations > 2.3.1 Planning",
+    "score" : 1.20726350413004,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1042933,
+    "docId" : 110,
+    "title" : "ABCs of z/OS System Programming Volume 9",
+    "product" : "zos",
+    "headingPath" : "ABCs of z/OS System Programming Volume 9 > Related publications > Other publications",
+    "score" : 1.1421574477175858,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043853,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Part 4 System programming on z/OS",
+    "score" : 0.3033088235294118,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1044265,
+    "docId" : 112,
+    "title" : "z/OS: z/OS MVS Program Management: Advanced Facilities",
+    "product" : "zos",
+    "headingPath" : "z/OS: z/OS MVS Program Management: Advanced Facilities > About this document > Referenced publications",
+    "score" : 0.25,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

@@ -131,6 +131,7 @@ CREATE TABLE query_log (
   coalesced           BOOLEAN,
   attempts            INT
 );
+CREATE INDEX ix_query_log_ts ON query_log (ts);
 
 CREATE TABLE term_alias (
   term_de       VARCHAR(200) NOT NULL,

@@ -1,0 +1,4440 @@
+[ {
+  "id" : "config-import",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084023, 1084025, 1083916, 1084772, 1084435, 1083988, 1084436, 1084109, 1084742, 1083990 ],
+  "scores" : [ 0.03278688524590164, 0.031024531024531024, 0.02877846790890269, 0.028665028665028666, 0.024475524475524476, 0.024562989752863168, 0.014925373134328358, 0.014492753623188406, 0.014084507042253521, 0.0136986301369863 ],
+  "keywordRanks" : [ 1, 6, 9, 14, 50, 19, 7, null, null, 13 ],
+  "vectorRanks" : [ 1, 3, 10, 6, 5, 24, null, 9, 11, null ],
+  "expandedQuery" : "How do I load an extra configuration file with spring.config.import?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.884,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.4299,
+      "raw_score" : 0.8099,
+      "coverage" : 0.875,
+      "documents" : 437
+    }, {
+      "product" : "docker",
+      "score" : 0.31,
+      "raw_score" : 0.584,
+      "coverage" : 0.75,
+      "documents" : 4086
+    }, {
+      "product" : "gradle",
+      "score" : 0.2872,
+      "raw_score" : 0.5411,
+      "coverage" : 0.875,
+      "documents" : 9089
+    }, {
+      "product" : "typescript",
+      "score" : 0.2612,
+      "raw_score" : 0.4921,
+      "coverage" : 0.625,
+      "documents" : 564
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084023,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Importing Additional Data > Using \"Fixed\" and \"Import Relative\" Locations",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084025,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Importing Extensionless Files",
+    "score" : 0.031024531024531024,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083916,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > Cassandra > Connecting to Cassandra",
+    "score" : 0.02877846790890269,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084772,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Change the Location of External Properties of an Application",
+    "score" : 0.028665028665028666,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084435,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing Additional Configuration Classes",
+    "score" : 0.024475524475524476,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083988,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Locating Auto-configuration Candidates",
+    "score" : 0.024562989752863168,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084436,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing XML Configuration",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084109,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Logback Extensions",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084742,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging > Use Composite Configuration to Configure Log4j 2",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083990,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Locating Auto-configuration Candidates > Deprecating and Replacing Auto-configuration Classes",
+    "score" : 0.0136986301369863,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "profiles-active",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084118, 1084116, 1083865, 1084032, 1012079, 1084777, 1083978, 1084775, 1084113, 1084021 ],
+  "scores" : [ 0.03278688524590164, 0.03200204813108039, 0.015151515151515152, 0.015625, 0.015339578454332554, 0.015384615384615385, 0.015151515151515152, 0.014925373134328358, 0.014492753623188406, 0.014084507042253521 ],
+  "keywordRanks" : [ 1, 2, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ 1, 3, null, 4, 10, 5, 6, 7, 9, 11 ],
+  "expandedQuery" : "Which property activates a profile (spring.profiles.active)?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.7651,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "gradle",
+      "score" : 0.4532,
+      "raw_score" : 0.8,
+      "coverage" : 1.0,
+      "documents" : 9089
+    }, {
+      "product" : "cics",
+      "score" : 0.408,
+      "raw_score" : 0.7203,
+      "coverage" : 0.7143,
+      "documents" : 7887
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.398,
+      "raw_score" : 0.7024,
+      "coverage" : 0.4286,
+      "documents" : 437
+    }, {
+      "product" : "maven",
+      "score" : 0.392,
+      "raw_score" : 0.692,
+      "coverage" : 0.7143,
+      "documents" : 2025
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084118,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Adding Active Profiles",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084116,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083865,
+    "docId" : 11,
+    "title" : "Observability",
+    "product" : "spring-boot",
+    "headingPath" : "Observability > OpenTelemetry Support > Environment variables > General",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1084032,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Activation Properties",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012079,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Core Properties",
+    "score" : 0.015339578454332554,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1084777,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Change Configuration Depending on the Environment",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083978,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Docker Compose Support > Activating Docker Compose Profiles",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084775,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Set the Active Spring Profiles",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084113,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Log4j2 Extensions > Profile-specific Configuration",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084021,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Profile Specific Files",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "lazy-init",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084674, 1084124, 1084683, 1084522, 1084407, 1084008, 1084354, 1084122, 1084507, 1083947 ],
+  "scores" : [ 0.03007688828584351, 0.02938045560996381, 0.0288981288981289, 0.02227361246348588, 0.019803921568627453, 0.019424799622819428, 0.018648018648018648, 0.016129032258064516, 0.015625, 0.015384615384615385 ],
+  "keywordRanks" : [ 7, 17, 5, 19, 42, 45, 57, null, null, null ],
+  "vectorRanks" : [ 6, 1, 14, 44, 40, 41, 39, 2, 4, 5 ],
+  "expandedQuery" : "What does spring.main.lazy-initialization do?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.2994,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "gradle",
+      "score" : 0.3475,
+      "raw_score" : 0.799,
+      "coverage" : 0.8,
+      "documents" : 9089
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3117,
+      "raw_score" : 0.7168,
+      "coverage" : 0.6,
+      "documents" : 437
+    }, {
+      "product" : "clean-code",
+      "score" : 0.2696,
+      "raw_score" : 0.6198,
+      "coverage" : 0.8,
+      "documents" : 782
+    }, {
+      "product" : "cics",
+      "score" : 0.1857,
+      "raw_score" : 0.427,
+      "coverage" : 0.4,
+      "documents" : 7887
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084674,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Initialize a Spring Batch Database",
+    "score" : 0.03007688828584351,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084124,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Lazy Initialization",
+    "score" : 0.02938045560996381,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084683,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Depend Upon an Initialized Database",
+    "score" : 0.0288981288981289,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084522,
+    "docId" : 85,
+    "title" : "Servlet Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Servlet Web Applications > Embedded Servlet Container Support > Servlet Context Initialization",
+    "score" : 0.02227361246348588,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084407,
+    "docId" : 70,
+    "title" : "Test Utilities",
+    "product" : "spring-boot",
+    "headingPath" : "Test Utilities > ConfigDataApplicationContextInitializer",
+    "score" : 0.019803921568627453,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084008,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Creating Your Own Starter > Starter Module",
+    "score" : 0.019424799622819428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084354,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.018648018648018648,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084122,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084507,
+    "docId" : 85,
+    "title" : "Servlet Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Servlet Web Applications > The \"Spring Web MVC Framework\" > ConfigurableWebBindingInitializer",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083947,
+    "docId" : 16,
+    "title" : "SQL Databases",
+    "product" : "spring-boot",
+    "headingPath" : "SQL Databases > JPA and Spring Data JPA > Open EntityManager in View",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "logging-group",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084093, 1084739, 1084232, 1084425, 1084441, 1083882, 1012071, 1084105, 1084649, 1084718 ],
+  "scores" : [ 0.032018442622950824, 0.0250384024577573, 0.020792932557638442, 0.016129032258064516, 0.016129032258064516, 0.015873015873015872, 0.015749007936507936, 0.015384615384615385, 0.015384615384615385, 0.015151515151515152 ],
+  "keywordRanks" : [ 4, 33, 31, 2, null, null, 3, null, 5, 6 ],
+  "vectorRanks" : [ 1, 10, 42, null, 2, 3, 4, 5, null, null ],
+  "expandedQuery" : "How do I define a logging.group for several packages?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.8864,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "docker",
+      "score" : 0.3404,
+      "raw_score" : 0.6422,
+      "coverage" : 0.8333,
+      "documents" : 4086
+    }, {
+      "product" : "cics",
+      "score" : 0.322,
+      "raw_score" : 0.6074,
+      "coverage" : 0.8333,
+      "documents" : 7887
+    }, {
+      "product" : "gradle",
+      "score" : 0.2766,
+      "raw_score" : 0.5217,
+      "coverage" : 0.8333,
+      "documents" : 9089
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.2667,
+      "raw_score" : 0.5031,
+      "coverage" : 0.8333,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084093,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Log Groups",
+    "score" : 0.032018442622950824,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084739,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging",
+    "score" : 0.0250384024577573,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084232,
+    "docId" : 38,
+    "title" : "Calling REST Services",
+    "product" : "spring-boot",
+    "headingPath" : "Calling REST Services > HTTP Service Interface Clients > Service Client Groups",
+    "score" : 0.020792932557638442,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084425,
+    "docId" : 72,
+    "title" : "Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Auto-configuration > Auto-configuration Packages",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084441,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Property Defaults",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083882,
+    "docId" : 13,
+    "title" : "Tracing",
+    "product" : "spring-boot",
+    "headingPath" : "Tracing > Logging Correlation IDs",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012071,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Core Properties",
+    "score" : 0.015749007936507936,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1084105,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging > Customizing Structured Logging JSON",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084649,
+    "docId" : 419,
+    "title" : "Data Access",
+    "product" : "spring-boot",
+    "headingPath" : "Data Access > Configure a Custom DataSource",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084718,
+    "docId" : 424,
+    "title" : "Traditional Deployment",
+    "product" : "spring-boot",
+    "headingPath" : "Traditional Deployment > Deploying a WAR to WebLogic",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cache-caffeine",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084159, 1084169, 1083826, 1084660, 1084296, 1084618, 1084297, 1084305, 1084307, 1084264 ],
+  "scores" : [ 0.03128054740957967, 0.03076923076923077, 0.028577260665441927, 0.028258706467661692, 0.0265113137453563, 0.02571241401899771, 0.025274725274725275, 0.023959827833572454, 0.023769338959212377, 0.022657450076804916 ],
+  "keywordRanks" : [ 6, 5, 9, 15, 3, 11, 10, 22, 19, 33 ],
+  "vectorRanks" : [ 2, 5, 11, 7, 34, 26, 31, 25, 30, 24 ],
+  "expandedQuery" : "How do I use Caffeine as the cache provider?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.3204,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "gradle",
+      "score" : 0.3634,
+      "raw_score" : 0.8432,
+      "coverage" : 0.75,
+      "documents" : 9089
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.1948,
+      "raw_score" : 0.4519,
+      "coverage" : 0.75,
+      "documents" : 2784
+    }, {
+      "product" : "docker",
+      "score" : 0.1837,
+      "raw_score" : 0.4262,
+      "coverage" : 0.75,
+      "documents" : 4086
+    }, {
+      "product" : "postgresql",
+      "score" : 0.1244,
+      "raw_score" : 0.2886,
+      "coverage" : 0.75,
+      "documents" : 9886
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084159,
+    "docId" : 31,
+    "title" : "Caching",
+    "product" : "spring-boot",
+    "headingPath" : "Caching > Supported Cache Providers",
+    "score" : 0.03128054740957967,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084169,
+    "docId" : 31,
+    "title" : "Caching",
+    "product" : "spring-boot",
+    "headingPath" : "Caching > Supported Cache Providers > Caffeine",
+    "score" : 0.03076923076923077,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083826,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Supported Metrics and Meters > Cache Metrics",
+    "score" : 0.028577260665441927,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084660,
+    "docId" : 419,
+    "title" : "Data Access",
+    "product" : "spring-boot",
+    "headingPath" : "Data Access > Configure Hibernate Second-Level Caching",
+    "score" : 0.028258706467661692,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084296,
+    "docId" : 50,
+    "title" : "AOT Cache",
+    "product" : "spring-boot",
+    "headingPath" : "AOT Cache",
+    "score" : 0.0265113137453563,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084618,
+    "docId" : 414,
+    "title" : "AOT Cache",
+    "product" : "spring-boot",
+    "headingPath" : "AOT Cache > Packaging an Application Using AOT Cache and Dockerfiles",
+    "score" : 0.02571241401899771,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084297,
+    "docId" : 50,
+    "title" : "AOT Cache",
+    "product" : "spring-boot",
+    "headingPath" : "AOT Cache > CDS",
+    "score" : 0.025274725274725275,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084305,
+    "docId" : 54,
+    "title" : "Dockerfiles",
+    "product" : "spring-boot",
+    "headingPath" : "Dockerfiles > AOT cache",
+    "score" : 0.023959827833572454,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084307,
+    "docId" : 54,
+    "title" : "Dockerfiles",
+    "product" : "spring-boot",
+    "headingPath" : "Dockerfiles > AOT cache",
+    "score" : 0.023769338959212377,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084264,
+    "docId" : 44,
+    "title" : "JMS",
+    "product" : "spring-boot",
+    "headingPath" : "JMS > ActiveMQ Artemis Support",
+    "score" : 0.022657450076804916,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "batch-startup",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1011875, 1011899, 1011900, 1011912, 1012013, 1011915, 1011679, 1012010, 1011858, 1011918 ],
+  "scores" : [ 0.0014158848260446086, 0.0011269699867490859, 0.0011269699867490859, 1.4700501909509637E-4, 1.0899924133589226E-4, 0.0868219876228613, 0.08352895148669796, 0.08115942028985507, 0.07936507936507936, 0.078125 ],
+  "keywordRanks" : [ 2, 1, 8, 5, 6, 7, 12, 15, 3, 4 ],
+  "vectorRanks" : [ 23, 8, 2, 36, 3, 22, 11, 9, null, null ],
+  "expandedQuery" : "How do I stop Spring Batch jobs from running at application startup?",
+  "effectiveProduct" : "spring-batch",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-batch",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-batch",
+      "score" : 1.0,
+      "raw_score" : 2.0774,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.583,
+      "raw_score" : 1.2111,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.4468,
+      "raw_score" : 0.9281,
+      "coverage" : 0.8571,
+      "documents" : 7887
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.4008,
+      "raw_score" : 0.8325,
+      "coverage" : 0.8571,
+      "documents" : 3415
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.4007,
+      "raw_score" : 0.8325,
+      "coverage" : 0.8571,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.0014158848260446086,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011899,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages",
+    "score" : 0.0011269699867490859,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011900,
+    "docId" : 255,
+    "title" : "Launching Batch Jobs through Messages",
+    "product" : "spring-batch",
+    "headingPath" : "Launching Batch Jobs through Messages",
+    "score" : 0.0011269699867490859,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011912,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 1.4700501909509637E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012013,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Graceful Shutdown support",
+    "score" : 1.0899924133589226E-4,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011915,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Usage Scenarios",
+    "score" : 0.0868219876228613,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011679,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from within a Web Container",
+    "score" : 0.08352895148669796,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012010,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > New command line operator",
+    "score" : 0.08115942028985507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011858,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture",
+    "score" : 0.07936507936507936,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011918,
+    "docId" : 259,
+    "title" : "Spring Batch Observability",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Observability",
+    "score" : 0.078125,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "testcontainers-service-connection",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084416, 1084410, 1083984, 1083981, 1084384, 1084353, 1084260, 1012200, 1084291, 1083924 ],
+  "scores" : [ 0.03278688524590164, 0.03200204813108039, 0.030017921146953404, 0.029709507042253523, 0.021315192743764172, 0.020317656765676567, 0.014925373134328358, 0.012903762903762904, 0.0125, 0.012345679012345678 ],
+  "keywordRanks" : [ 1, 2, 12, 11, 38, 41, null, 17, null, 21 ],
+  "vectorRanks" : [ 1, 3, 2, 4, 30, 36, 7, 18, 20, null ],
+  "expandedQuery" : "What does @ServiceConnection do for Testcontainers?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 3.7534,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.0,
+      "raw_score" : 0.0,
+      "coverage" : 0.0,
+      "documents" : 7887
+    }, {
+      "product" : "clean-code",
+      "score" : 0.0,
+      "raw_score" : 0.0,
+      "coverage" : 0.0,
+      "documents" : 782
+    }, {
+      "product" : "cobol",
+      "score" : 0.0,
+      "raw_score" : 0.0,
+      "coverage" : 0.0,
+      "documents" : 3904
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.0,
+      "raw_score" : 0.0,
+      "coverage" : 0.0,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084416,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers > Service Connections",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084410,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083984,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Testcontainers Support > Using Testcontainers at Development Time > Importing Testcontainers Declaration Classes",
+    "score" : 0.030017921146953404,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083981,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Testcontainers Support > Using Testcontainers at Development Time",
+    "score" : 0.029709507042253523,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084384,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Auto-configured JDBC Tests",
+    "score" : 0.021315192743764172,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084353,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.020317656765676567,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084260,
+    "docId" : 44,
+    "title" : "JMS",
+    "product" : "spring-boot",
+    "headingPath" : "JMS",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012200,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Testcontainers Properties",
+    "score" : 0.012903762903762904,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1084291,
+    "docId" : 47,
+    "title" : "RSocket",
+    "product" : "spring-boot",
+    "headingPath" : "RSocket > Calling RSocket Services with RSocketRequester",
+    "score" : 0.0125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083924,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > LDAP > SSL",
+    "score" : 0.012345679012345678,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "actuator-exposure",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1083725, 1083724, 1012041, 1084770, 1083782, 1084440, 1084030, 1083865, 1083995, 1084441 ],
+  "scores" : [ 0.030776515151515152, 0.02938045560996381, 0.023125420063703574, 0.01639344262295082, 0.016129032258064516, 0.016129032258064516, 0.015873015873015872, 0.015384615384615385, 0.015625, 0.015384615384615385 ],
+  "keywordRanks" : [ 6, 17, 8, 1, null, 2, 3, null, 4, 5 ],
+  "vectorRanks" : [ 4, 1, 6, null, 2, null, null, null, null, null ],
+  "expandedQuery" : "Which property controls management.endpoints.web.exposure.include?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.987,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.427,
+      "raw_score" : 0.8484,
+      "coverage" : 0.875,
+      "documents" : 2784
+    }, {
+      "product" : "cics",
+      "score" : 0.3057,
+      "raw_score" : 0.6074,
+      "coverage" : 0.875,
+      "documents" : 7887
+    }, {
+      "product" : "docker",
+      "score" : 0.2774,
+      "raw_score" : 0.5511,
+      "coverage" : 0.875,
+      "documents" : 4086
+    }, {
+      "product" : "typescript",
+      "score" : 0.2714,
+      "raw_score" : 0.5393,
+      "coverage" : 0.75,
+      "documents" : 564
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1083725,
+    "docId" : 4,
+    "title" : "Endpoints",
+    "product" : "spring-boot",
+    "headingPath" : "Endpoints > Security",
+    "score" : 0.030776515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083724,
+    "docId" : 4,
+    "title" : "Endpoints",
+    "product" : "spring-boot",
+    "headingPath" : "Endpoints > Exposing Endpoints",
+    "score" : 0.02938045560996381,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012041,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Actuator Properties",
+    "score" : 0.023125420063703574,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1084770,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Automatically Expand Properties at Build Time > Automatic Property Expansion Using Gradle",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083782,
+    "docId" : 7,
+    "title" : "Monitoring and Management over JMX",
+    "product" : "spring-boot",
+    "headingPath" : "Monitoring and Management over JMX > Disabling JMX Endpoints",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084440,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Property Defaults",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084030,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Property Placeholders",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083865,
+    "docId" : 11,
+    "title" : "Observability",
+    "product" : "spring-boot",
+    "headingPath" : "Observability > OpenTelemetry Support > Environment variables > General",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1083995,
+    "docId" : 19,
+    "title" : "Creating Your Own Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Creating Your Own Auto-configuration > Condition Annotations > Property Conditions",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084441,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Property Defaults",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : true,
+  "tableBranchActive" : true,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "http-interface",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084230, 1084228, 1083777, 1083853, 1083824, 1084731, 1084456, 1084730, 1083908, 1083883 ],
+  "scores" : [ 0.03278688524590164, 0.03125763125763126, 0.031009615384615385, 0.024925373134328358, 0.024386724386724387, 0.023608316566063048, 0.021831988609397245, 0.015625, 0.014492753623188406, 0.014084507042253521 ],
+  "keywordRanks" : [ 1, 3, 5, 7, 39, 11, 26, 4, 9, null ],
+  "vectorRanks" : [ 1, 5, 4, 40, 10, 45, 38, null, null, 11 ],
+  "expandedQuery" : "How do I declare an HTTP client with @HttpExchange?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.3763,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "typescript",
+      "score" : 0.2135,
+      "raw_score" : 0.5075,
+      "coverage" : 0.75,
+      "documents" : 564
+    }, {
+      "product" : "gradle",
+      "score" : 0.2122,
+      "raw_score" : 0.5042,
+      "coverage" : 0.75,
+      "documents" : 9089
+    }, {
+      "product" : "maven",
+      "score" : 0.1989,
+      "raw_score" : 0.4727,
+      "coverage" : 0.75,
+      "documents" : 2025
+    }, {
+      "product" : "cics",
+      "score" : 0.182,
+      "raw_score" : 0.4326,
+      "coverage" : 0.75,
+      "documents" : 7887
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084230,
+    "docId" : 38,
+    "title" : "Calling REST Services",
+    "product" : "spring-boot",
+    "headingPath" : "Calling REST Services > HTTP Service Interface Clients",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084228,
+    "docId" : 38,
+    "title" : "Calling REST Services",
+    "product" : "spring-boot",
+    "headingPath" : "Calling REST Services > HTTP Client Detection for RestClient > Global HTTP Client Configuration",
+    "score" : 0.03125763125763126,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083777,
+    "docId" : 5,
+    "title" : "Recording HTTP Exchanges",
+    "product" : "spring-boot",
+    "headingPath" : "Recording HTTP Exchanges",
+    "score" : 0.031009615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083853,
+    "docId" : 10,
+    "title" : "Monitoring and Management Over HTTP",
+    "product" : "spring-boot",
+    "headingPath" : "Monitoring and Management Over HTTP > Disabling HTTP Endpoints",
+    "score" : 0.024925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083824,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Supported Metrics and Meters > HTTP Client Metrics",
+    "score" : 0.024386724386724387,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084731,
+    "docId" : 427,
+    "title" : "HTTP Clients",
+    "product" : "spring-boot",
+    "headingPath" : "HTTP Clients > Configure the TcpClient used by a Reactor Netty-based WebClient",
+    "score" : 0.023608316566063048,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084456,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Remote Applications > Running the Remote Client Application",
+    "score" : 0.021831988609397245,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084730,
+    "docId" : 427,
+    "title" : "HTTP Clients",
+    "product" : "spring-boot",
+    "headingPath" : "HTTP Clients",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083908,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > Elasticsearch > Connecting to Elasticsearch Using REST clients",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083883,
+    "docId" : 13,
+    "title" : "Tracing",
+    "product" : "spring-boot",
+    "headingPath" : "Tracing > Propagating Traces",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "kafka-template",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084270, 1084275, 1015276, 1015279, 1015330, 1015336, 1016264, 1014036, 1014745, 1015707 ],
+  "scores" : [ 0.07106223880224265, 0.062271635868724404, 0.04918032786885246, 0.047619047619047616, 0.04838709677419355, 0.04411764705882353, 0.046153846153846156, 0.045454545454545456, 0.04199077125906394, 0.04477611940298507 ],
+  "keywordRanks" : [ 4, 12, 1, 3, 2, 8, 5, 6, 22, 7 ],
+  "vectorRanks" : [ 2, 19, null, null, null, null, null, null, 14, null ],
+  "expandedQuery" : "How do I send a Kafka message with KafkaTemplate?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "spring-batch",
+      "score" : 1.0,
+      "raw_score" : 3.4428,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.6652,
+      "raw_score" : 2.29,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "home-assistant",
+      "score" : 0.1143,
+      "raw_score" : 0.3935,
+      "coverage" : 0.75,
+      "documents" : 25462
+    }, {
+      "product" : "cics",
+      "score" : 0.0825,
+      "raw_score" : 0.2842,
+      "coverage" : 0.5,
+      "documents" : 7887
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.0679,
+      "raw_score" : 0.2336,
+      "coverage" : 0.5,
+      "documents" : 3415
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084270,
+    "docId" : 45,
+    "title" : "Apache Kafka Support",
+    "product" : "spring-boot",
+    "headingPath" : "Apache Kafka Support > Sending a Message",
+    "score" : 0.07106223880224265,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084275,
+    "docId" : 45,
+    "title" : "Apache Kafka Support",
+    "product" : "spring-boot",
+    "headingPath" : "Apache Kafka Support > Testing with Embedded Kafka",
+    "score" : 0.062271635868724404,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015276,
+    "docId" : 1117,
+    "title" : "Send a notification message",
+    "product" : "home-assistant",
+    "headingPath" : "Send a notification message",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015279,
+    "docId" : 1117,
+    "title" : "Send a notification message",
+    "product" : "home-assistant",
+    "headingPath" : "Send a notification message > Action: send a notification with a front door camera snapshot",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015330,
+    "docId" : 1126,
+    "title" : "Send a notification message",
+    "product" : "home-assistant",
+    "headingPath" : "Send a notification message",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015336,
+    "docId" : 1126,
+    "title" : "Send a notification message",
+    "product" : "home-assistant",
+    "headingPath" : "Send a notification message > Good to know > Automation: send a notification when someone arrives home",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1016264,
+    "docId" : 1327,
+    "title" : "Send message",
+    "product" : "home-assistant",
+    "headingPath" : "Send message",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014036,
+    "docId" : 854,
+    "title" : "Send message",
+    "product" : "home-assistant",
+    "headingPath" : "Send message",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014745,
+    "docId" : 1010,
+    "title" : "Send message",
+    "product" : "home-assistant",
+    "headingPath" : "Send message > Options in YAML",
+    "score" : 0.04199077125906394,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015707,
+    "docId" : 1208,
+    "title" : "Send message",
+    "product" : "home-assistant",
+    "headingPath" : "Send message",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "config-tree",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1055829, 1055832, 1051273, 1072680, 1051264, 1072512, 1074042, 1014442, 1073418, 1020431 ],
+  "scores" : [ 0.07954545454545454, 0.07, 0.06907894736842105, 0.05992421148760975, 0.058333333333333334, 0.05828245226877112, 0.054546397636157595, 0.04918032786885246, 0.0483479433593215, 0.04838709677419355 ],
+  "keywordRanks" : [ 6, 15, 16, 11, 30, 13, 18, 1, 28, 2 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How can I read configuration values from a directory tree?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "postgresql",
+      "score" : 1.0,
+      "raw_score" : 1.0446,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "gradle",
+      "score" : 0.8364,
+      "raw_score" : 0.8737,
+      "coverage" : 1.0,
+      "documents" : 9089
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.7432,
+      "raw_score" : 0.7764,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.7407,
+      "raw_score" : 0.7737,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.7312,
+      "raw_score" : 0.7638,
+      "coverage" : 1.0,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1055829,
+    "docId" : 5009,
+    "title" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree > 39.1. The Query Tree #",
+    "score" : 0.07954545454545454,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1055832,
+    "docId" : 5009,
+    "title" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 39.1. The Query Tree > 39.1. The Query Tree #",
+    "score" : 0.07,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051273,
+    "docId" : 4398,
+    "title" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes > Note",
+    "score" : 0.06907894736842105,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1072680,
+    "docId" : 6983,
+    "title" : "Configuration Cache Status",
+    "product" : "gradle",
+    "headingPath" : "Configuration Cache Status > Not Yet Implemented > Selective Exclusion of Sensitive Values from Cache Entries",
+    "score" : 0.05992421148760975,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1051264,
+    "docId" : 4398,
+    "title" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 65.1. B-Tree Indexes > 65.1.3. B-Tree Support Functions #",
+    "score" : 0.058333333333333334,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1072512,
+    "docId" : 6978,
+    "title" : "Configuration Cache",
+    "product" : "gradle",
+    "headingPath" : "Configuration Cache > How It Works > Build Configuration Inputs",
+    "score" : 0.05828245226877112,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1074042,
+    "docId" : 7117,
+    "title" : "Migrating Builds From Apache Ant",
+    "product" : "gradle",
+    "headingPath" : "Migrating Builds From Apache Ant > Managing dependencies > Serving dependencies from a directory",
+    "score" : 0.054546397636157595,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014442,
+    "docId" : 956,
+    "title" : "Read from KNX bus",
+    "product" : "home-assistant",
+    "headingPath" : "Read from KNX bus",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073418,
+    "docId" : 7077,
+    "title" : "How to Resolve Specific Artifacts from a Module Dependency with Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Resolve Specific Artifacts from a Module Dependency with Gradle",
+    "score" : 0.0483479433593215,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020431,
+    "docId" : 1950,
+    "title" : "Can I run Home Assistant from a USB drive on a Raspberry Pi 4?",
+    "product" : "home-assistant",
+    "headingPath" : "Can I run Home Assistant from a USB drive on a Raspberry Pi 4? > Booting fully from USB",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "profile-specific-files",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1081001, 1080991, 1084121, 1084119, 1084021, 1084020, 1061446, 1064108, 1063770, 1061442 ],
+  "scores" : [ 0.06350419279181144, 0.0615976003985238, 0.05573770491803279, 0.0545409429280397, 0.052605459057071965, 0.05147270114942529, 0.04411764705882353, 0.03529411764705882, 0.03409090909090909, 0.03571428571428571 ],
+  "keywordRanks" : [ 12, 6, 1, 2, 5, 4, 8, 25, 28, 24 ],
+  "vectorRanks" : [ 17, null, 1, 5, 2, 27, null, null, null, null ],
+  "expandedQuery" : "How do profile-specific application files work? profiles",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.4384,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "maven",
+      "score" : 0.7103,
+      "raw_score" : 1.0217,
+      "coverage" : 1.0,
+      "documents" : 2025
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.685,
+      "raw_score" : 0.9852,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "zos",
+      "score" : 0.6675,
+      "raw_score" : 0.9601,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.5761,
+      "raw_score" : 0.8286,
+      "coverage" : 1.0,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1081001,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > Profile Order",
+    "score" : 0.06350419279181144,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1080991,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > How can a profile be triggered? How does this vary according to the type of profile being used? > Implicit profile activation > Files",
+    "score" : 0.0615976003985238,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084121,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Profile-specific Configuration Files",
+    "score" : 0.05573770491803279,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084119,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Profile Groups",
+    "score" : 0.0545409429280397,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084021,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Profile Specific Files",
+    "score" : 0.052605459057071965,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084020,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Profile Specific Files",
+    "score" : 0.05147270114942529,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061446,
+    "docId" : 5645,
+    "title" : "Using profiles with Compose | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Using profiles with Compose | Docker Docs > Stop application and services with specific profiles",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1064108,
+    "docId" : 5800,
+    "title" : "How nodes work | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "How nodes work | Docker Docs > Learn more",
+    "score" : 0.03529411764705882,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1063770,
+    "docId" : 5775,
+    "title" : "Seccomp security profiles for Docker | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Seccomp security profiles for Docker | Docker Docs > Pass a profile for a container",
+    "score" : 0.03409090909090909,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061442,
+    "docId" : 5645,
+    "title" : "Using profiles with Compose | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Using profiles with Compose | Docker Docs > Start specific profiles",
+    "score" : 0.03571428571428571,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "logging-to-file",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1037201, 1020408, 1061715, 1013753, 1037199, 1062130, 1066604, 1020433, 1013750, 1016499 ],
+  "scores" : [ 0.05155925155925156, 0.04918032786885246, 0.04857157779861672, 0.04838709677419355, 0.04873949579831933, 0.048013283800931464, 0.0475868544600939, 0.046875, 0.047619047619047616, 0.04477611940298507 ],
+  "keywordRanks" : [ 5, 1, 26, 2, 10, 27, 11, 4, 3, 7 ],
+  "vectorRanks" : [ 14, null, null, null, 8, null, 15, null, null, null ],
+  "expandedQuery" : "How do I write logs to a file instead of only the console?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "db2-zos",
+      "score" : 1.0,
+      "raw_score" : 0.9904,
+      "coverage" : 1.0,
+      "documents" : 3415
+    }, {
+      "product" : "docker",
+      "score" : 0.7848,
+      "raw_score" : 0.7772,
+      "coverage" : 1.0,
+      "documents" : 4086
+    }, {
+      "product" : "cics",
+      "score" : 0.744,
+      "raw_score" : 0.7369,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "typescript",
+      "score" : 0.6917,
+      "raw_score" : 0.685,
+      "coverage" : 1.0,
+      "documents" : 564
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.6791,
+      "raw_score" : 0.6726,
+      "coverage" : 1.0,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1037201,
+    "docId" : 3999,
+    "title" : "Logs on Home Assistant OS",
+    "product" : "home-assistant",
+    "headingPath" : "Logs on Home Assistant OS > Writing the Home Assistant log to a file > To write the Home Assistant log to a file",
+    "score" : 0.05155925155925156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061715,
+    "docId" : 5679,
+    "title" : "Read the daemon logs | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Read the daemon logs | Docker Docs",
+    "score" : 0.04857157779861672,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013753,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do > Options in YAML",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1037199,
+    "docId" : 3999,
+    "title" : "Logs on Home Assistant OS",
+    "product" : "home-assistant",
+    "headingPath" : "Logs on Home Assistant OS > Writing the Home Assistant log to a file",
+    "score" : 0.04873949579831933,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062130,
+    "docId" : 5706,
+    "title" : "View container logs | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "View container logs | Docker Docs",
+    "score" : 0.048013283800931464,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066604,
+    "docId" : 6152,
+    "title" : "Console Launcher",
+    "product" : "junit",
+    "headingPath" : "Console Launcher > Redirecting Standard Output/Error to Files",
+    "score" : 0.0475868544600939,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013750,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do > Options in the UI",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1016499,
+    "docId" : 1383,
+    "title" : "Write to system log",
+    "product" : "home-assistant",
+    "headingPath" : "Write to system log",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "structured-logging",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084102, 1084100, 1084741, 1084736, 1056232, 1062193, 1068976, 1069077, 1062194, 1068971 ],
+  "scores" : [ 0.08360655737704918, 0.08195564516129032, 0.06, 0.056249999999999994, 0.05288461538461539, 0.048995695839311335, 0.04782738992982366, 0.048132822271454705, 0.04714798564020742, 0.04675261712241189 ],
+  "keywordRanks" : [ 1, 2, 15, 20, 18, 8, 27, 41, 9, 29 ],
+  "vectorRanks" : [ 1, 4, null, null, null, 22, null, 20, 49, null ],
+  "expandedQuery" : "How do I enable JSON structured logging in the Elastic Common Schema format?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.441,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.774,
+      "raw_score" : 1.1154,
+      "coverage" : 1.0,
+      "documents" : 2784
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.5021,
+      "raw_score" : 0.7236,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "docker",
+      "score" : 0.4516,
+      "raw_score" : 0.6508,
+      "coverage" : 0.875,
+      "documents" : 4086
+    }, {
+      "product" : "cics",
+      "score" : 0.4318,
+      "raw_score" : 0.6222,
+      "coverage" : 1.0,
+      "documents" : 7887
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084102,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging > Elastic Common Schema",
+    "score" : 0.08360655737704918,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084100,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Structured Logging",
+    "score" : 0.08195564516129032,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084741,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Log4j for Logging > Use YAML or JSON to Configure Log4j 2",
+    "score" : 0.06,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084736,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.056249999999999994,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1056232,
+    "docId" : 5049,
+    "title" : "PostgreSQL: Documentation: 19: 19.8. Error Reporting and Logging",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 19.8. Error Reporting and Logging > 19.8.5. Using JSON-Format Log Output #",
+    "score" : 0.05288461538461539,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062193,
+    "docId" : 5714,
+    "title" : "JSON File logging driver | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "JSON File logging driver | Docker Docs",
+    "score" : 0.048995695839311335,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1068976,
+    "docId" : 6741,
+    "title" : "Logging Architecture",
+    "product" : "kubernetes",
+    "headingPath" : "Logging Architecture > Cluster-level logging architectures > Using a sidecar container with the logging agent > Note:",
+    "score" : 0.04782738992982366,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069077,
+    "docId" : 6748,
+    "title" : "System Logs",
+    "product" : "kubernetes",
+    "headingPath" : "System Logs > Klog > JSON log format > Warning:",
+    "score" : 0.048132822271454705,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1062194,
+    "docId" : 5714,
+    "title" : "JSON File logging driver | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "JSON File logging driver | Docker Docs > Usage",
+    "score" : 0.04714798564020742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1068971,
+    "docId" : 6741,
+    "title" : "Logging Architecture",
+    "product" : "kubernetes",
+    "headingPath" : "Logging Architecture > Cluster-level logging architectures > Using a sidecar container with the logging agent > Streaming sidecar container",
+    "score" : 0.04675261712241189,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "custom-banner",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084125, 1084628, 1084745, 1084623, 1084374, 1084432, 1084353, 1084756, 1084698, 1084127 ],
+  "scores" : [ 0.02530334418467002, 0.020416666666666666, 0.01639344262295082, 0.016129032258064516, 0.015873015873015872, 0.015625, 0.015625, 0.015384615384615385, 0.015151515151515152, 0.014925373134328358 ],
+  "keywordRanks" : [ 49, 36, null, 2, 3, null, 4, null, null, null ],
+  "vectorRanks" : [ 2, 40, 1, null, null, 4, null, 5, 6, 7 ],
+  "expandedQuery" : "How do I replace the Spring Boot startup banner with my own?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.2177,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "clean-code",
+      "score" : 0.4841,
+      "raw_score" : 1.0737,
+      "coverage" : 0.8333,
+      "documents" : 782
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3918,
+      "raw_score" : 0.8688,
+      "coverage" : 0.8333,
+      "documents" : 437
+    }, {
+      "product" : "junit",
+      "score" : 0.3886,
+      "raw_score" : 0.8618,
+      "coverage" : 0.8333,
+      "documents" : 972
+    }, {
+      "product" : "gradle",
+      "score" : 0.336,
+      "raw_score" : 0.7452,
+      "coverage" : 1.0,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084125,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Customizing the Banner",
+    "score" : 0.02530334418467002,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084628,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Build an ApplicationContext Hierarchy (Adding a Parent or Root Context)",
+    "score" : 0.020416666666666666,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084745,
+    "docId" : 432,
+    "title" : "Developing Your First GraalVM Native Application",
+    "product" : "spring-boot",
+    "headingPath" : "Developing Your First GraalVM Native Application",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084623,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Create Your Own FailureAnalyzer",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084374,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Auto-configured Spring MVC Tests",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084432,
+    "docId" : 73,
+    "title" : "Build Systems",
+    "product" : "spring-boot",
+    "headingPath" : "Build Systems > Starters",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084353,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084756,
+    "docId" : 432,
+    "title" : "Developing Your First GraalVM Native Application",
+    "product" : "spring-boot",
+    "headingPath" : "Developing Your First GraalVM Native Application > Building a Native Image using Native Build Tools > Using Maven",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084698,
+    "docId" : 421,
+    "title" : "Deploying to the Cloud",
+    "product" : "spring-boot",
+    "headingPath" : "Deploying to the Cloud > OpenShift",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084127,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Customizing SpringApplication",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "application-arguments",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084360, 1084625, 1084137, 1084634, 1084463, 1084629, 1084013, 1084775, 1084009, 1084078 ],
+  "scores" : [ 0.029138513513513514, 0.026333907056798625, 0.024868018894137263, 0.024722573395139766, 0.02332657200811359, 0.01639344262295082, 0.016129032258064516, 0.015384615384615385, 0.015151515151515152, 0.014925373134328358 ],
+  "keywordRanks" : [ 14, 10, 58, 53, 56, 1, null, null, null, null ],
+  "vectorRanks" : [ 4, 23, 1, 3, 8, null, 2, 5, 6, 7 ],
+  "expandedQuery" : "How do I access the command-line arguments in a Spring Boot application?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.5131,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.7217,
+      "raw_score" : 1.092,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "clean-code",
+      "score" : 0.4336,
+      "raw_score" : 0.656,
+      "coverage" : 0.875,
+      "documents" : 782
+    }, {
+      "product" : "postgresql",
+      "score" : 0.4053,
+      "raw_score" : 0.6133,
+      "coverage" : 1.0,
+      "documents" : 9886
+    }, {
+      "product" : "gradle",
+      "score" : 0.4035,
+      "raw_score" : 0.6105,
+      "coverage" : 1.0,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084360,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Application Arguments",
+    "score" : 0.029138513513513514,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084625,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.026333907056798625,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1084137,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Accessing Application Arguments",
+    "score" : 0.024868018894137263,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084634,
+    "docId" : 417,
+    "title" : "Batch Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Batch Applications > Running From the Command Line",
+    "score" : 0.024722573395139766,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084463,
+    "docId" : 78,
+    "title" : "Running Your Application",
+    "product" : "spring-boot",
+    "headingPath" : "Running Your Application > Using the Maven Plugin",
+    "score" : 0.02332657200811359,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084629,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Create a Non-web Application",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084013,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > Accessing Command Line Properties",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084775,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Set the Active Spring Profiles",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084009,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084078,
+    "docId" : 24,
+    "title" : "Kotlin Support",
+    "product" : "spring-boot",
+    "headingPath" : "Kotlin Support > Kotlin API > runApplication",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "jdbc-client",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1083940, 1083929, 1084671, 1083917, 1084685, 1083900, 1084385, 1084720, 1084417, 1083854 ],
+  "scores" : [ 0.03200204813108039, 0.029206349206349208, 0.02488425925925926, 0.020456905503634475, 0.01639344262295082, 0.015384615384615385, 0.015151515151515152, 0.013888888888888888, 0.013333333333333334, 0.0136986301369863 ],
+  "keywordRanks" : [ 3, 15, 4, 30, 1, 5, null, null, null, null ],
+  "vectorRanks" : [ 2, 3, 48, 47, null, null, 6, 12, 15, 13 ],
+  "expandedQuery" : "How do I query a database with JdbcClient?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.5568,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.2112,
+      "raw_score" : 0.5401,
+      "coverage" : 0.6667,
+      "documents" : 17251
+    }, {
+      "product" : "postgresql",
+      "score" : 0.1459,
+      "raw_score" : 0.3731,
+      "coverage" : 0.6667,
+      "documents" : 9886
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.0927,
+      "raw_score" : 0.2371,
+      "coverage" : 0.6667,
+      "documents" : 3415
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.0922,
+      "raw_score" : 0.2356,
+      "coverage" : 0.6667,
+      "documents" : 437
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1083940,
+    "docId" : 16,
+    "title" : "SQL Databases",
+    "product" : "spring-boot",
+    "headingPath" : "SQL Databases > Using JdbcClient",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083929,
+    "docId" : 16,
+    "title" : "SQL Databases",
+    "product" : "spring-boot",
+    "headingPath" : "SQL Databases",
+    "score" : 0.029206349206349208,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084671,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Initialize a Database Using Hibernate",
+    "score" : 0.02488425925925926,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083917,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > Cassandra > Spring Data Cassandra Repositories",
+    "score" : 0.020456905503634475,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084685,
+    "docId" : 420,
+    "title" : "Database Initialization",
+    "product" : "spring-boot",
+    "headingPath" : "Database Initialization > Depend Upon an Initialized Database > Detect a Bean That Depends On Database Initialization",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083900,
+    "docId" : 15,
+    "title" : "Working with NoSQL Technologies",
+    "product" : "spring-boot",
+    "headingPath" : "Working with NoSQL Technologies > MongoDB > Connecting to a MongoDB Database",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084385,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Auto-configured Data JDBC Tests",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084720,
+    "docId" : 425,
+    "title" : "Docker Compose",
+    "product" : "spring-boot",
+    "headingPath" : "Docker Compose > Customizing the JDBC URL",
+    "score" : 0.013888888888888888,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084417,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers > Service Connections",
+    "score" : 0.013333333333333334,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1083854,
+    "docId" : 11,
+    "title" : "Observability",
+    "product" : "spring-boot",
+    "headingPath" : "Observability",
+    "score" : 0.0136986301369863,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "jta-transactions",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084212, 1084215, 979633, 979634, 1059588, 1059567, 1059566, 1020408, 1073439, 1020433 ],
+  "scores" : [ 0.0818232308570479, 0.08006637824296649, 0.06689655172413793, 0.0625, 0.053571428571428575, 0.0528169014084507, 0.05067567567567568, 0.046153846153846156, 0.04411764705882353, 0.04477611940298507 ],
+  "keywordRanks" : [ 1, 2, 15, 12, 10, 11, 14, 5, 8, 7 ],
+  "vectorRanks" : [ 1, 5, 27, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I use distributed transactions with JTA?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "spring-batch",
+      "score" : 1.0,
+      "raw_score" : 1.9772,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.936,
+      "raw_score" : 1.8507,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.7188,
+      "raw_score" : 1.4211,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.2332,
+      "raw_score" : 0.461,
+      "coverage" : 0.75,
+      "documents" : 3415
+    }, {
+      "product" : "zos",
+      "score" : 0.2243,
+      "raw_score" : 0.4435,
+      "coverage" : 0.75,
+      "documents" : 5243
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084212,
+    "docId" : 36,
+    "title" : "Distributed Transactions With JTA",
+    "product" : "spring-boot",
+    "headingPath" : "Distributed Transactions With JTA",
+    "score" : 0.0818232308570479,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084215,
+    "docId" : 36,
+    "title" : "Distributed Transactions With JTA",
+    "product" : "spring-boot",
+    "headingPath" : "Distributed Transactions With JTA > Supporting an Embedded Transaction Manager",
+    "score" : 0.08006637824296649,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979633,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Distributed transaction processing > Designing distributed processes > Structuring distributed transactions",
+    "score" : 0.06689655172413793,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979634,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > Distributed transaction processing > Designing distributed processes > Structuring distributed transactions",
+    "score" : 0.0625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059588,
+    "docId" : 5391,
+    "title" : "PostgreSQL: Documentation: 19: 67.4. Two-Phase Transactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 67.4. Two-Phase Transactions > 67.4. Two-Phase Transactions #",
+    "score" : 0.053571428571428575,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059567,
+    "docId" : 5386,
+    "title" : "PostgreSQL: Documentation: 19: 3.4. Transactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 3.4. Transactions > 3.4. Transactions #",
+    "score" : 0.0528169014084507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1059566,
+    "docId" : 5386,
+    "title" : "PostgreSQL: Documentation: 19: 3.4. Transactions",
+    "product" : "postgresql",
+    "headingPath" : "PostgreSQL: Documentation: 19: 3.4. Transactions > 3.4. Transactions #",
+    "score" : 0.05067567567567568,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073439,
+    "docId" : 7080,
+    "title" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "testcontainers-junit",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084412, 1084410, 1066396, 1066622, 1066397, 1066552, 1066566, 1081183, 1020408, 1081175 ],
+  "scores" : [ 0.08360655737704918, 0.08051948051948052, 0.07083495784110716, 0.0658382777683018, 0.057894426008049095, 0.05405070454557913, 0.051356687336354255, 0.046153846153846156, 0.04411764705882353, 0.04225352112676056 ],
+  "keywordRanks" : [ 1, 3, 10, 14, 26, 32, 38, 5, 8, 11 ],
+  "vectorRanks" : [ 1, 6, 3, 17, 15, 21, 19, null, null, null ],
+  "expandedQuery" : "How do I manage the Testcontainers lifecycle with the JUnit extension?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.622,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "junit",
+      "score" : 0.8791,
+      "raw_score" : 1.4259,
+      "coverage" : 0.6,
+      "documents" : 972
+    }, {
+      "product" : "gradle",
+      "score" : 0.5926,
+      "raw_score" : 0.9612,
+      "coverage" : 0.8,
+      "documents" : 9089
+    }, {
+      "product" : "maven",
+      "score" : 0.475,
+      "raw_score" : 0.7704,
+      "coverage" : 0.8,
+      "documents" : 2025
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.4076,
+      "raw_score" : 0.6611,
+      "coverage" : 0.6,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084412,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers > Using the JUnit Extension",
+    "score" : 0.08360655737704918,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084410,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers",
+    "score" : 0.08051948051948052,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066396,
+    "docId" : 6136,
+    "title" : "Test Instance Lifecycle",
+    "product" : "junit",
+    "headingPath" : "Test Instance Lifecycle > Changing the Default Test Instance Lifecycle",
+    "score" : 0.07083495784110716,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066622,
+    "docId" : 6161,
+    "title" : "Extension Model",
+    "product" : "junit",
+    "headingPath" : "Extension Model",
+    "score" : 0.0658382777683018,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066397,
+    "docId" : 6136,
+    "title" : "Test Instance Lifecycle",
+    "product" : "junit",
+    "headingPath" : "Test Instance Lifecycle > Changing the Default Test Instance Lifecycle",
+    "score" : 0.057894426008049095,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1066552,
+    "docId" : 6148,
+    "title" : "Migrating from JUnit 4",
+    "product" : "junit",
+    "headingPath" : "Migrating from JUnit 4",
+    "score" : 0.05405070454557913,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1066566,
+    "docId" : 6148,
+    "title" : "Migrating from JUnit 4",
+    "product" : "junit",
+    "headingPath" : "Migrating from JUnit 4 > Limited JUnit 4 Rule Support",
+    "score" : 0.051356687336354255,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081183,
+    "docId" : 6632,
+    "title" : "Introduction to the Build Lifecycle",
+    "product" : "maven",
+    "headingPath" : "Introduction to the Build Lifecycle > Setting Up Your Project to Use the Build Lifecycle",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081175,
+    "docId" : 6632,
+    "title" : "Introduction to the Build Lifecycle",
+    "product" : "maven",
+    "headingPath" : "Introduction to the Build Lifecycle",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "list"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "metrics-registry",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1061665, 1060717, 1083787, 1061660, 1015812, 1069094, 1083810, 1012467, 1069092, 1020408 ],
+  "scores" : [ 0.06864842213195406, 0.05616689083523515, 0.05563194077207827, 0.054060632428913825, 0.04922056384742952, 0.04862916902204635, 0.04838709677419355, 0.046875, 0.046875, 0.046153846153846156 ],
+  "keywordRanks" : [ 3, 17, 1, 20, 7, 56, 2, 4, 36, 5 ],
+  "vectorRanks" : [ null, null, 2, null, 30, 1, null, null, null, null ],
+  "expandedQuery" : "How do I disable one metrics registry while keeping the others?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "kubernetes",
+      "score" : 1.0,
+      "raw_score" : 1.1287,
+      "coverage" : 1.0,
+      "documents" : 2784
+    }, {
+      "product" : "docker",
+      "score" : 0.8832,
+      "raw_score" : 0.9969,
+      "coverage" : 1.0,
+      "documents" : 4086
+    }, {
+      "product" : "clean-code",
+      "score" : 0.8407,
+      "raw_score" : 0.9489,
+      "coverage" : 0.8333,
+      "documents" : 782
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.8086,
+      "raw_score" : 0.9126,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.7262,
+      "raw_score" : 0.8196,
+      "coverage" : 1.0,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1061665,
+    "docId" : 5671,
+    "title" : "Runtime metrics | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Runtime metrics | Docker Docs > Control groups > CPU metrics: cpuacct.stat > Block I/O metrics",
+    "score" : 0.06864842213195406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1060717,
+    "docId" : 5565,
+    "title" : "Registry cache | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Registry cache | Docker Docs",
+    "score" : 0.05616689083523515,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083787,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Getting Started",
+    "score" : 0.05563194077207827,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061660,
+    "docId" : 5671,
+    "title" : "Runtime metrics | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Runtime metrics | Docker Docs > Control groups > Metrics from cgroups: memory, CPU, block I/O (cgroup v1) > Memory metrics: memory.stat",
+    "score" : 0.054060632428913825,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015812,
+    "docId" : 1235,
+    "title" : "Disable Recorder",
+    "product" : "home-assistant",
+    "headingPath" : "Disable Recorder",
+    "score" : 0.04922056384742952,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069094,
+    "docId" : 6749,
+    "title" : "Metrics For Kubernetes System Components",
+    "product" : "kubernetes",
+    "headingPath" : "Metrics For Kubernetes System Components > Disabling metrics",
+    "score" : 0.04862916902204635,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083810,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Supported Monitoring Systems > Simple",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012467,
+    "docId" : 517,
+    "title" : "Disable URL",
+    "product" : "home-assistant",
+    "headingPath" : "Disable URL > Options in the UI",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1069092,
+    "docId" : 6749,
+    "title" : "Metrics For Kubernetes System Components",
+    "product" : "kubernetes",
+    "headingPath" : "Metrics For Kubernetes System Components > Show hidden metrics > kubelet Pressure Stall Information (PSI) metrics",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "spring-nl-application-properties",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084009, 1084038, 1084624, 1084778, 1084773, 1083974, 1084137, 1084489, 1084803, 1084453 ],
+  "scores" : [ 0.03200204813108039, 0.03021353930031804, 0.018891242937853107, 0.015625, 0.015384615384615385, 0.014925373134328358, 0.014084507042253521, 0.013888888888888888, 0.013333333333333334, 0.01282051282051282 ],
+  "keywordRanks" : [ 2, 11, 58, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ 3, 2, 36, 4, 5, 7, 11, 12, 15, 18 ],
+  "expandedQuery" : "How do I configure application.properties in Spring Boot?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.8265,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.4091,
+      "raw_score" : 1.1563,
+      "coverage" : 0.8333,
+      "documents" : 437
+    }, {
+      "product" : "maven",
+      "score" : 0.2826,
+      "raw_score" : 0.7988,
+      "coverage" : 0.8333,
+      "documents" : 2025
+    }, {
+      "product" : "gradle",
+      "score" : 0.2247,
+      "raw_score" : 0.6352,
+      "coverage" : 0.8333,
+      "documents" : 9089
+    }, {
+      "product" : "junit",
+      "score" : 0.1531,
+      "raw_score" : 0.4328,
+      "coverage" : 0.8333,
+      "documents" : 972
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084009,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084038,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > Configuring System Environment Properties",
+    "score" : 0.03021353930031804,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084624,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.018891242937853107,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084778,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Discover Built-in Options for External Properties",
+    "score" : 0.015625,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084773,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Use 'Short' Command Line Arguments",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083974,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Docker Compose Support > Using a Specific Compose File",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084137,
+    "docId" : 27,
+    "title" : "SpringApplication",
+    "product" : "spring-boot",
+    "headingPath" : "SpringApplication > Accessing Application Arguments",
+    "score" : 0.014084507042253521,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084489,
+    "docId" : 84,
+    "title" : "Reactive Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Reactive Web Applications > Embedded Reactive Server Support > Customizing Reactive Servers",
+    "score" : 0.013888888888888888,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084803,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Disabling the Web Server",
+    "score" : 0.013333333333333334,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084453,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Global Settings",
+    "score" : 0.01282051282051282,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "spring-nl-server-port",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084629, 1084009, 1084813, 1084489, 1084015, 1084809, 1084289, 1084703, 1084692, 1084518 ],
+  "scores" : [ 0.018162393162393164, 0.01639344262295082, 0.01639344262295082, 0.016129032258064516, 0.016129032258064516, 0.015873015873015872, 0.014925373134328358, 0.014705882352941176, 0.014492753623188406, 0.014285714285714285 ],
+  "keywordRanks" : [ 57, 1, null, null, 2, null, null, null, null, null ],
+  "vectorRanks" : [ 44, null, 1, 2, null, 3, 7, 8, 9, 10 ],
+  "expandedQuery" : "How do I change the HTTP port of a Spring Boot application?",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.097,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.4842,
+      "raw_score" : 1.0153,
+      "coverage" : 0.8333,
+      "documents" : 437
+    }, {
+      "product" : "docker",
+      "score" : 0.3314,
+      "raw_score" : 0.6949,
+      "coverage" : 0.8333,
+      "documents" : 4086
+    }, {
+      "product" : "clean-code",
+      "score" : 0.3064,
+      "raw_score" : 0.6426,
+      "coverage" : 0.8333,
+      "documents" : 782
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.2739,
+      "raw_score" : 0.5745,
+      "coverage" : 0.8333,
+      "documents" : 2784
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084629,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Create a Non-web Application",
+    "score" : 0.018162393162393164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084009,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084813,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Configure HTTP/2",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084489,
+    "docId" : 84,
+    "title" : "Reactive Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Reactive Web Applications > Embedded Reactive Server Support > Customizing Reactive Servers",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084015,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084809,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Configure SSL",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084289,
+    "docId" : 47,
+    "title" : "RSocket",
+    "product" : "spring-boot",
+    "headingPath" : "RSocket > RSocket Server Auto-configuration",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084703,
+    "docId" : 421,
+    "title" : "Deploying to the Cloud",
+    "product" : "spring-boot",
+    "headingPath" : "Deploying to the Cloud > Amazon Web Services (AWS) > AWS Elastic Beanstalk > Using the Java SE Platform",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084692,
+    "docId" : 421,
+    "title" : "Deploying to the Cloud",
+    "product" : "spring-boot",
+    "headingPath" : "Deploying to the Cloud > Kubernetes",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084518,
+    "docId" : 85,
+    "title" : "Servlet Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Servlet Web Applications > Embedded Servlet Container Support",
+    "score" : 0.014285714285714285,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "spring-nl-profiles",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 976852, 1081008, 1084120, 1083978, 1084775, 1084116, 1084777, 1084113, 1084032, 1083877 ],
+  "scores" : [ 0.06772123563150621, 0.05310189649630344, 0.009836065573770491, 0.00967741935483871, 0.009375000000000001, 0.009523809523809525, 0.00909090909090909, 0.008571428571428572, 0.008823529411764706, 0.006896551724137931 ],
+  "keywordRanks" : [ 2, 1, null, null, null, null, null, null, null, null ],
+  "vectorRanks" : [ null, 42, 1, 2, 4, 3, 6, 10, 8, 27 ],
+  "expandedQuery" : "How do I activate a Spring profile? profiles",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.4821,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.7991,
+      "raw_score" : 1.1844,
+      "coverage" : 0.75,
+      "documents" : 7887
+    }, {
+      "product" : "maven",
+      "score" : 0.747,
+      "raw_score" : 1.1071,
+      "coverage" : 0.75,
+      "documents" : 2025
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.5902,
+      "raw_score" : 0.8747,
+      "coverage" : 0.25,
+      "documents" : 437
+    }, {
+      "product" : "zos",
+      "score" : 0.5396,
+      "raw_score" : 0.7998,
+      "coverage" : 0.75,
+      "documents" : 5243
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 976852,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 14. Debugging applications > Debugging CICS applications from a workstation > Preparing to debug applications from a workstation",
+    "score" : 0.06772123563150621,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081008,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > How can I tell which profiles are in effect during a build?",
+    "score" : 0.05310189649630344,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084120,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Programmatically Setting Profiles",
+    "score" : 0.009836065573770491,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083978,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Docker Compose Support > Activating Docker Compose Profiles",
+    "score" : 0.00967741935483871,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084775,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Set the Active Spring Profiles",
+    "score" : 0.009375000000000001,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084116,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles",
+    "score" : 0.009523809523809525,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084777,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Change Configuration Depending on the Environment",
+    "score" : 0.00909090909090909,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084113,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Log4j2 Extensions > Profile-specific Configuration",
+    "score" : 0.008571428571428572,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084032,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Activation Properties",
+    "score" : 0.008823529411764706,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083877,
+    "docId" : 12,
+    "title" : "Process Monitoring",
+    "product" : "spring-boot",
+    "headingPath" : "Process Monitoring > Programmatically Enabling Process Monitoring",
+    "score" : 0.006896551724137931,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-placeholders",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084030, 1084045, 1084770, 1084769, 1084436, 1084435, 1084425, 1084423, 1034787, 1034788 ],
+  "scores" : [ 0.07430703624733476, 0.06923076923076923, 0.06818181818181818, 0.0661764705882353, 0.056962025316455694, 0.0548780487804878, 0.05357142857142857, 0.05232558139534883, 0.04918032786885246, 0.04838709677419355 ],
+  "keywordRanks" : [ 7, 5, 6, 8, 19, 22, 24, 26, 1, 2 ],
+  "vectorRanks" : [ 24, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "funktionieren Platzhalter ${...} Konfigurationswerten? configuration placeholder",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.7731,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.9181,
+      "raw_score" : 1.6279,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "junit",
+      "score" : 0.5899,
+      "raw_score" : 1.046,
+      "coverage" : 1.0,
+      "documents" : 972
+    }, {
+      "product" : "docker",
+      "score" : 0.5605,
+      "raw_score" : 0.9938,
+      "coverage" : 1.0,
+      "documents" : 4086
+    }, {
+      "product" : "gradle",
+      "score" : 0.5241,
+      "raw_score" : 0.9294,
+      "coverage" : 1.0,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084030,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > External Application Properties > Property Placeholders",
+    "score" : 0.07430703624733476,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084045,
+    "docId" : 20,
+    "title" : "Externalized Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Externalized Configuration > Type-safe Configuration Properties > Default Values",
+    "score" : 0.06923076923076923,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084770,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Automatically Expand Properties at Build Time > Automatic Property Expansion Using Gradle",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084769,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Automatically Expand Properties at Build Time > Automatic Property Expansion Using Maven",
+    "score" : 0.0661764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084436,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing XML Configuration",
+    "score" : 0.056962025316455694,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084435,
+    "docId" : 74,
+    "title" : "Configuration Classes",
+    "product" : "spring-boot",
+    "headingPath" : "Configuration Classes > Importing Additional Configuration Classes",
+    "score" : 0.0548780487804878,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084425,
+    "docId" : 72,
+    "title" : "Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Auto-configuration > Auto-configuration Packages",
+    "score" : 0.05357142857142857,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084423,
+    "docId" : 72,
+    "title" : "Auto-configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Auto-configuration > Gradually Replacing Auto-configuration",
+    "score" : 0.05232558139534883,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034787,
+    "docId" : 3668,
+    "title" : "Generate placeholder text: lipsum",
+    "product" : "home-assistant",
+    "headingPath" : "Generate placeholder text: lipsum",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1034788,
+    "docId" : 3668,
+    "title" : "Generate placeholder text: lipsum",
+    "product" : "home-assistant",
+    "headingPath" : "Generate placeholder text: lipsum > Function parameters",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-programmatic-profiles",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084120, 1084118, 1014020, 1081001, 1080982, 1014021, 1084775, 1017007, 1081351, 1061441 ],
+  "scores" : [ 0.08360655737704918, 0.07809523809523809, 0.04838709677419355, 0.04796380090497738, 0.04826254826254826, 0.046875, 0.04504404171307077, 0.03571428571428571, 0.034287383177570095, 0.031914893617021274 ],
+  "keywordRanks" : [ 1, 3, 2, 8, 10, 4, 59, 24, 47, 34 ],
+  "vectorRanks" : [ 1, 30, null, 44, 14, null, 23, null, 4, null ],
+  "expandedQuery" : "setze aktive Profile programmatisch? programmatically active profiles",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.2618,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.8781,
+      "raw_score" : 1.108,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "junit",
+      "score" : 0.8626,
+      "raw_score" : 1.0885,
+      "coverage" : 0.5,
+      "documents" : 972
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.6953,
+      "raw_score" : 0.8773,
+      "coverage" : 0.5,
+      "documents" : 437
+    }, {
+      "product" : "maven",
+      "score" : 0.6756,
+      "raw_score" : 0.8525,
+      "coverage" : 0.75,
+      "documents" : 2025
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084120,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Programmatically Setting Profiles",
+    "score" : 0.08360655737704918,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084118,
+    "docId" : 26,
+    "title" : "Profiles",
+    "product" : "spring-boot",
+    "headingPath" : "Profiles > Adding Active Profiles",
+    "score" : 0.07809523809523809,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014020,
+    "docId" : 850,
+    "title" : "Set active climate profile",
+    "product" : "home-assistant",
+    "headingPath" : "Set active climate profile",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081001,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > Profile Order",
+    "score" : 0.04796380090497738,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1080982,
+    "docId" : 6529,
+    "title" : "Introduction to Build Profiles",
+    "product" : "maven",
+    "headingPath" : "Introduction to Build Profiles > How can a profile be triggered? How does this vary according to the type of profile being used? > Explicit profile activation",
+    "score" : 0.04826254826254826,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014021,
+    "docId" : 850,
+    "title" : "Set active climate profile",
+    "product" : "home-assistant",
+    "headingPath" : "Set active climate profile > Options in the UI",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084775,
+    "docId" : 436,
+    "title" : "Properties and Configuration",
+    "product" : "spring-boot",
+    "headingPath" : "Properties and Configuration > Set the Active Spring Profiles",
+    "score" : 0.04504404171307077,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017007,
+    "docId" : 1494,
+    "title" : "Activate profile for duration",
+    "product" : "home-assistant",
+    "headingPath" : "Activate profile for duration > Options in YAML",
+    "score" : 0.03571428571428571,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1081351,
+    "docId" : 6638,
+    "title" : "Settings Reference",
+    "product" : "maven",
+    "headingPath" : "Settings Reference > Active Profiles",
+    "score" : 0.034287383177570095,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1061441,
+    "docId" : 5645,
+    "title" : "Using profiles with Compose | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Using profiles with Compose | Docker Docs > Assigning profiles to services",
+    "score" : 0.031914893617021274,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-log-rotation",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084090, 1084736, 1084737, 1084109, 1083785, 1083817, 1083784, 1084625, 1083720, 1012187 ],
+  "scores" : [ 0.03278688524590164, 0.03200204813108039, 0.031054405392392875, 0.030090497737556562, 0.028404512489927477, 0.02758751902587519, 0.0251821349382325, 0.013157894736842105, 0.01282051282051282, 0.012477718360071301 ],
+  "keywordRanks" : [ 1, 3, 2, 5, 8, 13, 22, null, null, 42 ],
+  "vectorRanks" : [ 1, 2, 7, 8, 13, 12, 17, 16, 18, 6 ],
+  "expandedQuery" : "konfiguriere Rotation Logdateien Logback? configure",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.7357,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "docker",
+      "score" : 0.4929,
+      "raw_score" : 0.8555,
+      "coverage" : 0.8,
+      "documents" : 4086
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.3952,
+      "raw_score" : 0.686,
+      "coverage" : 0.8,
+      "documents" : 2784
+    }, {
+      "product" : "junit",
+      "score" : 0.3815,
+      "raw_score" : 0.6622,
+      "coverage" : 0.8,
+      "documents" : 972
+    }, {
+      "product" : "gradle",
+      "score" : 0.3368,
+      "raw_score" : 0.5846,
+      "coverage" : 0.8,
+      "documents" : 9089
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084090,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > File Rotation",
+    "score" : 0.03278688524590164,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084736,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.03200204813108039,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084737,
+    "docId" : 430,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Configure Logback for Logging",
+    "score" : 0.031054405392392875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084109,
+    "docId" : 25,
+    "title" : "Logging",
+    "product" : "spring-boot",
+    "headingPath" : "Logging > Logback Extensions",
+    "score" : 0.030090497737556562,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083785,
+    "docId" : 8,
+    "title" : "Loggers",
+    "product" : "spring-boot",
+    "headingPath" : "Loggers > OpenTelemetry",
+    "score" : 0.028404512489927477,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083817,
+    "docId" : 9,
+    "title" : "Metrics",
+    "product" : "spring-boot",
+    "headingPath" : "Metrics > Supported Metrics and Meters > Logger Metrics",
+    "score" : 0.02758751902587519,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083784,
+    "docId" : 8,
+    "title" : "Loggers",
+    "product" : "spring-boot",
+    "headingPath" : "Loggers > Configure a Logger",
+    "score" : 0.0251821349382325,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084625,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.013157894736842105,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1083720,
+    "docId" : 4,
+    "title" : "Endpoints",
+    "product" : "spring-boot",
+    "headingPath" : "Endpoints",
+    "score" : 0.01282051282051282,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 1012187,
+    "docId" : 313,
+    "title" : "Common Application Properties",
+    "product" : "spring-boot",
+    "headingPath" : "Common Application Properties > Server Properties",
+    "score" : 0.012477718360071301,
+    "chunkKind" : "table"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-aop-proxies",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1083962, 1082032, 1082035, 1084333, 1084783, 1084292, 1084550, 1084541, 1084239, 1084240 ],
+  "scores" : [ 0.0771550710388454, 0.07258064516129031, 0.0703125, 0.06018490196124769, 0.059325117647515586, 0.05848955261022663, 0.05767719771286237, 0.05688709911405604, 0.05611835453143366, 0.054641555727974876 ],
+  "keywordRanks" : [ 1, 2, 4, 9, 10, 11, 12, 13, 14, 16 ],
+  "vectorRanks" : [ 1, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "lege fest, Spring AOP JDK- CGLIB-Proxies verwendet?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "identifier_absent",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "clean-code",
+      "score" : 1.0,
+      "raw_score" : 2.8755,
+      "coverage" : 1.0,
+      "documents" : 782
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.7685,
+      "raw_score" : 2.2099,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3714,
+      "raw_score" : 1.068,
+      "coverage" : 0.3333,
+      "documents" : 437
+    }, {
+      "product" : "gradle",
+      "score" : 0.3387,
+      "raw_score" : 0.9739,
+      "coverage" : 0.8333,
+      "documents" : 9089
+    }, {
+      "product" : "maven",
+      "score" : 0.188,
+      "raw_score" : 0.5407,
+      "coverage" : 0.3333,
+      "documents" : 2025
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1083962,
+    "docId" : 17,
+    "title" : "Aspect-Oriented Programming",
+    "product" : "spring-boot",
+    "headingPath" : "Aspect-Oriented Programming",
+    "score" : 0.0771550710388454,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1082032,
+    "docId" : 7421,
+    "title" : "clean-code",
+    "product" : "clean-code",
+    "headingPath" : "clean-code > Chapter 11: Systems > Java Proxies",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1082035,
+    "docId" : 7421,
+    "title" : "clean-code",
+    "product" : "clean-code",
+    "headingPath" : "clean-code > Chapter 11: Systems > Pure Java AOP Frameworks",
+    "score" : 0.0703125,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084333,
+    "docId" : 61,
+    "title" : "Introducing GraalVM Native Images",
+    "product" : "spring-boot",
+    "headingPath" : "Introducing GraalVM Native Images > Understanding Spring Ahead-of-Time Processing > Proxy Class Generation",
+    "score" : 0.06018490196124769,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084783,
+    "docId" : 438,
+    "title" : "Spring MVC",
+    "product" : "spring-boot",
+    "headingPath" : "Spring MVC",
+    "score" : 0.059325117647515586,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084292,
+    "docId" : 48,
+    "title" : "Spring Integration",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Integration",
+    "score" : 0.05848955261022663,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084550,
+    "docId" : 89,
+    "title" : "Spring Session",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Session",
+    "score" : 0.05767719771286237,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084541,
+    "docId" : 87,
+    "title" : "Spring HATEOAS",
+    "product" : "spring-boot",
+    "headingPath" : "Spring HATEOAS",
+    "score" : 0.05688709911405604,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084239,
+    "docId" : 39,
+    "title" : "Spring Batch",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Batch",
+    "score" : 0.05611835453143366,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084240,
+    "docId" : 39,
+    "title" : "Spring Batch",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Batch",
+    "score" : 0.054641555727974876,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-method-validation",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084242, 1018528, 1017318, 1018529, 1017267, 1012509, 1012472, 1017265, 1017063, 1014368 ],
+  "scores" : [ 0.076758876241324, 0.04477611940298507, 0.04411764705882353, 0.04225352112676056, 0.039473684210526314, 0.043478260869565216, 0.041666666666666664, 0.04285714285714286, 0.0410958904109589, 0.04 ],
+  "keywordRanks" : [ 1, 7, 8, 11, 16, 9, 12, 10, 13, 15 ],
+  "vectorRanks" : [ 3, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "aktiviere Validierung Methodenparametern Bean Validation? enable active",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_weak_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "weak",
+    "reason" : "weak_margin",
+    "scores" : [ {
+      "product" : "spring-batch",
+      "score" : 1.0,
+      "raw_score" : 2.0175,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.7646,
+      "raw_score" : 1.5426,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.3203,
+      "raw_score" : 0.6461,
+      "coverage" : 0.75,
+      "documents" : 2784
+    }, {
+      "product" : "cics",
+      "score" : 0.3175,
+      "raw_score" : 0.6406,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.3052,
+      "raw_score" : 0.6158,
+      "coverage" : 0.75,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084242,
+    "docId" : 40,
+    "title" : "Validation",
+    "product" : "spring-boot",
+    "headingPath" : "Validation",
+    "score" : 0.076758876241324,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018528,
+    "docId" : 1763,
+    "title" : "Timer is active",
+    "product" : "home-assistant",
+    "headingPath" : "Timer is active",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017318,
+    "docId" : 1577,
+    "title" : "Enable lock user",
+    "product" : "home-assistant",
+    "headingPath" : "Enable lock user",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018529,
+    "docId" : 1763,
+    "title" : "Timer is active",
+    "product" : "home-assistant",
+    "headingPath" : "Timer is active > Options in the UI",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017267,
+    "docId" : 1562,
+    "title" : "Enable output",
+    "product" : "home-assistant",
+    "headingPath" : "Enable output > Options in YAML",
+    "score" : 0.039473684210526314,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012509,
+    "docId" : 526,
+    "title" : "Enable alerts",
+    "product" : "home-assistant",
+    "headingPath" : "Enable alerts",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012472,
+    "docId" : 518,
+    "title" : "Enable URL",
+    "product" : "home-assistant",
+    "headingPath" : "Enable URL",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017265,
+    "docId" : 1562,
+    "title" : "Enable output",
+    "product" : "home-assistant",
+    "headingPath" : "Enable output",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017063,
+    "docId" : 1509,
+    "title" : "Enable autolock",
+    "product" : "home-assistant",
+    "headingPath" : "Enable autolock",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1014368,
+    "docId" : 938,
+    "title" : "Enable",
+    "product" : "home-assistant",
+    "headingPath" : "Enable",
+    "score" : 0.04,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-websockets",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084536, 1084532, 1084294, 1084353, 1084622, 1084488, 1084624, 1084289, 1084084, 1084402 ],
+  "scores" : [ 0.02728937728937729, 0.026540946394272742, 0.02540245163195983, 0.024705882352941175, 0.01639344262295082, 0.016129032258064516, 0.015873015873015872, 0.015873015873015872, 0.015625, 0.015151515151515152 ],
+  "keywordRanks" : [ 5, 9, 51, 8, 1, null, 3, null, null, 6 ],
+  "vectorRanks" : [ 24, 23, 1, 40, null, 2, null, 3, 4, null ],
+  "expandedQuery" : "aktiviert Spring Boot WebSocket-Unterstützung Tomcat? active",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 2.8302,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "clean-code",
+      "score" : 0.3015,
+      "raw_score" : 0.8534,
+      "coverage" : 0.6,
+      "documents" : 782
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.2496,
+      "raw_score" : 0.7066,
+      "coverage" : 0.6,
+      "documents" : 437
+    }, {
+      "product" : "home-assistant",
+      "score" : 0.1618,
+      "raw_score" : 0.4578,
+      "coverage" : 0.8,
+      "documents" : 25462
+    }, {
+      "product" : "maven",
+      "score" : 0.1336,
+      "raw_score" : 0.3782,
+      "coverage" : 0.6,
+      "documents" : 2025
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084536,
+    "docId" : 86,
+    "title" : "Spring for GraphQL",
+    "product" : "spring-boot",
+    "headingPath" : "Spring for GraphQL > Transports > HTTP and WebSocket",
+    "score" : 0.02728937728937729,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084532,
+    "docId" : 86,
+    "title" : "Spring for GraphQL",
+    "product" : "spring-boot",
+    "headingPath" : "Spring for GraphQL",
+    "score" : 0.026540946394272742,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084294,
+    "docId" : 49,
+    "title" : "WebSockets",
+    "product" : "spring-boot",
+    "headingPath" : "WebSockets",
+    "score" : 0.02540245163195983,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084353,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.024705882352941175,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084622,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084488,
+    "docId" : 84,
+    "title" : "Reactive Web Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Reactive Web Applications > Embedded Reactive Server Support",
+    "score" : 0.016129032258064516,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084624,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084289,
+    "docId" : 47,
+    "title" : "RSocket",
+    "product" : "spring-boot",
+    "headingPath" : "RSocket > RSocket Server Auto-configuration",
+    "score" : 0.015873015873015872,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084084,
+    "docId" : 24,
+    "title" : "Kotlin Support",
+    "product" : "spring-boot",
+    "headingPath" : "Kotlin Support > Resources > Examples",
+    "score" : 0.015625,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1084402,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Spock to Test Spring Boot Applications",
+    "score" : 0.015151515151515152,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-graceful-shutdown",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084473, 1084471, 1084831, 1018528, 1017318, 1084808, 1018529, 1012509, 1017265, 1012472 ],
+  "scores" : [ 0.05345038791343405, 0.04918032786885246, 0.047619047619047616, 0.046875, 0.046153846153846156, 0.045454545454545456, 0.043478260869565216, 0.04477611940298507, 0.04411764705882353, 0.04285714285714286 ],
+  "keywordRanks" : [ 2, 1, 3, 4, 5, 6, 9, 7, 8, 10 ],
+  "vectorRanks" : [ 19, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "aktiviere kontrollierte Herunterfahren Servers? shutdown enable active",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "cics",
+      "score" : 1.0,
+      "raw_score" : 1.1636,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "kubernetes",
+      "score" : 0.8523,
+      "raw_score" : 0.9917,
+      "coverage" : 1.0,
+      "documents" : 2784
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.8464,
+      "raw_score" : 0.9849,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "zos",
+      "score" : 0.7893,
+      "raw_score" : 0.9184,
+      "coverage" : 1.0,
+      "documents" : 5243
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.6136,
+      "raw_score" : 0.7139,
+      "coverage" : 1.0,
+      "documents" : 17251
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084473,
+    "docId" : 82,
+    "title" : "Graceful Shutdown",
+    "product" : "spring-boot",
+    "headingPath" : "Graceful Shutdown > Disabling Graceful Shutdown",
+    "score" : 0.05345038791343405,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084471,
+    "docId" : 82,
+    "title" : "Graceful Shutdown",
+    "product" : "spring-boot",
+    "headingPath" : "Graceful Shutdown",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084831,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Enable Tomcat's MBean Registry",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018528,
+    "docId" : 1763,
+    "title" : "Timer is active",
+    "product" : "home-assistant",
+    "headingPath" : "Timer is active",
+    "score" : 0.046875,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017318,
+    "docId" : 1577,
+    "title" : "Enable lock user",
+    "product" : "home-assistant",
+    "headingPath" : "Enable lock user",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084808,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Enable HTTP Response Compression",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1018529,
+    "docId" : 1763,
+    "title" : "Timer is active",
+    "product" : "home-assistant",
+    "headingPath" : "Timer is active > Options in the UI",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012509,
+    "docId" : 526,
+    "title" : "Enable alerts",
+    "product" : "home-assistant",
+    "headingPath" : "Enable alerts",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1017265,
+    "docId" : 1562,
+    "title" : "Enable output",
+    "product" : "home-assistant",
+    "headingPath" : "Enable output",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012472,
+    "docId" : 518,
+    "title" : "Enable URL",
+    "product" : "home-assistant",
+    "headingPath" : "Enable URL",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-ssl-keystore",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084809, 1084144, 1084810, 1084145, 1084782, 1083851, 1084420, 1084696, 1084652, 1084181 ],
+  "scores" : [ 0.03252247488101534, 0.032018442622950824, 0.029857397504456328, 0.027984344422700584, 0.025451688923802042, 0.02362609142270159, 0.022470559961547704, 0.02129817444219067, 0.01852010631912887, 0.015384615384615385 ],
+  "keywordRanks" : [ 2, 1, 6, 13, 7, 58, 54, 42, 47, 5 ],
+  "vectorRanks" : [ 1, 4, 8, 10, 35, 6, 13, 27, 49, null ],
+  "expandedQuery" : "konfiguriere HTTPS Java-KeyStore? configure",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "evidence_product",
+  "scopeReason" : "product_evidence_clear_margin",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 1.7186,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "cics",
+      "score" : 0.546,
+      "raw_score" : 0.9384,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "gradle",
+      "score" : 0.5428,
+      "raw_score" : 0.9328,
+      "coverage" : 1.0,
+      "documents" : 9089
+    }, {
+      "product" : "db2-luw",
+      "score" : 0.4577,
+      "raw_score" : 0.7867,
+      "coverage" : 1.0,
+      "documents" : 17251
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3646,
+      "raw_score" : 0.6266,
+      "coverage" : 0.6,
+      "documents" : 437
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084809,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Configure SSL",
+    "score" : 0.03252247488101534,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084144,
+    "docId" : 28,
+    "title" : "SSL",
+    "product" : "spring-boot",
+    "headingPath" : "SSL > Configuring SSL With Java KeyStore Files",
+    "score" : 0.032018442622950824,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084810,
+    "docId" : 440,
+    "title" : "Embedded Web Servers",
+    "product" : "spring-boot",
+    "headingPath" : "Embedded Web Servers > Configure SSL > Using PEM-encoded files",
+    "score" : 0.029857397504456328,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084145,
+    "docId" : 28,
+    "title" : "SSL",
+    "product" : "spring-boot",
+    "headingPath" : "SSL > Configuring SSL With PEM-encoded Certificates",
+    "score" : 0.027984344422700584,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084782,
+    "docId" : 437,
+    "title" : "Security",
+    "product" : "spring-boot",
+    "headingPath" : "Security > Enable HTTPS When Running Behind a Proxy Server",
+    "score" : 0.025451688923802042,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083851,
+    "docId" : 10,
+    "title" : "Monitoring and Management Over HTTP",
+    "product" : "spring-boot",
+    "headingPath" : "Monitoring and Management Over HTTP > Configuring Management-specific SSL",
+    "score" : 0.02362609142270159,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084420,
+    "docId" : 71,
+    "title" : "Testcontainers",
+    "product" : "spring-boot",
+    "headingPath" : "Testcontainers > Service Connections > SSL with Service Connections",
+    "score" : 0.022470559961547704,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084696,
+    "docId" : 421,
+    "title" : "Deploying to the Cloud",
+    "product" : "spring-boot",
+    "headingPath" : "Deploying to the Cloud > Heroku",
+    "score" : 0.02129817444219067,
+    "chunkKind" : "code"
+  }, {
+    "chunkId" : 1084652,
+    "docId" : 419,
+    "title" : "Data Access",
+    "product" : "spring-boot",
+    "headingPath" : "Data Access > Configure Two DataSources",
+    "score" : 0.01852010631912887,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084181,
+    "docId" : 33,
+    "title" : "gRPC",
+    "product" : "spring-boot",
+    "headingPath" : "gRPC > Service Definitions > Generating Java Code > Using the Gradle Plugin",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-devtools-restart",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084624, 1083985, 1084453, 1084442, 1084622, 1084402, 1084353, 1084711, 1084728, 1084709 ],
+  "scores" : [ 0.025873015873015874, 0.02574441687344913, 0.02408008658008658, 0.02303921568627451, 0.01639344262295082, 0.015384615384615385, 0.014925373134328358, 0.014705882352941176, 0.014492753623188406, 0.014492753623188406 ],
+  "keywordRanks" : [ 3, 44, 52, 60, 1, 5, 7, 8, null, 9 ],
+  "vectorRanks" : [ 40, 2, 6, 8, null, null, null, null, 9, null ],
+  "expandedQuery" : "funktioniert automatische Neustart Spring Boot DevTools? restart",
+  "effectiveProduct" : "spring-boot",
+  "effectiveVersion" : null,
+  "scopeStrategy" : "named_product",
+  "scopeReason" : "single_product_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "productEvidence" : {
+    "strength" : "clear",
+    "product" : "spring-boot",
+    "reason" : "clear_margin",
+    "scores" : [ {
+      "product" : "spring-boot",
+      "score" : 1.0,
+      "raw_score" : 3.0466,
+      "coverage" : 1.0,
+      "documents" : 2316
+    }, {
+      "product" : "spring-batch",
+      "score" : 0.3617,
+      "raw_score" : 1.1019,
+      "coverage" : 0.75,
+      "documents" : 437
+    }, {
+      "product" : "docker",
+      "score" : 0.1151,
+      "raw_score" : 0.3506,
+      "coverage" : 0.5,
+      "documents" : 4086
+    }, {
+      "product" : "db2-zos",
+      "score" : 0.097,
+      "raw_score" : 0.2955,
+      "coverage" : 0.25,
+      "documents" : 3415
+    }, {
+      "product" : "junit",
+      "score" : 0.0701,
+      "raw_score" : 0.2137,
+      "coverage" : 0.5,
+      "documents" : 972
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 1084624,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.025873015873015874,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1083985,
+    "docId" : 18,
+    "title" : "Development-time Services",
+    "product" : "spring-boot",
+    "headingPath" : "Development-time Services > Testcontainers Support > Using Testcontainers at Development Time > Using DevTools with Testcontainers at Development Time",
+    "score" : 0.02574441687344913,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084453,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Global Settings",
+    "score" : 0.02408008658008658,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084442,
+    "docId" : 75,
+    "title" : "Developer Tools",
+    "product" : "spring-boot",
+    "headingPath" : "Developer Tools > Automatic Restart",
+    "score" : 0.02303921568627451,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084622,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application",
+    "score" : 0.01639344262295082,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084402,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Spock to Test Spring Boot Applications",
+    "score" : 0.015384615384615385,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084353,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.014925373134328358,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084711,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications > Microsoft Windows Services",
+    "score" : 0.014705882352941176,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084728,
+    "docId" : 426,
+    "title" : "Hot Swapping",
+    "product" : "spring-boot",
+    "headingPath" : "Hot Swapping > Fast Application Restarts",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084709,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications",
+    "score" : 0.014492753623188406,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "de-scheduling-pool",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 981094, 981098, 1032051, 1032072, 1015680, 1015681, 1080437, 1074125, 1074281, 1074117 ],
+  "scores" : [ 0.06305227754826712, 0.05930659769391461, 0.04918032786885246, 0.04838709677419355, 0.03296703296703297, 0.03, 0.029411764705882353, 0.028037383177570093, 0.027777777777777776, 0.02727272727272727 ],
+  "keywordRanks" : [ 35, 41, 1, 2, 31, 40, 42, 47, 48, 50 ],
+  "vectorRanks" : [ null, null, null, null, null, null, null, null, null, null ],
+  "expandedQuery" : "passe Thread-Pool geplante Aufgaben tasks",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "unscoped",
+  "scopeReason" : "product_evidence_ambiguous_products",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "productEvidence" : {
+    "strength" : "ambiguous",
+    "reason" : "ambiguous_products",
+    "scores" : [ {
+      "product" : "spring-batch",
+      "score" : 1.0,
+      "raw_score" : 1.3935,
+      "coverage" : 1.0,
+      "documents" : 437
+    }, {
+      "product" : "cics",
+      "score" : 0.995,
+      "raw_score" : 1.3865,
+      "coverage" : 1.0,
+      "documents" : 7887
+    }, {
+      "product" : "clean-code",
+      "score" : 0.9218,
+      "raw_score" : 1.2845,
+      "coverage" : 1.0,
+      "documents" : 782
+    }, {
+      "product" : "junit",
+      "score" : 0.8728,
+      "raw_score" : 1.2162,
+      "coverage" : 1.0,
+      "documents" : 972
+    }, {
+      "product" : "spring-boot",
+      "score" : 0.8153,
+      "raw_score" : 1.1361,
+      "coverage" : 1.0,
+      "documents" : 2316
+    } ]
+  },
+  "hits" : [ {
+    "chunkId" : 981094,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > DB2CONN resources > DB2CONN attributes > Pool thread attributes",
+    "score" : 0.06305227754826712,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 981098,
+    "docId" : 96,
+    "title" : "CICS TS for z/OS: Resource Reference",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Resource Reference > Chapter 1. Resource definition attributes > DB2CONN resources > DB2CONN attributes > Pool thread attributes",
+    "score" : 0.05930659769391461,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1032051,
+    "docId" : 3352,
+    "title" : "thread",
+    "product" : "home-assistant",
+    "headingPath" : "thread > About Thread > About Thread border routers",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1032072,
+    "docId" : 3352,
+    "title" : "thread",
+    "product" : "home-assistant",
+    "headingPath" : "thread > Understanding the Thread configuration page > About different Thread networks",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015680,
+    "docId" : 1198,
+    "title" : "Log thread frames",
+    "product" : "home-assistant",
+    "headingPath" : "Log thread frames",
+    "score" : 0.03296703296703297,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1015681,
+    "docId" : 1198,
+    "title" : "Log thread frames",
+    "product" : "home-assistant",
+    "headingPath" : "Log thread frames > Good to know",
+    "score" : 0.03,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1080437,
+    "docId" : 7249,
+    "title" : "Developing Parallel Tasks",
+    "product" : "gradle",
+    "headingPath" : "Developing Parallel Tasks > Cancellation and timeouts",
+    "score" : 0.029411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1074125,
+    "docId" : 7120,
+    "title" : "Understanding Tasks",
+    "product" : "gradle",
+    "headingPath" : "Understanding Tasks > Grouping tasks",
+    "score" : 0.028037383177570093,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1074281,
+    "docId" : 7128,
+    "title" : "Organizing Tasks",
+    "product" : "gradle",
+    "headingPath" : "Organizing Tasks > Global lifecycle tasks",
+    "score" : 0.027777777777777776,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1074117,
+    "docId" : 7120,
+    "title" : "Understanding Tasks",
+    "product" : "gradle",
+    "headingPath" : "Understanding Tasks > Listing tasks",
+    "score" : 0.02727272727272727,
+    "chunkKind" : "code"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

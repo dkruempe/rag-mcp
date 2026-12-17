@@ -88,6 +88,42 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void createsTheQueryLogTimestampIndexOnAFreshDatabase() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isTrue();
+        assertThat(versionRowCount(dataSource, 12)).isEqualTo(1);
+        assertThat(DatabaseBootstrap.CURRENT_SCHEMA_VERSION).isEqualTo(12);
+    }
+
+    @Test
+    void migratesV11ToV12WithQueryLogTimestampIndexIdempotently() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP INDEX ix_query_log_ts");
+            downgradeSchemaVersion(statement, 11);
+        }
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isFalse();
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(indexExists(dataSource, "QUERY_LOG", "IX_QUERY_LOG_TS")).isTrue();
+        assertThat(versionRowCount(dataSource, 12)).isEqualTo(1);
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+            assertThat(rs.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
     void migratesV10ToV11WithPageCountAndOutlineTable() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

@@ -13,8 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
  * Runtime bootstrap that has to happen before Spring (and therefore the database)
@@ -25,6 +30,8 @@ import tools.jackson.databind.ObjectMapper;
 public final class KbRuntime {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final YAMLMapper YAML = YAMLMapper.builder().build();
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}:]+)(?::([^}]*))?\\}");
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
             "serve", "batch", "rebuild-index", "backup", "export", "eval", "rerank-eval",
@@ -106,12 +113,145 @@ public final class KbRuntime {
 
     /**
      * Configured database URL, mirroring Spring's {@code kb.db.url} binding.
-     * Derby stays the default; a blank value is treated as "not configured".
+     * Command-line flag and environment/system property win over
+     * {@code --spring.config.additional-location} YAML/properties; the Derby
+     * default is derived from the resolved {@code kb.home} instead of a
+     * hard-coded {@code ./data}. A blank value is treated as "not configured".
      */
     public static String resolveDbUrl(String[] args) {
-        return flag(args, "--kb.db.url=")
+        String flagValue = flag(args, "--kb.db.url=")
                 .filter(url -> !url.isBlank())
-                .orElseGet(() -> property("KB_DB_URL", "jdbc:derby:./data/derby/kb;create=true"));
+                .orElse(null);
+        if (flagValue != null) {
+            return flagValue;
+        }
+        String configured = property("KB_DB_URL", null);
+        if (configured != null) {
+            return configured;
+        }
+        String home = resolveHome(args);
+        String fromConfig = dbUrlFromAdditionalConfig(args, home);
+        if (fromConfig != null && !fromConfig.isBlank()) {
+            return fromConfig;
+        }
+        return defaultDbUrl(home);
+    }
+
+    private static String defaultDbUrl(String home) {
+        String base = home == null || home.isBlank() ? "./data" : home;
+        while (base.length() > 1 && (base.endsWith("/") || base.endsWith("\\"))) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return "jdbc:derby:" + base + "/derby/kb;create=true";
+    }
+
+    private static String dbUrlFromAdditionalConfig(String[] args, String home) {
+        for (Path file : additionalConfigFiles(args)) {
+            String url = dbUrlFromFile(file, home);
+            if (url != null && !url.isBlank()) {
+                return url;
+            }
+        }
+        return null;
+    }
+
+    private static List<Path> additionalConfigFiles(String[] args) {
+        String configured = flag(args, "--spring.config.additional-location=")
+                .filter(value -> !value.isBlank())
+                .orElse(null);
+        if (configured == null) {
+            configured = property("SPRING_CONFIG_ADDITIONAL_LOCATION", null);
+        }
+        if (configured == null) {
+            configured = System.getProperty("spring.config.additional-location");
+        }
+        if (configured == null || configured.isBlank()) {
+            return List.of();
+        }
+        List<Path> files = new java.util.ArrayList<>();
+        for (String part : configured.split(",")) {
+            String entry = part.strip();
+            while (entry.startsWith("optional:")) {
+                entry = entry.substring("optional:".length());
+            }
+            if (entry.startsWith("file:")) {
+                entry = entry.substring("file:".length());
+            }
+            if (entry.isEmpty() || entry.startsWith("classpath:")) {
+                continue;
+            }
+            try {
+                Path path = Path.of(entry);
+                if (Files.isRegularFile(path)) {
+                    files.add(path);
+                }
+            } catch (RuntimeException ignored) {
+                // A malformed location is Spring's problem; pre-Spring keeps the default.
+            }
+        }
+        return files;
+    }
+
+    private static String dbUrlFromFile(Path file, String home) {
+        try {
+            String value;
+            if (file.getFileName().toString().endsWith(".properties")) {
+                Properties properties = new Properties();
+                try (var in = Files.newInputStream(file)) {
+                    properties.load(in);
+                }
+                value = properties.getProperty("kb.db.url");
+            } else {
+                JsonNode root = YAML.readTree(Files.readString(file));
+                value = configText(root, "kb", "db", "url");
+                if (value == null) {
+                    value = root.path("kb.db.url").asText(null);
+                }
+            }
+            return value == null ? null : resolvePlaceholders(value.strip(), home);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String configText(JsonNode root, String... segments) {
+        JsonNode node = root;
+        for (String segment : segments) {
+            if (node == null) {
+                return null;
+            }
+            node = node.path(segment);
+        }
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        String text = node.asText(null);
+        return text == null || text.isBlank() ? null : text;
+    }
+
+    private static String resolvePlaceholders(String value, String home) {
+        String expanded = value.replace("${kb.home}", home).replace("${KB_HOME}", home);
+        for (int pass = 0; pass < 5; pass++) {
+            Matcher matcher = PLACEHOLDER.matcher(expanded);
+            StringBuilder out = new StringBuilder();
+            boolean changed = false;
+            while (matcher.find()) {
+                String key = matcher.group(1).strip();
+                String fallback = matcher.group(2);
+                String replacement = property(key, null);
+                if (replacement == null) {
+                    replacement = fallback == null ? matcher.group(0) : fallback;
+                }
+                changed = !replacement.equals(matcher.group(0)) || changed;
+                matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
+            }
+            matcher.appendTail(out);
+            expanded = out.toString();
+            if (!changed) {
+                break;
+            }
+        }
+        return expanded;
     }
 
     /** True for Derby embedded and network URLs, including the implicit default. */
@@ -237,6 +377,64 @@ public final class KbRuntime {
     public static String resolveMcpToken(String[] args) {
         return flag(args, "--kb.mcp.token=")
                 .orElseGet(() -> property("KB_MCP_TOKEN", ""));
+    }
+
+    /**
+     * Configured MCP endpoint path for pre-Spring {@code init}/{@code connect};
+     * mirrors {@code kb.mcp.path}. Flag and environment win over
+     * {@code --spring.config.additional-location}; blank defaults to {@code /mcp}.
+     */
+    public static String resolveMcpPath(String[] args) {
+        String flagValue = flag(args, "--kb.mcp.path=")
+                .filter(value -> !value.isBlank())
+                .orElse(null);
+        if (flagValue != null) {
+            return normalizeMcpPath(flagValue);
+        }
+        String configured = property("KB_MCP_PATH", null);
+        if (configured != null && !configured.isBlank()) {
+            return normalizeMcpPath(configured);
+        }
+        for (Path file : additionalConfigFiles(args)) {
+            String fromConfig = mcpPathFromFile(file, resolveHome(args));
+            if (fromConfig != null && !fromConfig.isBlank()) {
+                return normalizeMcpPath(fromConfig);
+            }
+        }
+        return "/mcp";
+    }
+
+    private static String normalizeMcpPath(String path) {
+        String normalized = path.strip();
+        if (!normalized.startsWith("/")) {
+            normalized = "/" + normalized;
+        }
+        while (normalized.length() > 1 && normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    private static String mcpPathFromFile(Path file, String home) {
+        try {
+            String value;
+            if (file.getFileName().toString().endsWith(".properties")) {
+                Properties properties = new Properties();
+                try (var in = Files.newInputStream(file)) {
+                    properties.load(in);
+                }
+                value = properties.getProperty("kb.mcp.path");
+            } else {
+                JsonNode root = YAML.readTree(Files.readString(file));
+                value = configText(root, "kb", "mcp", "path");
+                if (value == null) {
+                    value = root.path("kb.mcp.path").asText(null);
+                }
+            }
+            return value == null ? null : resolvePlaceholders(value.strip(), home);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Backup bundle for {@code restore}/{@code verify-backup}. */

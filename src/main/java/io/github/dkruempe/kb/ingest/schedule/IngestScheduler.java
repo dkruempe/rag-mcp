@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
 import io.github.dkruempe.kb.admin.AdminJob;
+import io.github.dkruempe.kb.admin.AdminJobConflictException;
 import io.github.dkruempe.kb.admin.AdminJobService;
 import io.github.dkruempe.kb.admin.AdminJobType;
 import io.github.dkruempe.kb.admin.AdminJobStatus;
@@ -125,6 +126,11 @@ public class IngestScheduler {
                 return new RunResult(IngestScheduleState.Status.SKIPPED, reason, null);
             }
             return startAndAwait(trigger, beforeStart);
+        } catch (AdminJobConflictException e) {
+            String reason = "another admin job is active";
+            state.skipped(reason, nextRunAfter(clock.instant()));
+            log.info("Ingest run ({}) skipped: {}", trigger, reason);
+            return new RunResult(IngestScheduleState.Status.SKIPPED, reason, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             String reason = "scheduler interrupted";
@@ -155,10 +161,20 @@ public class IngestScheduler {
         boolean restoreSettings = true;
         AdminJob startedJob = null;
         try {
+            try {
+                // The scheduler must never force a full re-parse from a cron tick.
+                // The admin job service now holds the shared exclusive slot on start.
+                startedJob = jobs.start(AdminJobType.INGEST, Map.of("fullRescan", "false"),
+                        CREATED_BY);
+            } catch (AdminJobConflictException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                // Preserve the historical state transition when start fails for
+                // reasons other than a normal conflict.
+                state.started(trigger, beforeStart);
+                throw e;
+            }
             state.started(trigger, beforeStart);
-            // The scheduler must never force a full re-parse from a cron tick.
-            startedJob = jobs.start(AdminJobType.INGEST, Map.of("fullRescan", "false"),
-                    CREATED_BY);
             log.info("Ingest run ({}) started: job={} embeddingThreads={} embeddingBatchSize={}",
                     trigger, startedJob.id(), SAFE_EMBEDDING_THREADS, SAFE_EMBEDDING_BATCH_SIZE);
 

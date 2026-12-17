@@ -42,7 +42,50 @@ public record SearchResult(
         @JsonIgnore SearchTimings timings,
         String answerabilityStatus,
         String effectiveProduct,
-        String effectiveVersion) {
+        String effectiveVersion,
+        /** How retrieval chose its scope: explicit, named_product, evidence_product, multi_scope, unscoped or fallback_unscoped. */
+        String scopeStrategy,
+        /** Machine-readable reason for the scope decision. */
+        String scopeReason,
+        /**
+         * True when the configured calibrated rule had to fall back to v1
+         * because no usable model or feature row was available.
+         */
+        boolean calibrationDegraded) {
+
+    /**
+     * Compatibility constructor for callers that predate the calibration
+     * degraded flag.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked,
+            double coverageV1, String confidenceBasis, SearchTimings timings,
+            String answerabilityStatus, String effectiveProduct, String effectiveVersion,
+            String scopeStrategy, String scopeReason) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, coverageV1, confidenceBasis, timings,
+                answerabilityStatus, effectiveProduct, effectiveVersion, scopeStrategy,
+                scopeReason, false);
+    }
+
+    /**
+     * Compatibility constructor for callers that predate the explicit scope
+     * strategy metadata.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked,
+            double coverageV1, String confidenceBasis, SearchTimings timings,
+            String answerabilityStatus, String effectiveProduct, String effectiveVersion) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, coverageV1, confidenceBasis, timings,
+                answerabilityStatus, effectiveProduct, effectiveVersion, null, null);
+    }
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
@@ -103,6 +146,8 @@ public record SearchResult(
     public static final String STATUS_TOO_GENERIC = "query_too_generic";
     /** The requested page is past the last reachable match. */
     public static final String STATUS_OFFSET_EXHAUSTED = "offset_exhausted";
+    /** The evidence contains an unresolved value conflict in the same scope. */
+    public static final String STATUS_CONFLICTING_EVIDENCE = "conflicting_evidence";
 
     /**
      * Compatibility constructor for callers that predate the explicit
@@ -225,5 +270,22 @@ public record SearchResult(
                 ? null : effectiveProduct.strip();
         effectiveVersion = effectiveVersion == null || effectiveVersion.isBlank()
                 ? null : effectiveVersion.strip();
+        scopeStrategy = scopeStrategy == null || scopeStrategy.isBlank()
+                ? null : scopeStrategy.strip();
+        scopeReason = scopeReason == null || scopeReason.isBlank()
+                ? null : scopeReason.strip();
     }
+
+    /** Scope strategy name for an explicitly requested product filter. */
+    public static final String SCOPE_EXPLICIT = "explicit";
+    /** Scope strategy name for a product named unambiguously in the query. */
+    public static final String SCOPE_NAMED_PRODUCT = "named_product";
+    /** Scope strategy name for a product inferred from corpus term evidence. */
+    public static final String SCOPE_EVIDENCE_PRODUCT = "evidence_product";
+    /** Scope strategy name for parallel scoped retrieval of several named products. */
+    public static final String SCOPE_MULTI_SCOPE = "multi_scope";
+    /** Scope strategy name for an unscoped search. */
+    public static final String SCOPE_UNSCOPED = "unscoped";
+    /** Scope strategy name when an auto-scope guess found no hits and fell back. */
+    public static final String SCOPE_FALLBACK_UNSCOPED = "fallback_unscoped";
 }

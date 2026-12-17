@@ -24,6 +24,8 @@ class MultiProductEvidenceTest {
         assertThat(complete.status()).isEqualTo(MultiProductEvidence.STATUS_COMPLETE);
         assertThat(complete.missingProducts()).isEmpty();
         assertThat(complete.covered()).isEqualTo(2);
+        assertThat(complete.withHits()).isEqualTo(2);
+        assertThat(complete.primaryAnswerable()).isTrue();
     }
 
     @Test
@@ -41,6 +43,8 @@ class MultiProductEvidenceTest {
         assertThat(aggregate.status()).isEqualTo(MultiProductEvidence.STATUS_PARTIAL);
         assertThat(aggregate.missingProducts()).containsExactly("db2");
         assertThat(aggregate.covered()).isEqualTo(1);
+        assertThat(aggregate.withHits()).isEqualTo(1);
+        assertThat(aggregate.primaryAnswerable()).isTrue();
     }
 
     @Test
@@ -66,6 +70,95 @@ class MultiProductEvidenceTest {
         assertThat(aggregate.partial()).isFalse();
         assertThat(aggregate.status())
                 .isEqualTo(MultiProductEvidence.STATUS_INSUFFICIENT);
+    }
+
+    @Test
+    void hitsWithoutAnAnswerableVerdictDoNotCountAsCovered() {
+        MultiProductEvidence.SubEvidence withHits =
+                MultiProductEvidence.sub("db2", "q", result(false, 2));
+        MultiProductEvidence.SubEvidence answerable =
+                MultiProductEvidence.sub("spring-batch", "q", result(true, 1));
+
+        MultiProductEvidence.Aggregate aggregate =
+                MultiProductEvidence.aggregate(false, List.of(withHits, answerable));
+
+        assertThat(aggregate.covered()).isEqualTo(1);
+        assertThat(aggregate.withHits()).isEqualTo(2);
+        assertThat(aggregate.status()).isEqualTo(MultiProductEvidence.STATUS_PARTIAL);
+        assertThat(aggregate.partial()).isTrue();
+        assertThat(aggregate.primaryAnswerable()).isFalse();
+    }
+
+    @Test
+    void primaryUnanswerableWithAllSubQuestionsAnswerableIsPartialNotEmpty() {
+        MultiProductEvidence.SubEvidence spring =
+                MultiProductEvidence.sub("spring-batch", "q", result(true, 1));
+        MultiProductEvidence.SubEvidence db2 =
+                MultiProductEvidence.sub("db2", "q", result(true, 1));
+
+        MultiProductEvidence.Aggregate aggregate =
+                MultiProductEvidence.aggregate(false, List.of(spring, db2));
+
+        assertThat(aggregate.complete()).isFalse();
+        assertThat(aggregate.status()).isEqualTo(MultiProductEvidence.STATUS_PARTIAL);
+        assertThat(aggregate.partial()).isTrue();
+        assertThat(aggregate.covered()).isEqualTo(2);
+        assertThat(aggregate.withHits()).isEqualTo(2);
+        assertThat(aggregate.primaryAnswerable()).isFalse();
+    }
+
+    @Test
+    void primaryAnswerableWithoutAnySubHitsIsStillPartial() {
+        MultiProductEvidence.SubEvidence spring =
+                MultiProductEvidence.sub("spring-batch", "q", result(false, 0));
+        MultiProductEvidence.SubEvidence db2 =
+                MultiProductEvidence.sub("db2", "q", result(false, 0));
+
+        MultiProductEvidence.Aggregate aggregate =
+                MultiProductEvidence.aggregate(true, List.of(spring, db2));
+
+        assertThat(aggregate.complete()).isFalse();
+        assertThat(aggregate.status()).isEqualTo(MultiProductEvidence.STATUS_PARTIAL);
+        assertThat(aggregate.partial()).isTrue();
+        assertThat(aggregate.covered()).isZero();
+        assertThat(aggregate.withHits()).isZero();
+        assertThat(aggregate.primaryAnswerable()).isTrue();
+        assertThat(aggregate.missingProducts()).containsExactly("spring-batch", "db2");
+    }
+
+    @Test
+    void noAnswerableEvidenceAtAllIsInsufficientEvenWithSubHits() {
+        MultiProductEvidence.SubEvidence db2 =
+                MultiProductEvidence.sub("db2", "q", result(false, 2));
+        MultiProductEvidence.SubEvidence cics =
+                MultiProductEvidence.sub("cics", "q", result(false, 0));
+
+        MultiProductEvidence.Aggregate aggregate =
+                MultiProductEvidence.aggregate(false, List.of(db2, cics));
+
+        assertThat(aggregate.complete()).isFalse();
+        assertThat(aggregate.partial()).isFalse();
+        assertThat(aggregate.status())
+                .isEqualTo(MultiProductEvidence.STATUS_INSUFFICIENT);
+        assertThat(aggregate.covered()).isZero();
+        assertThat(aggregate.withHits()).isEqualTo(1);
+        assertThat(aggregate.primaryAnswerable()).isFalse();
+    }
+
+    @Test
+    void noSubHitsWithUnanswerablePrimaryIsInsufficient() {
+        MultiProductEvidence.SubEvidence spring =
+                MultiProductEvidence.sub("spring-batch", "q", result(false, 0));
+        MultiProductEvidence.SubEvidence db2 =
+                MultiProductEvidence.sub("db2", "q", result(false, 0));
+
+        MultiProductEvidence.Aggregate aggregate =
+                MultiProductEvidence.aggregate(false, List.of(spring, db2));
+
+        assertThat(aggregate.status())
+                .isEqualTo(MultiProductEvidence.STATUS_INSUFFICIENT);
+        assertThat(aggregate.withHits()).isZero();
+        assertThat(aggregate.covered()).isZero();
     }
 
     @Test

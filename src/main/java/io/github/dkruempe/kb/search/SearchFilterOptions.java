@@ -21,7 +21,8 @@ public record SearchFilterOptions(
     /** Products that are always offered, in canonical order before sorting. */
     static final List<String> DEFAULT_PRODUCTS = List.of(
             "db2-luw", "db2-zos", "cics", "cobol", "hlasm", "zos", "spring-boot", "spring-batch",
-            "home-assistant", "internal");
+            "home-assistant", "postgresql", "docker", "kubernetes", "maven", "gradle", "junit",
+            "typescript", "clean-code", "internal");
 
     /** Languages that are always offered. */
     static final List<String> DEFAULT_LANGUAGES = List.of("en", "de");
@@ -39,6 +40,14 @@ public record SearchFilterOptions(
             Map.entry("spring-boot", "Spring Boot"),
             Map.entry("spring-batch", "Spring Batch"),
             Map.entry("home-assistant", "Home Assistant"),
+            Map.entry("postgresql", "PostgreSQL"),
+            Map.entry("docker", "Docker"),
+            Map.entry("kubernetes", "Kubernetes"),
+            Map.entry("maven", "Maven"),
+            Map.entry("gradle", "Gradle"),
+            Map.entry("junit", "JUnit"),
+            Map.entry("typescript", "TypeScript"),
+            Map.entry("clean-code", "Clean Code"),
             Map.entry("internal", "Internal"));
 
     static final Map<String, String> LANGUAGE_LABELS = Map.of(

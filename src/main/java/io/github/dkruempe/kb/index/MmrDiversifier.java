@@ -27,11 +27,14 @@ import io.github.dkruempe.kb.domain.SearchRequest;
  * higher-fused sibling chunks already filled its budget. Anchors still count
  * toward the cap for the remaining, non-anchor candidates.
  *
- * <p>Each body is tokenized exactly once. The similarity of an unselected
- * candidate to the selected set only grows when the set grows, so
- * {@code bestSimilarity} is kept incrementally and refreshed against the item
- * that was just taken instead of rescanning every selected candidate on every
- * step. This is order-equivalent to the naive greedy scan.
+ * <p>Each body is tokenized exactly once when similarity can affect a score.
+ * The similarity of an unselected candidate to the selected set only grows
+ * when the set grows, so {@code bestSimilarity} is kept incrementally and
+ * refreshed against the item that was just taken instead of rescanning every
+ * selected candidate on every step. This is order-equivalent to the naive
+ * greedy scan. At {@code lambda >= 1.0} the similarity term is multiplied by
+ * zero, so bodies are not tokenized at all; selection order and the reachable
+ * count are unchanged.
  */
 final class MmrDiversifier {
 
@@ -152,6 +155,10 @@ final class MmrDiversifier {
         }
         double range = max - min;
 
+        // With lambda=1.0 the similarity is multiplied by zero, so both body
+        // tokenization and similarity tracking would only burn cycles without
+        // affecting any score.
+        boolean trackSimilarity = weight < 1.0;
         List<Prepared> prepared = new ArrayList<>(size);
         for (int index = 0; index < size; index++) {
             Candidate candidate = candidates.get(index);
@@ -159,16 +166,14 @@ final class MmrDiversifier {
                     ? 1.0 - (double) index / Math.max(1, size - 1)
                     : (candidate.relevance() - min) / range;
             prepared.add(new Prepared(candidate.chunkId(), candidate.docId(), relevance,
-                    tokens(candidate.text()), candidate.anchor()));
+                    trackSimilarity ? tokens(candidate.text()) : Set.of(),
+                    candidate.anchor()));
         }
 
         boolean[] taken = new boolean[size];
         // Maximum Jaccard similarity of each candidate to the selected set; the
         // initial value is the similarity to an empty set.
         double[] bestSimilarity = new double[size];
-        // With lambda=1.0 the similarity is multiplied by zero, so keeping the
-        // cache up to date would only burn cycles without affecting any score.
-        boolean trackSimilarity = weight < 1.0;
         Map<Long, Integer> perDocument = new HashMap<>();
         // Per-document candidates that are still selectable with or without the
         // cap; only needed when the exact reachable total is requested.

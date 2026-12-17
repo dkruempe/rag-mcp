@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(controllers = StaticAssetsTest.AssetProbeController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(StaticAssetConfiguration.class)
+@EnableConfigurationProperties(io.github.dkruempe.kb.config.KbProperties.class)
 class StaticAssetsTest {
 
     @Autowired

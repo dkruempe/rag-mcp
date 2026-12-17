@@ -3,6 +3,7 @@ package io.github.dkruempe.kb.search;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -181,6 +182,9 @@ public class SearchService {
         private static final RunOptions DEFAULT = new RunOptions(null, true, true);
     }
 
+    private record ScopeResolution(SearchRequest request, String strategy, String reason) {
+    }
+
     private void stage(RunOptions options, String stage, String mode, String requestedMode,
             long nanos) {
         if (options.recordMetrics()) {
@@ -196,7 +200,10 @@ public class SearchService {
         // retrieval.
         TimingCollector timings = new TimingCollector();
         long resolveStart = System.nanoTime();
-        SearchRequest scoped = resolveAutoScope(original);
+        ScopeResolution scope = resolveScope(original);
+        SearchRequest scoped = scope.request();
+        String scopeStrategy = scope.strategy();
+        String scopeReason = scope.reason();
         EffectiveProductProfile profile = options.override != null
                 ? options.override
                 : effectiveProfile(scoped.product());
@@ -244,6 +251,8 @@ public class SearchService {
                 profile = fallbackProfile;
                 outcome = fallbackRetrieval.outcome();
                 passageReranked = fallbackRetrieval.passageReranked();
+                scopeStrategy = SearchResult.SCOPE_FALLBACK_UNSCOPED;
+                scopeReason = "auto_scoped_no_hits_fallback";
             }
         }
         if (properties.getSearch().isAutoCorrect()
@@ -251,11 +260,12 @@ public class SearchService {
                 && hasUnknownToken(request.query())) {
             Optional<QueryCorrector.Correction> corrected = correct(request.query());
             if (corrected.isPresent()) {
-                SearchRequest correctedRequest = resolveAutoScope(new SearchRequest(
+                ScopeResolution correctedScope = resolveScope(new SearchRequest(
                         corrected.get().query(), request.topK(),
-                        request.mode(), request.product(), request.lang(), request.licenseTag(),
+                        request.mode(), original.product(), request.lang(), request.licenseTag(),
                         request.maxSnippetTokens(), request.offset(), request.version(),
                         request.expand()));
+                SearchRequest correctedRequest = correctedScope.request();
                 EffectiveProductProfile correctedProfile = options.override != null
                         ? options.override : effectiveProfile(correctedRequest.product());
                 SearchRequest correctedEffective = expandedRequest(correctedRequest,
@@ -275,6 +285,8 @@ public class SearchService {
                     german = ZeroHitDiagnosis.looksGerman(request.query());
                     outcome = correctedRetrieval.outcome();
                     passageReranked = correctedRetrieval.passageReranked();
+                    scopeStrategy = correctedScope.strategy();
+                    scopeReason = correctedScope.reason();
                     timings.attempts++;
                 } else {
                     log.info("Rejected auto-correction to \"{}\": top hit did not improve",
@@ -287,10 +299,11 @@ public class SearchService {
                     original.mode(), tableIntent, profile, options);
         }
         String expanded = effective.query();
-        // The index returns up to retrievalSize() ranked candidates; paging is a
-        // view over the already-reranked order, so it cannot disturb ranking.
-        // totalMatches counts reachable hits after the per-document cap, so
-        // "truncated" is only true when a non-empty next page exists.
+        // Retrieval always fetches at least the fixed answerability head
+        // (ten hits) in addition to the requested page, then paging slices the
+        // requested offset/top_k view over the same reranked order. The verdict
+        // therefore never depends on the caller's page size or offset, and
+        // totalMatches remains the window-independent reachable count.
         List<SearchHit> ranked = outcome.hits();
         int from = Math.min(request.offset(), ranked.size());
         int to = Math.min(from + request.topK(), ranked.size());
@@ -375,7 +388,10 @@ public class SearchService {
                 persistedTimings,
                 gateResult.status(),
                 request.product(),
-                request.version());
+                request.version(),
+                scopeStrategy,
+                scopeReason,
+                gateResult.calibrationDegraded());
         stage(options, "result_build", request.mode(), original.mode(),
                 System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,
@@ -438,7 +454,7 @@ public class SearchService {
                 ? profile.profile().getMaxChunksPerDoc()
                 : properties.getSearch().maxChunksPerDoc(request.product());
         MultiQueryFusion.Merged merged = MultiQueryFusion.fuse(results,
-                properties.getSearch().getRrfK(), request.retrievalSize(), maxChunksPerDoc);
+                properties.getSearch().getRrfK(), request.retrievalHeadSize(), maxChunksPerDoc);
         log.debug("Multi-query fused {} variants: {} unique candidates, {} duplicates, "
                         + "anchor_inserted={}", merged.variants(), merged.uniqueCandidates(),
                 merged.duplicatesRemoved(), merged.anchorInserted());
@@ -461,46 +477,55 @@ public class SearchService {
             long start, boolean deep, TimingCollector timings, String requestedMode,
             TableIntent.Decision tableIntent, EffectiveProductProfile profile,
             RunOptions options) {
+        long generation = index.generation();
+        long rankingRevision = this.rankingRevision.get();
+        long cacheEpoch = resultCache.epoch();
         if (options.override() != null) {
             // Candidate evaluation: never read or write the live cache/coalescer.
-            return retrieveUncached(request, effective, german, start, deep, index.generation(),
-                    timings, requestedMode, tableIntent, profile, options);
+            return retrieveUncached(request, effective, german, start, deep, generation,
+                    rankingRevision, cacheEpoch, timings, requestedMode, tableIntent, profile,
+                    options);
         }
         // The key is the post-expansion request plus everything else that
         // changes retrieval output. The raw pre-expansion query is part of it
         // because the passage reranker scores with the caller's phrasing. The
         // generation is read once; a refresh during retrieval can only cause an
         // extra miss, never a stale hit.
-        long generation = index.generation();
-        long rankingRevision = this.rankingRevision.get();
         SearchResultCache.Key key = SearchResultCache.key(effective, request.query(), german,
                 generation, rankingRevision);
-        SearchResultCache.Cached cached = resultCache.getEntry(key, generation);
-        if (cached != null) {
-            timings.cacheHit = true;
-            metrics.searchCache("hit");
-            return new Retrieval(cached.outcome(), cached.passageReranked());
-        }
-        if (!resultCache.enabled()) {
+        boolean cacheEnabled = resultCache.enabled();
+        if (cacheEnabled) {
+            SearchResultCache.Cached cached = resultCache.getEntry(key, generation);
+            if (cached != null) {
+                timings.cacheHit = true;
+                cacheEvent(options, "hit");
+                return new Retrieval(cached.outcome(), cached.passageReranked());
+            }
+            timings.cacheHit = false;
+            cacheEvent(options, "miss");
+        } else {
+            // No cache read/write, but identical concurrent requests still
+            // share one retrieval below.
             timings.cacheHit = null;
-            return retrieveUncached(request, effective, german, start, deep, generation, timings,
-                    requestedMode, tableIntent, profile, options);
         }
-        timings.cacheHit = false;
-        metrics.searchCache("miss");
         CompletableFuture<Retrieval> mine = new CompletableFuture<>();
         CompletableFuture<Retrieval> leader = inFlight.putIfAbsent(key, mine);
         if (leader != null) {
             coalescedSearches.increment();
-            timings.coalesced = true;
-            metrics.searchCache("coalesced");
+            if (cacheEnabled) {
+                timings.coalesced = true;
+            }
+            cacheEvent(options, "coalesced");
             return await(leader);
         }
-        timings.coalesced = false;
+        if (cacheEnabled) {
+            timings.coalesced = false;
+        }
         try {
             Retrieval computed =
                     retrieveUncached(request, effective, german, start, deep, generation,
-                            timings, requestedMode, tableIntent, profile, options);
+                            rankingRevision, cacheEpoch, timings, requestedMode, tableIntent,
+                            profile, options);
             mine.complete(computed);
             return computed;
         } catch (RuntimeException | Error e) {
@@ -508,6 +533,12 @@ public class SearchService {
             throw e;
         } finally {
             inFlight.remove(key, mine);
+        }
+    }
+
+    private void cacheEvent(RunOptions options, String event) {
+        if (options.recordMetrics()) {
+            metrics.searchCache(event);
         }
     }
 
@@ -540,9 +571,10 @@ public class SearchService {
     }
 
     private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
-            boolean german, long start, boolean deep, long generation, TimingCollector timings,
-            String requestedMode, TableIntent.Decision tableIntent,
-            EffectiveProductProfile profile, RunOptions options) {
+            boolean german, long start, boolean deep, long generation, long rankingRevision,
+            long cacheEpoch, TimingCollector timings, String requestedMode,
+            TableIntent.Decision tableIntent, EffectiveProductProfile profile,
+            RunOptions options) {
         try {
             long embedStart = System.nanoTime();
             float[] queryVector = needsVector(request.mode())
@@ -554,9 +586,13 @@ public class SearchService {
             long luceneStart = System.nanoTime();
             boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
                     queryVector != null, properties, profile).active();
+            // Feed the answerability gate a fixed head of at least ten reachable
+            // hits even when the caller asked for a small page; pages are still
+            // sliced from this outcome by request.offset/top_k below.
+            SearchRequest fetch = effective.withAnswerabilityHead();
             SearchOutcome outcome = tableActive || options.override() != null
-                    ? index.search(effective, queryVector, tableIntent, options.override())
-                    : index.search(effective, queryVector);
+                    ? index.search(fetch, queryVector, tableIntent, options.override())
+                    : index.search(fetch, queryVector);
             outcome = withTableIntent(outcome, tableIntent);
             long luceneNanos = System.nanoTime() - luceneStart;
             timings.addLucene(luceneNanos);
@@ -618,11 +654,20 @@ public class SearchService {
             // generation.
             if (outcome.mode().equalsIgnoreCase(resolvedMode(effective.mode()))
                     && (!deep || passageReranked)) {
-                if (options.override() == null) {
+                // Store only when the index generation and ranking revision the
+                // retrieval was keyed with are still current. A profile reload
+                // during retrieval bumps the revision; storing under a fresh
+                // revision (or the old one after clear) would poison the cache.
+                if (options.override() == null
+                        && resultCache.enabled()
+                        && generation == index.generation()
+                        && rankingRevision == this.rankingRevision.get()) {
                     resultCache.put(effective, request.query(), german, generation,
-                            this.rankingRevision.get(), outcome, passageReranked);
+                            rankingRevision, cacheEpoch, outcome, passageReranked);
                 }
-                metrics.searchCache("put");
+                if (resultCache.enabled()) {
+                    cacheEvent(options, "put");
+                }
             }
             return new Retrieval(outcome, passageReranked);
         } catch (IOException e) {
@@ -779,30 +824,63 @@ public class SearchService {
      * glossary expansion so product-scoped aliases fire. Ambiguous or generic
      * queries stay unfiltered; an explicit product always wins.
      */
-    private SearchRequest resolveAutoScope(SearchRequest request) {
-        if (!properties.getSearch().isAutoScope()
-                || (request.product() != null && !request.product().isBlank())) {
-            return request;
+    private ScopeResolution resolveScope(SearchRequest input) {
+        String requested = ProductScope.normalize(input.product());
+        // Canonicalize once so effective_product, cache keys, query log and
+        // every downstream decision see the same trimmed/lower-case value.
+        SearchRequest request = sameProduct(input.product(), requested)
+                ? input : withProduct(input, requested);
+        if (requested != null) {
+            return new ScopeResolution(request, SearchResult.SCOPE_EXPLICIT,
+                    "explicit_product");
+        }
+        if (!properties.getSearch().isAutoScope()) {
+            return new ScopeResolution(request, SearchResult.SCOPE_UNSCOPED,
+                    "auto_scope_disabled");
         }
         List<String> detected = ProductScope.detectProducts(request.query());
         if (detected.size() > 1) {
-            return request;
+            return new ScopeResolution(request,
+                    properties.getSearch().isMultiProductScopeEnabled()
+                            ? SearchResult.SCOPE_MULTI_SCOPE : SearchResult.SCOPE_UNSCOPED,
+                    "multiple_products_named");
         }
         String product = null;
+        String strategy = SearchResult.SCOPE_UNSCOPED;
+        String reason = "no_product_named";
         if (detected.size() == 1) {
             product = detected.get(0);
+            strategy = SearchResult.SCOPE_NAMED_PRODUCT;
+            reason = "single_product_named";
         } else if (properties.getSearch().isProductEvidenceEnabled()) {
             // No product named: only a clear statistical majority may scope.
             // Weak, ambiguous or conflicting evidence keeps the unscoped path.
             ProductEvidence.Decision decision = productEvidence(request.query(), null);
             if (decision.scoped()) {
                 product = decision.product();
+                strategy = SearchResult.SCOPE_EVIDENCE_PRODUCT;
+                reason = "product_evidence_" + decision.reason();
+            } else {
+                reason = "product_evidence_" + decision.reason();
             }
+        } else {
+            reason = "product_evidence_disabled";
         }
         if (product == null) {
-            return request;
+            return new ScopeResolution(request, strategy, reason);
         }
-        log.debug("Auto-scoped search to product={}", product);
+        log.debug("Auto-scoped search to product={} ({})", product, reason);
+        SearchRequest scoped = new SearchRequest(request.query(), request.topK(), request.mode(),
+                product, request.lang(), request.licenseTag(), request.maxSnippetTokens(),
+                request.offset(), request.version(), request.expand());
+        return new ScopeResolution(scoped, strategy, reason);
+    }
+
+    private static boolean sameProduct(String original, String normalized) {
+        return original == null ? normalized == null : original.equals(normalized);
+    }
+
+    private static SearchRequest withProduct(SearchRequest request, String product) {
         return new SearchRequest(request.query(), request.topK(), request.mode(), product,
                 request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
                 request.version(), request.expand());
@@ -829,7 +907,16 @@ public class SearchService {
      * search.
      */
     public ProductEvidence.Decision productEvidence(String query, String explicitProduct) {
-        List<String> tokens = new java.util.ArrayList<>(Answerability.contentTokens(query));
+        String evidenceQuery = query;
+        try {
+            String expanded = expander.expandForEvidence(query);
+            if (expanded != null && !expanded.isBlank()) {
+                evidenceQuery = expanded;
+            }
+        } catch (RuntimeException e) {
+            log.debug("Evidence query expansion unavailable: {}", e.getMessage());
+        }
+        List<String> tokens = new java.util.ArrayList<>(Answerability.contentTokens(evidenceQuery));
         ProductEvidence.Config config = new ProductEvidence.Config(
                 properties.getSearch().getProductEvidenceMinScore(),
                 properties.getSearch().getProductEvidenceClearMargin(),

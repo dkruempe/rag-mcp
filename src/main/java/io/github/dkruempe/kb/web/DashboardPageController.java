@@ -1,5 +1,7 @@
 package io.github.dkruempe.kb.web;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -7,6 +9,8 @@ import java.util.List;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.ops.BackupStatus;
+import io.github.dkruempe.kb.ops.RetentionService;
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
 import io.github.dkruempe.kb.search.StatsService;
@@ -34,12 +38,23 @@ public class DashboardPageController {
 
     static final String JOB_NAME = "ingestJob";
     static final int RECENT_JOBS = 5;
+    /**
+     * Backup and retention views are expensive scans (raw tree walk, manifest
+     * parsing) polled by the dashboard; jobs, progress and status stay live.
+     */
+    static final long DASHBOARD_CACHE_TTL_MS = 30_000L;
 
     private final StatusSnapshotService snapshots;
     private final ObjectProvider<JobExplorer> jobExplorer;
     private final IngestProgressTracker progress;
     private final boolean adminEnabled;
     private final KbProperties properties;
+    private final Object backupCacheLock = new Object();
+    private final Object retentionCacheLock = new Object();
+    private volatile Clock clock = Clock.systemUTC();
+    private volatile BackupInspector backupInspector = BackupStatus::inspect;
+    private volatile CacheEntry<BackupView> cachedBackup;
+    private volatile CacheEntry<RetentionView> cachedRetention;
     private io.github.dkruempe.kb.ops.JobHistoryService jobHistory;
     private io.github.dkruempe.kb.ops.RetentionService retention;
 
@@ -62,6 +77,24 @@ public class DashboardPageController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setRetentionService(io.github.dkruempe.kb.ops.RetentionService retention) {
         this.retention = retention;
+    }
+
+    /** Test seam: substitute the filesystem backup scan. */
+    void useBackupInspector(BackupInspector backupInspector) {
+        this.backupInspector = backupInspector;
+    }
+
+    /** Test hook: deterministic cache expiry without sleeping. */
+    void useClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    @FunctionalInterface
+    interface BackupInspector {
+        BackupStatus.Status inspect(String home, String configuredRoot, Clock clock);
+    }
+
+    private record CacheEntry<T>(Instant expiresAt, T value) {
     }
 
     @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
@@ -157,13 +190,25 @@ public class DashboardPageController {
     }
 
     private BackupView backupView() {
-        io.github.dkruempe.kb.ops.BackupStatus.Status status =
-                io.github.dkruempe.kb.ops.BackupStatus.inspect(
-                        properties == null ? null : properties.getHome(),
-                        properties == null ? null : properties.getBackupRoot(),
-                        java.time.Clock.systemUTC());
-        return new BackupView(status.available(), status.newest(), status.ageDays(),
-                status.stale(), status.bundles(), status.problem());
+        Instant now = clock.instant();
+        CacheEntry<BackupView> cached = cachedBackup;
+        if (cached != null && now.isBefore(cached.expiresAt())) {
+            return cached.value();
+        }
+        synchronized (backupCacheLock) {
+            now = clock.instant();
+            cached = cachedBackup;
+            if (cached != null && now.isBefore(cached.expiresAt())) {
+                return cached.value();
+            }
+            BackupStatus.Status status = backupInspector.inspect(
+                    properties == null ? null : properties.getHome(),
+                    properties == null ? null : properties.getBackupRoot(), clock);
+            BackupView view = new BackupView(status.available(), status.newest(),
+                    status.ageDays(), status.stale(), status.bundles(), status.problem());
+            cachedBackup = new CacheEntry<>(now.plusMillis(DASHBOARD_CACHE_TTL_MS), view);
+            return view;
+        }
     }
 
     private HealthView healthView(RuntimeStatus status) {
@@ -176,17 +221,32 @@ public class DashboardPageController {
             return new RetentionView(false, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, false,
                     List.of());
         }
-        try {
-            io.github.dkruempe.kb.ops.RetentionService.Plan plan = retention.plan();
-            return new RetentionView(true, !properties.getRetention().isApply(),
-                    plan.queryLogRows(), plan.queryLogCandidates(), plan.queryLogNotDue(),
-                    plan.rawFiles(), plan.rawCandidates(), plan.rawNotDue(),
-                    plan.rawProtectedFiles(), plan.rawReferenced(),
-                    plan.rawReferencedMissing(), plan.blocked(), plan.reasons());
-        } catch (RuntimeException e) {
-            log.warn("Retention plan for the dashboard failed", e);
-            return new RetentionView(true, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, true,
-                    List.of("retention plan failed; see logs"));
+        Instant now = clock.instant();
+        CacheEntry<RetentionView> cached = cachedRetention;
+        if (cached != null && now.isBefore(cached.expiresAt())) {
+            return cached.value();
+        }
+        synchronized (retentionCacheLock) {
+            now = clock.instant();
+            cached = cachedRetention;
+            if (cached != null && now.isBefore(cached.expiresAt())) {
+                return cached.value();
+            }
+            RetentionView view;
+            try {
+                RetentionService.Plan plan = retention.plan();
+                view = new RetentionView(true, !properties.getRetention().isApply(),
+                        plan.queryLogRows(), plan.queryLogCandidates(), plan.queryLogNotDue(),
+                        plan.rawFiles(), plan.rawCandidates(), plan.rawNotDue(),
+                        plan.rawProtectedFiles(), plan.rawReferenced(),
+                        plan.rawReferencedMissing(), plan.blocked(), plan.reasons());
+            } catch (RuntimeException e) {
+                log.warn("Retention plan for the dashboard failed", e);
+                view = new RetentionView(true, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, true,
+                        List.of("retention plan failed; see logs"));
+            }
+            cachedRetention = new CacheEntry<>(now.plusMillis(DASHBOARD_CACHE_TTL_MS), view);
+            return view;
         }
     }
 

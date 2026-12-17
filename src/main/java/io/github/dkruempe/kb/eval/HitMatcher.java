@@ -218,8 +218,15 @@ public final class HitMatcher {
             return true;
         }
         String haystack = normalize(text);
+        if (haystack == null) {
+            return false;
+        }
         for (String term : terms) {
-            if (!haystack.contains(normalize(term))) {
+            String needle = normalize(term);
+            if (needle == null) {
+                continue;
+            }
+            if (!haystack.contains(needle)) {
                 return false;
             }
         }

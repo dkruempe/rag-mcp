@@ -22,6 +22,11 @@ public record SearchRequest(
     /** Deepest reachable result window: {@code MAX_OFFSET + MAX_TOP_K}. */
     public static final int MAX_RESULTS = 200;
     public static final int MAX_VERSION_LENGTH = 64;
+    /**
+     * Fixed ranked head the answerability gate reads independently of the
+     * caller's page: feature window and exact-entity window span ten hits.
+     */
+    public static final int ANSWERABILITY_HEAD = 10;
 
     /**
      * Compatibility constructor for callers that do not page or filter by
@@ -84,6 +89,31 @@ public record SearchRequest(
      */
     public int retrievalSize() {
         return Math.min(MAX_RESULTS, offset + topK);
+    }
+
+    /**
+     * Retrieval window for a request that feeds the answerability gate: the
+     * requested page plus enough of the ranked head to cover the fixed
+     * {@value #ANSWERABILITY_HEAD}-hit gate window. The verdict therefore does
+     * not depend on {@code top_k} or a shallow {@code offset}; paging still
+     * slices the requested page from this wider outcome.
+     */
+    public int retrievalHeadSize() {
+        return Math.min(MAX_RESULTS, Math.max(retrievalSize(), ANSWERABILITY_HEAD));
+    }
+
+    /**
+     * Copy of this request whose retrieval window reaches
+     * {@link #retrievalHeadSize()} while preserving query, page offset and all
+     * filters. Returned unchanged when the page window is already wide enough.
+     */
+    public SearchRequest withAnswerabilityHead() {
+        int head = retrievalHeadSize();
+        if (head == retrievalSize()) {
+            return this;
+        }
+        return new SearchRequest(query, head - offset, mode, product, lang, licenseTag,
+                maxSnippetTokens, offset, version, expand);
     }
 
     /**

@@ -99,7 +99,7 @@ class SearchPageControllerTest {
         assertThat(html).contains("<option value=\"en\" selected>English</option>");
         assertThat(html).contains("<option value=\"IBM_INTERNAL\" selected>IBM_INTERNAL</option>");
         assertThat(html).contains(
-                "<option value=\"hybrid\" selected>Hybrid (recommended)</option>");
+                "<option value=\"hybrid\" selected>Hybrid</option>");
         assertThat(html).contains("name=\"top_k\" min=\"1\" max=\"20\" value=\"4\"");
         assertThat(html).contains("href=\"/search?q=cics+start\">Reset filters</a>");
 
@@ -504,7 +504,24 @@ class SearchPageControllerTest {
         assertThat(html).contains("Product: cics");
         assertThat(html).contains("Language: en");
         assertThat(html).contains(
-                "href=\"/search?q=cics+start&amp;lang=en&amp;mode=hybrid\"");
+                "href=\"/search?q=cics+start&amp;lang=en\"");
         assertThat(html).contains("Apply filters");
+    }
+
+    @Test
+    void autoModeIsTheDefaultAndIsAcceptedExplicitly() throws Exception {
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "db2start", "db2start", List.of(), 0, 0, false, "keyword",
+                Instant.parse("2026-10-25T10:00:00Z")));
+
+        mockMvc.perform(get("/api/search").param("q", "db2start"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/search").param("q", "db2start").param("mode", "auto"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService, org.mockito.Mockito.times(2)).search(captor.capture());
+        assertThat(captor.getAllValues()).extracting(SearchRequest::mode)
+                .containsOnly("auto");
     }
 }

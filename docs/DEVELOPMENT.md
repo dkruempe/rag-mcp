@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-16
 supersedes: []
 ---
 
@@ -351,19 +351,58 @@ checks that no `serve` process holds the index, starts
 `eval-gate.sh` maps the reports via the basename of `evalFile` and compares
 `recallAtK` and `mrrAtK` per set. Every new report additionally carries a
 `corpus` fingerprint (documents, chunks, sections, index generation, watermark, schema,
-models, optionally commit/version); if it differs, the gate refuses the comparison with
-exit 2. `--allow-corpus-drift` forces it deliberately. A regression is baseline minus
-new greater than the threshold; the default is 0,02 for both, overridable via
+models, optionally commit/version) plus an explicit content-only identity:
+`corpus.contentSha` (and top-level `corpus_content_sha256`), computed once from the same
+corpus snapshot as the counts. Build and index-state metadata stay in `corpus` for
+provenance; the gate compares the content SHA directly, together with `eval_file_sha256`,
+`topK`, `mode`, `ignoreProduct`, valid/total question counts, and the `runConfig` block
+(`split`, `splitSeed`, `productFilter`, question counts, selected-question hash and
+`configHash` over the ranking/search flags) when both reports carry it. A corpus or
+content-SHA mismatch is refused with exit 2; `--allow-corpus-drift` forces only the
+corpus comparison deliberately, while a report-contract/config mismatch is always
+refused. Reports that predate the fingerprint (both sides without `corpus`) remain
+legacy-compatible with a warning; reports with a corpus but without `contentSha` are
+refused instead of silently passing. A regression is baseline minus new greater than
+the threshold; the default is 0,02 for both, overridable via
 `KB_EVAL_MAX_MRR_DROP` and `KB_EVAL_MAX_RECALL_DROP`. Output is a table with
 set, recall old/new/delta, MRR old/new/delta and status. Exit 0 = green, 1 =
-regression, 2 = missing/broken report or corpus drift. The script only reads; it
-writes neither into the run nor into the baseline. Without a second argument it uses
-`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` checks the exit cases
-(including drift and `--allow-corpus-drift`) with synthetic reports in a temporary directory.
+regression, 2 = missing/broken report, contract mismatch or corpus drift. The script only
+reads; it writes neither into the run nor into the baseline. Without a second argument it
+uses `$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` checks the exit cases
+(including contentSha drift, contract mismatches and `--allow-corpus-drift`) with synthetic
+reports in a temporary directory.
+
+`EvalReport` also serializes `recallAt1`/`recallAt5` (plus strict variants), a per-question
+scope provenance (`effectiveProduct`, `scopeStrategy`, `scopeReason`), the `scope` summary
+with explicit false-positive denominators, and the `runConfig` provenance block. The scope
+false-positive rate uses labelled valid questions (gold product present) as denominator;
+questions with a null gold product are excluded and reported separately as
+`goldNullQuestions`/`goldNullWithEffectiveProduct`. An explicit product request reports
+`effectiveProduct` as explicit and never counts as a false positive; the `db2` alias covers
+`db2-luw` and `db2-zos`.
+
+Eval fixtures exist twice (`src/main/resources/eval` and `src/test/resources/eval`);
+`scripts/check-eval-fixtures.sh` compares all `*.yaml` recursively by relative path,
+including `eval/holdout/questions-holdout.yaml`. `scripts/check-holdout.sh` verifies the
+frozen holdout SHA manifest and runs in the docs CI job. The 240-question holdout is an
+**internal validation subset**, not an independent holdout: all 240 IDs also occur in
+top-level development sets (265 overlapping entries across 20 files).
+`scripts/check-eval-overlap.sh` is a read-only report of that overlap (exit 0) and runs
+non-blocking in CI; a genuinely disjoint holdout is backlog.
 
 A run with `--kb.eval.negatives=...` writes, next to `answerability-audit.md`, a
 machine-readable `answerability.json` (FPR/TPR of the configured rule plus the
-paired rows `v1`, `v2`, `mixed`, `strict`, `calibrated`).
+paired rows `v1`, `v2`, `mixed`, `strict`, `calibrated`). It reports explicit
+denominators: `positivesTotal`, `positivesWithHit`, `answerableAll`, `answerableWithHit`,
+`tprAll` (end-to-end over all valid positives) and `tprGivenHit10` (conditioned on a top-10
+hit). Legacy keys `supportAt1`/`supportAt5` remain as deprecated aliases for `tprAll` and
+`tprGivenHit10`; `truePositiveRate` is also `tprGivenHit10`. Positive and negative rows share one
+request contract (`requestContract`: mode, topK, snippetTokens); positive rows honor
+`ignoreProduct` for their gold product, while a negative probe keeps its declared
+`product` scope when present (wrong-product probes are only negative under that scope)
+and is unscoped otherwise. Both policies and `modelNote` (whether the calibrated
+row/CV describe an out-of-fold refit or the shipped classpath model) are recorded in
+both outputs.
 
 ```bash
 scripts/answerability-gate.sh data/eval/reload-<UTC> data/eval/baseline

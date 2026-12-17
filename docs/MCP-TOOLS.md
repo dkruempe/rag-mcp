@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-16
 supersedes: []
 ---
 
@@ -48,10 +48,12 @@ instructions.
 
 `kb_search` accepts `planner=true|false` (default true) and `clusters=true|false`
 (default false). The planner returns a deterministic `plan` (language, products,
-Db2 platform, intents, entities, sub-questions, ambiguities) without an LLM.
-`clusters=true` groups hits by document/section, reports lexical `support`, `also_in`
-and a metadata `conflict` marker when the same heading exists for different
-products/versions; it never decides which side is right. Clusters are opt-in because
+platforms, Db2 platform, versions, document types, query-level `scope_strategy`,
+intents, entities, sub-questions, ambiguities) without an LLM; it never filters
+retrieval by itself. `clusters=true` groups hits by document/section, reports lexical
+`support`, `also_in` and metadata/value conflicts when the same leaf heading exists for
+different products/versions or states different values; percentages are extracted as
+claims too. It never decides which side is right. Clusters are opt-in because
 they add payload. Additive fields: `conflicts[]` (metadata + value/version/product
 conflicts with `entity`, `value`, `other_values`, `context`, `resolved=false`),
 `follow_ups[]` (`action` + `text`) next to the string `suggestions`,
@@ -97,18 +99,38 @@ generation/build provenance and `candidate_matches`.
 Every search response carries:
 
 - `answerability_status`: `answerable`, `no_match`, `insufficient_evidence`,
-  `query_too_generic` or `offset_exhausted` (the stable branch key; `answerable` stays).
+  `query_too_generic`, `offset_exhausted`, `conflicting_evidence`, or
+  `partial_evidence` for a multi-product
+  result where at least one product has evidence but not all sub-questions are
+  answerable (the stable branch key; `answerable` stays). A partial multi-product result
+  also carries `multi_product_complete=false`, `primary_answerable`,
+  `sub_questions_complete`, `sub_questions_with_hits` and `missing_sub_questions`;
+  `content[]` says "Partial multi-product evidence" rather than "No matches".
+  Same-scope value conflicts downgrade an otherwise answerable result to
+  `conflicting_evidence`; `evidence_conflicts`/`evidence_conflict_count` are present
+  whenever conflicts exist. When the calibrated rule falls back, responses carry
+  `answerability_calibration_degraded=true`.
 - `effective_product` / `effective_version`: the scope retrieval actually applied,
   including auto-scope. `filters` remains the caller's **requested** scope.
+- `scope_strategy` / `scope_reason`: how scope was chosen (`explicit`,
+  `named_product`, `evidence_product`, `multi_scope`, `unscoped`, `fallback_unscoped`,
+  with a machine-readable reason such as `single_product_named` or
+  `product_evidence_clear_margin`).
 - `platform_ambiguous`: true when the effective scope or the returned hits mix Db2 LUW
   and Db2 for z/OS.
-- `hits[]` in brief still carry `id`/`chunk_id`, `doc_id`, `title`, `product`,
-  `version`, `snippet`, `heading_path`, `chunk_kind`, `section_ordinal`, `lines`,
-  `pages` and `citation`.
+- `hits[]` in brief carry `id` (the cited chunk id used as `chunk_id` in
+  `kb_get_document`), `doc_id`, `title`, `product`, `version`, `snippet`, `heading_path`,
+  `chunk_kind`, `section_ordinal`, `lines`, `pages` and `citation`.
+- An explicit `product` filter is authoritative: a query that mentions several products
+  does not trigger multi-product sub-questions outside the requested product.
 
 `kb_get_document` reports `section_overview` (ordinal, level, heading_path, chunk
 count, `empty`) and `available_section_ordinals`; an unknown ordinal names the stored
-ordinals instead of a misleading dense range. `kb_list_sources` carries a `products`
+ordinals instead of a misleading dense range. A focused chunk/line read in brief mode
+caps the overview at 20 rows; `profile=full` returns all. `format=structured|text|both`
+(default `both`) works for `kb_get_document` too. Malformed numeric selectors
+(`doc_id`, `chunk_id`, `section_ordinal`, `max_tokens`, `top_k`, `offset`) return
+`invalid_argument` instead of silently falling back. `kb_list_sources` carries a `products`
 list per source. `kb_stats` defaults to `detail=brief`; `detail=full` keeps the full
 operational view.
 

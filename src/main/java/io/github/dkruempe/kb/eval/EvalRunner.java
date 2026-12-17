@@ -2,16 +2,22 @@ package io.github.dkruempe.kb.eval;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
 
 import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.DatabaseBootstrap;
@@ -25,6 +31,7 @@ import io.github.dkruempe.kb.domain.SearchResult;
 import io.github.dkruempe.kb.domain.SectionRecord;
 import io.github.dkruempe.kb.search.DocumentService;
 import io.github.dkruempe.kb.search.EffectiveProductProfile;
+import io.github.dkruempe.kb.search.ProductScope;
 import io.github.dkruempe.kb.search.SearchService;
 import io.github.dkruempe.kb.store.ChunkRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
@@ -70,6 +77,31 @@ public class EvalRunner {
     private volatile java.util.List<String> lastFalseNegatives = java.util.List.of();
     private volatile java.util.List<AnswerabilitySample> lastPositiveSamples = java.util.List.of();
     private volatile java.util.List<AnswerabilitySample> lastNegativeSamples = java.util.List.of();
+    private volatile RequestContract lastContract = RequestContract.DEFAULT;
+    private volatile String lastModelNote = "";
+
+    /**
+     * Request contract shared by positive and negative answerability rows:
+     * mode, top-K, snippet budget and the ignore-product policy.
+     */
+    public record RequestContract(String mode, int topK, int snippetTokens,
+            boolean ignoreProduct) {
+
+        public static final RequestContract DEFAULT = new RequestContract("auto", 5, 300, false);
+
+        public Map<String, Object> toMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("mode", mode);
+            map.put("topK", topK);
+            map.put("snippetTokens", snippetTokens);
+            map.put("ignoreProduct", ignoreProduct);
+            map.put("productPolicy",
+                    ignoreProduct ? "null (ignoreProduct)" : "gold question product");
+            map.put("negativeProductPolicy",
+                    "probe product when declared, null otherwise");
+            return map;
+        }
+    }
 
     public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
             ChunkRepository chunks, SearchService searchService, DocumentService documentService,
@@ -172,6 +204,7 @@ public class EvalRunner {
 
     public EvalReport run(Path evalFile, ProgressListener progress, EvalRunConfig config) {
         EvalQuestionSet questionSet = loader.load(evalFile);
+        int questionsBefore = questionSet.questions().size();
         List<EvalQuestion> questions = questionSet.questions();
         if (config.product() != null && !config.product().isBlank()) {
             questions = questions.stream()
@@ -199,7 +232,11 @@ public class EvalRunner {
         if (ignoreProduct) {
             log.info("Eval product filter ignored: all questions run with product=null");
         }
-        EvalReport.CorpusFingerprint fingerprint = fingerprint();
+        lastContract = new RequestContract(mode, topK, snippetTokens, ignoreProduct);
+        EvalReport.RunConfig runConfig = runConfig(config, questionsBefore, questions, topK, mode,
+                ignoreProduct);
+        CorpusSnapshot snapshot = snapshot();
+        EvalReport.CorpusFingerprint fingerprint = snapshot.fingerprint();
 
         Map<String, EvalTargetResolver.Resolution> resolutions = new HashMap<>();
         for (EvalQuestion question : questions) {
@@ -233,6 +270,11 @@ public class EvalRunner {
         int tableIntentPrefilterCount = 0;
         int tableIntentFinalCount = 0;
         int tableIntentFalsePositiveCount = 0;
+        int scopeLabelledQuestions = 0;
+        int scopeFalsePositives = 0;
+        int scopeGoldNullQuestions = 0;
+        int scopeGoldNullWithEffectiveProduct = 0;
+        int scopeExplicitScopedQuestions = 0;
         boolean tableIntentRarityEvaluated = false;
         java.util.List<Long> tableTargetIds = new ArrayList<>();
         java.util.List<EvalReport.TargetAnchor> tableTargetAnchors = new ArrayList<>();
@@ -286,18 +328,82 @@ public class EvalRunner {
                             : searchService.explain(questionRequest, config.override(),
                                     config.recordQuery(), config.recordMetrics());
             SearchResult result = explanation.result();
+            String goldProduct = ProductScope.normalize(question.product());
+            String reportedEffective = ProductScope.normalize(result.effectiveProduct());
+            String reportedStrategy = result.scopeStrategy();
+            String reportedReason = result.scopeReason();
+            boolean explicitScoped = !ignoreProduct && goldProduct != null;
+            if (explicitScoped) {
+                scopeExplicitScopedQuestions++;
+                if (reportedEffective == null) {
+                    reportedEffective = goldProduct;
+                }
+                if (reportedStrategy == null) {
+                    reportedStrategy = SearchResult.SCOPE_EXPLICIT;
+                }
+                if (reportedReason == null) {
+                    reportedReason = "explicit_product";
+                }
+            }
+            if (goldProduct == null) {
+                scopeGoldNullQuestions++;
+                if (reportedEffective != null) {
+                    scopeGoldNullWithEffectiveProduct++;
+                }
+            } else {
+                scopeLabelledQuestions++;
+                boolean automatic = !explicitScoped
+                        && !SearchResult.SCOPE_EXPLICIT.equals(reportedStrategy);
+                if (automatic && reportedEffective != null
+                        && !ProductScope.appliesToScope(goldProduct, reportedEffective)) {
+                    scopeFalsePositives++;
+                }
+            }
             if (properties.getEval().getCapture() != null
                     && !properties.getEval().getCapture().isBlank()) {
                 Map<String, Object> captured = new LinkedHashMap<>();
                 captured.put("id", question.id());
                 captured.put("mode", result.mode());
                 captured.put("requestedMode", mode);
+                captured.put("requestProduct", questionRequest.product());
+                captured.put("requestedTopK", topK);
+                captured.put("requestedSnippetTokens", snippetTokens);
+                if (config.override() != null) {
+                    captured.put("overrideProduct", config.override().product());
+                }
                 captured.put("chunkIds", result.hits().stream().map(SearchHit::chunkId).toList());
                 captured.put("scores", result.hits().stream().map(SearchHit::score).toList());
                 captured.put("keywordRanks",
                         result.hits().stream().map(SearchHit::keywordRank).toList());
                 captured.put("vectorRanks",
                         result.hits().stream().map(SearchHit::vectorRank).toList());
+                captured.put("expandedQuery", result.expandedQuery());
+                captured.put("effectiveProduct", reportedEffective);
+                captured.put("effectiveVersion", result.effectiveVersion());
+                captured.put("scopeStrategy", reportedStrategy);
+                captured.put("scopeReason", reportedReason);
+                captured.put("answerabilityStatus", result.answerabilityStatus());
+                captured.put("answerabilityReason", result.answerabilityReason());
+                captured.put("answerabilityMethod", result.answerabilityMethod());
+                captured.put("answerable", result.answerable());
+                captured.put("confidence", result.confidence());
+                try {
+                    captured.put("productEvidence", searchService.productEvidence(
+                            question.question(), questionRequest.product()).toMap(5));
+                } catch (RuntimeException e) {
+                    captured.put("productEvidence", null);
+                }
+                captured.put("hits", result.hits().stream().map(hit -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("chunkId", hit.chunkId());
+                    row.put("docId", hit.docId());
+                    row.put("title", hit.title());
+                    row.put("product", hit.product());
+                    row.put("headingPath", hit.headingPath());
+                    row.put("score", hit.score());
+                    row.put("chunkKind", hit.chunkKind());
+                    return row;
+                }).toList());
                 captured.put("tableIntentPrefilter",
                         explanation.stages().tableIntentPrefilter());
                 captured.put("tableBranchActive", explanation.stages().tableBranchActive());
@@ -340,9 +446,7 @@ public class EvalRunner {
             boolean sectionTermHit = false;
             if (!question.mustContainTerms().isEmpty()) {
                 for (SearchHit hit : result.hits()) {
-                    String text = chunks.findById(hit.chunkId())
-                            .map(ChunkRecord::text)
-                            .orElse(hit.snippet());
+                    String text = chunkText(hit);
                     if (!HitMatcher.containsAllTerms(text, question.mustContainTerms())) {
                         continue;
                     }
@@ -455,9 +559,7 @@ public class EvalRunner {
             boolean termsFound = false;
             if (termsCheckedHere && matched != null) {
                 termChecked++;
-                String text = chunks.findById(matched.chunkId())
-                        .map(ChunkRecord::text)
-                        .orElse(matched.snippet());
+                String text = chunkText(matched);
                 termsFound = HitMatcher.containsAllTerms(text, question.mustContainTerms());
                 if (termsFound) {
                     termMatched++;
@@ -483,7 +585,10 @@ public class EvalRunner {
                     latencyMs,
                     citationOk,
                     termsCheckedHere,
-                    termsFound));
+                    termsFound,
+                    reportedEffective,
+                    reportedStrategy,
+                    reportedReason));
             progress.onQuestion(results.size(), questions.size());
         }
 
@@ -495,13 +600,8 @@ public class EvalRunner {
                 positivesWithHit, positiveHitsAnswerable);
         lastFalseNegatives = java.util.List.copyOf(falseNegatives);
         lastPositiveSamples = java.util.List.copyOf(positiveSamples);
-        String documentsFingerprint = documents.corpusFingerprint();
-        String corpusFingerprint = documentsFingerprint == null
-                ? null
-                : chunks.countActive() + ":" + documentsFingerprint;
-        String contentSha = documentsFingerprint == null
-                ? null
-                : documentsFingerprint.substring(documentsFingerprint.lastIndexOf(':') + 1);
+        String corpusFingerprint = snapshot.corpusFingerprint();
+        String contentSha = snapshot.contentSha();
         EvalReport.TableMetrics table = new EvalReport.TableMetrics(
                 tableSectionCount,
                 tableTargetTotal == 0 ? 0.0 : (double) tableSectionCount / tableTargetTotal,
@@ -536,6 +636,14 @@ public class EvalRunner {
                         ? 1.0 - (double) tableIntentFalsePositiveCount / validRanks.size()
                         : null,
                 intentProbes);
+        EvalReport.ScopeMetrics scope = new EvalReport.ScopeMetrics(
+                scopeLabelledQuestions,
+                scopeFalsePositives,
+                RetrievalMetrics.ratio(scopeFalsePositives, scopeLabelledQuestions),
+                scopeLabelledQuestions,
+                scopeGoldNullQuestions,
+                scopeGoldNullWithEffectiveProduct,
+                scopeExplicitScopedQuestions);
         return new EvalReport(
                 Instant.now().toString(),
                 evalFile.toString(),
@@ -559,7 +667,13 @@ public class EvalRunner {
                 categoryMetrics(results),
                 List.copyOf(results),
                 table,
-                fingerprint);
+                fingerprint,
+                RetrievalMetrics.recallAt(validRanks, 1),
+                RetrievalMetrics.recallAt(validRanks, 5),
+                RetrievalMetrics.recallAt(strictRanks, 1),
+                RetrievalMetrics.recallAt(strictRanks, 5),
+                scope,
+                runConfig);
     }
 
     /**
@@ -568,19 +682,35 @@ public class EvalRunner {
      * beyond the section count and the single-row {@code index_state} read.
      */
     public String currentCorpusFingerprint() {
-        return fingerprint().toString();
+        return snapshot().fingerprint().toString();
     }
 
-    EvalReport.CorpusFingerprint fingerprint() {
+    private record CorpusSnapshot(EvalReport.CorpusFingerprint fingerprint,
+            String corpusFingerprint, String contentSha) {
+    }
+
+    private CorpusSnapshot snapshot() {
         IndexState state = indexState == null ? null : indexState.load();
         if (state == null) {
             state = IndexState.empty();
         }
         KbProperties.Rerank rerank = properties.getRerank();
         boolean rerankEnabled = rerank != null && rerank.isEnabled();
-        return new EvalReport.CorpusFingerprint(
+        String documentsFingerprint = documents.corpusFingerprint();
+        String contentSha = null;
+        if (documentsFingerprint != null) {
+            int separator = documentsFingerprint.lastIndexOf(':');
+            contentSha = separator < 0
+                    ? documentsFingerprint
+                    : documentsFingerprint.substring(separator + 1);
+        }
+        long activeChunks = chunks.countActive();
+        String corpusFingerprint = documentsFingerprint == null
+                ? null
+                : activeChunks + ":" + documentsFingerprint;
+        EvalReport.CorpusFingerprint fingerprint = new EvalReport.CorpusFingerprint(
                 documents.count(),
-                chunks.countActive(),
+                activeChunks,
                 sections == null ? 0L : sections.count(),
                 state.chunkCount(),
                 state.derbyRev(),
@@ -591,7 +721,79 @@ public class EvalRunner {
                 commit(),
                 properties.getEmbedding() == null ? null : properties.getEmbedding().getModel(),
                 rerankEnabled ? rerank.getModel() : null,
-                rerankEnabled ? rerank.getProducts() : List.of());
+                rerankEnabled ? rerank.getProducts() : List.of(),
+                contentSha);
+        return new CorpusSnapshot(fingerprint, corpusFingerprint, contentSha);
+    }
+
+    EvalReport.CorpusFingerprint fingerprint() {
+        return snapshot().fingerprint();
+    }
+
+    private EvalReport.RunConfig runConfig(EvalRunConfig config, int questionsBefore,
+            List<EvalQuestion> questions, int topK, String mode, boolean ignoreProduct) {
+        String split = config.split() == null || config.split().isBlank()
+                ? EvalSplit.OFF
+                : config.split().strip().toLowerCase(Locale.ROOT);
+        String productFilter = config.product() == null || config.product().isBlank()
+                ? null
+                : ProductScope.normalize(config.product());
+        String ids = questions.stream().map(EvalQuestion::id).sorted()
+                .collect(java.util.stream.Collectors.joining("\n"));
+        Map<String, Object> flags = configFlags(topK, mode, ignoreProduct);
+        String canonical = flags.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return new EvalReport.RunConfig(split, config.splitSeed(), productFilter,
+                questionsBefore, questions.size(), sha256Text(ids), sha256Text(canonical), flags);
+    }
+
+    private Map<String, Object> configFlags(int topK, String mode, boolean ignoreProduct) {
+        KbProperties.Search search = properties.getSearch();
+        KbProperties.Rerank rerank = properties.getRerank();
+        KbProperties.Search.PassageRerank passage = search.getPassageRerank();
+        Map<String, Object> flags = new TreeMap<>();
+        flags.put("mode", mode);
+        flags.put("topK", topK);
+        flags.put("ignoreProduct", ignoreProduct);
+        flags.put("answerabilityRule", search.effectiveAnswerabilityRule());
+        flags.put("autoScope", search.isAutoScope());
+        flags.put("productEvidenceEnabled", search.isProductEvidenceEnabled());
+        flags.put("productEvidenceMinScore", search.getProductEvidenceMinScore());
+        flags.put("productEvidenceClearMargin", search.getProductEvidenceClearMargin());
+        flags.put("productEvidenceAmbiguousMargin", search.getProductEvidenceAmbiguousMargin());
+        flags.put("productEvidenceMinCoverage", search.getProductEvidenceMinCoverage());
+        flags.put("evidenceSoftBoostWeight", search.getEvidenceSoftBoostWeight());
+        flags.put("evidenceSoftBoostTopN", search.getEvidenceSoftBoostTopN());
+        flags.put("evidenceProductDiversityEnabled", search.isEvidenceProductDiversityEnabled());
+        flags.put("headingTokenBoost", search.getHeadingTokenBoost());
+        flags.put("postgresHeadingTokenRerankEnabled",
+                search.isPostgresHeadingTokenRerankEnabled());
+        flags.put("unscopedHeadingTokenRerankEnabled",
+                search.isUnscopedHeadingTokenRerankEnabled());
+        flags.put("unscopedCanonicalRulesEnabled", search.isUnscopedCanonicalRulesEnabled());
+        flags.put("cicsIdentifierHeadingRerankEnabled",
+                search.isCicsIdentifierHeadingRerankEnabled());
+        flags.put("multiQueryEnabled", search.isMultiQueryEnabled());
+        flags.put("multiQueryMaxVariants", search.getMultiQueryMaxVariants());
+        flags.put("multiProductScopeEnabled", search.isMultiProductScopeEnabled());
+        flags.put("autoCorrect", search.isAutoCorrect());
+        flags.put("glossaryEnabled", search.isGlossaryEnabled());
+        flags.put("glossaryMaxTerms", search.getGlossaryMaxTerms());
+        flags.put("tableBranchEnabled", search.isTableBranchEnabled());
+        flags.put("tableBoost", search.getTableBoost());
+        flags.put("tableBranchWeight", search.getTableBranchWeight());
+        if (rerank != null) {
+            flags.put("rerankEnabled", rerank.isEnabled());
+            flags.put("rerankModel", rerank.getModel());
+            flags.put("rerankTopN", rerank.getTopN());
+            flags.put("rerankProducts", List.copyOf(rerank.getProducts()));
+        }
+        if (passage != null) {
+            flags.put("passageRerankEnabled", passage.isEnabled());
+            flags.put("passageRerankTriggerMode", passage.getTriggerMode());
+        }
+        return flags;
     }
 
     /**
@@ -680,6 +882,7 @@ public class EvalRunner {
     public NegativeCounts evaluateNegatives(Path probeFile, EffectiveProductProfile override,
             String product) {
         AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
+        RequestContract contract = lastContract;
         int total = 0;
         int rejected = 0;
         int strictRejected = 0;
@@ -687,13 +890,12 @@ public class EvalRunner {
         for (AnswerabilityProbe probe : probeSet.probes()) {
             if (product != null && !product.isBlank()
                     && (probe.product() == null
-                            || !io.github.dkruempe.kb.search.ProductScope.appliesToScope(
-                                    probe.product(), product))) {
+                            || !ProductScope.appliesToScope(probe.product(), product))) {
                 continue;
             }
             total++;
-            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
-                    probe.question(), 5, "auto", probe.product(), null, null, 300),
+            SearchService.SearchExplanation explanation = searchService.explain(
+                    requestFor(probe.question(), probe.product(), contract),
                     override, false, false);
             SearchResult result = explanation.result();
             if (result.answerable()) {
@@ -728,15 +930,25 @@ public class EvalRunner {
         }
     }
 
+    private static SearchRequest requestFor(String query, String product,
+            RequestContract contract) {
+        // A negative probe's declared product is its test context, not a gold
+        // label to be stripped by ignoreProduct: wrong-product probes are only
+        // negative under that scope. Gold questions still honor ignoreProduct.
+        return new SearchRequest(query, contract.topK(), contract.mode(), product,
+                null, null, contract.snippetTokens());
+    }
+
     public NegativeReport runNegatives(Path probeFile) {
         AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
+        RequestContract contract = lastContract;
         int rejected = 0;
         List<String> falsePositives = new ArrayList<>();
         List<AnswerabilitySample> negatives = new ArrayList<>();
         List<ProbeOutcome> outcomes = new ArrayList<>();
         for (AnswerabilityProbe probe : probeSet.probes()) {
-            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
-                    probe.question(), 5, "auto", probe.product(), null, null, 300));
+            SearchService.SearchExplanation explanation = searchService.explain(
+                    requestFor(probe.question(), probe.product(), contract));
             SearchResult result = explanation.result();
             if (result.answerable()) {
                 String top = result.hits().isEmpty() ? "-" : result.hits().get(0).title();
@@ -769,8 +981,11 @@ public class EvalRunner {
                 : training.model().threshold();
         List<AnswerabilityCalibrator.RuleMetrics> rules = AnswerabilityCalibrator.pairedMetrics(
                 paired, training == null ? null : training.outOfFoldProbabilities(), threshold);
-        String audit = AnswerabilityAudit.render(probeSet, paired, training,
-                calibrationNote, threshold);
+        String modelNote = AnswerabilityAudit.modelLimitationNote(training);
+        lastModelNote = modelNote == null ? "" : modelNote;
+        String audit = AnswerabilityAudit.render(probeSet, paired, lastAnswerability, training,
+                calibrationNote, threshold, contract,
+                lastModelNote);
         try {
             java.nio.file.Files.createDirectories(outputDir());
             java.nio.file.Files.writeString(outputDir().resolve("answerability-audit.md"), audit);
@@ -791,28 +1006,42 @@ public class EvalRunner {
      */
     private void writeAnswerabilityJson(NegativeReport report) {
         java.util.Map<String, Object> root = new java.util.LinkedHashMap<>();
+        int positivesTotal = report.positives().positives();
+        int answerableAll = report.positives().answerable();
+        int positivesWithHit = report.positives().withHit();
+        int answerableWithHit = report.positives().withHitAnswerable();
+        double tprAll = positivesTotal == 0
+                ? 0.0
+                : (double) answerableAll / positivesTotal;
+        double tprGivenHit10 = report.truePositiveRate();
         root.put("generatedAt", java.time.Instant.now().toString());
         root.put("probes", report.total());
         root.put("rejected", report.rejected());
         root.put("falsePositiveRate", report.falsePositiveRate());
         root.put("falsePositives", report.falsePositives());
-        root.put("positives", report.positives().positives());
-        root.put("answerable", report.positives().answerable());
-        root.put("positivesWithHit", report.positives().withHit());
-        root.put("answerableWithHit", report.positives().withHitAnswerable());
-        root.put("truePositiveRate", report.truePositiveRate());
+        root.put("positives", positivesTotal);
+        root.put("answerable", answerableAll);
+        root.put("positivesWithHit", positivesWithHit);
+        root.put("answerableWithHit", answerableWithHit);
+        root.put("truePositiveRate", tprGivenHit10);
+        root.put("positivesTotal", positivesTotal);
+        root.put("answerableAll", answerableAll);
+        root.put("tprAll", tprAll);
+        root.put("tprGivenHit10", tprGivenHit10);
         root.put("calibratedThreshold", report.calibratedThreshold());
         root.put("rules", report.rules());
+        root.put("requestContract", lastContract.toMap());
+        root.put("modelNote", lastModelNote);
         int falsePositives = report.total() - report.rejected();
         root.put("falsePositiveRateCI", wilson(falsePositives, report.total()));
-        root.put("truePositiveRateCI", wilson(report.positives().withHitAnswerable(),
-                report.positives().withHit()));
+        root.put("truePositiveRateCI", wilson(answerableWithHit, positivesWithHit));
         root.put("byKind", stratification(report.outcomes(), ProbeOutcome::kind));
         root.put("byLang", stratification(report.outcomes(), ProbeOutcome::lang));
         root.put("byProduct", stratification(report.outcomes(), ProbeOutcome::product));
-        root.put("supportAt1", report.positives().positives() == 0 ? 0.0
-                : (double) report.positives().answerable() / report.positives().positives());
-        root.put("supportAt5", report.truePositiveRate());
+        // Deprecated aliases kept for existing consumers: supportAt1 was the
+        // all-positive answerable rate, supportAt5 was TPR conditioned on hit@10.
+        root.put("supportAt1", tprAll);
+        root.put("supportAt5", tprGivenHit10);
         try {
             java.nio.file.Files.createDirectories(outputDir());
             ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
@@ -828,6 +1057,11 @@ public class EvalRunner {
 
         public double truePositiveRate() {
             return withHit == 0 ? 0.0 : (double) withHitAnswerable / withHit;
+        }
+
+        /** All-positive answerable rate (end-to-end TPR including retrieval misses). */
+        public double answerableRate() {
+            return positives == 0 ? 0.0 : (double) answerable / positives;
         }
     }
 
@@ -1088,13 +1322,33 @@ public class EvalRunner {
                 sectionTermStrictIds);
     }
 
+    private String chunkText(SearchHit hit) {
+        if (hit == null) {
+            return null;
+        }
+        return chunks.findById(hit.chunkId())
+                .map(ChunkRecord::text)
+                .filter(text -> text != null)
+                .orElse(hit.snippet());
+    }
+
     private static String sha256(Path file) {
         try {
-            byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+            byte[] bytes = MessageDigest.getInstance("SHA-256")
                     .digest(Files.readAllBytes(file));
-            return java.util.HexFormat.of().formatHex(bytes);
-        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+            return HexFormat.of().formatHex(bytes);
+        } catch (IOException | NoSuchAlgorithmException e) {
             return null;
+        }
+    }
+
+    private static String sha256Text(String value) {
+        try {
+            byte[] bytes = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 

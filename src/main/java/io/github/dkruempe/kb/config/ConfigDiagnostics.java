@@ -113,8 +113,14 @@ public final class ConfigDiagnostics {
         String host = effectiveHost(properties);
         boolean missing = token == null || token.isBlank();
         boolean loopback = NetAddresses.isLoopback(host);
+        boolean oauth = oauthConfigured(mcp);
         if (missing && !loopback) {
-            if (mcp.isAllowUnauthenticated()) {
+            if (oauth) {
+                findings.add(new Finding(Severity.INFO, "mcp-remote-oauth",
+                        "MCP is reachable on " + host + ":" + mcp.getPort()
+                                + " with OAuth authentication.",
+                        "Terminate TLS in front of it and configure kb.mcp.oauth.issuer."));
+            } else if (mcp.isAllowUnauthenticated()) {
                 findings.add(new Finding(Severity.WARN, "mcp-unauthenticated",
                         "MCP is reachable on " + host + ":" + mcp.getPort()
                                 + " without a bearer token (explicit opt-out).",
@@ -137,6 +143,13 @@ public final class ConfigDiagnostics {
                             + " with token authentication.",
                     "Terminate TLS in front of it; the server itself speaks plain HTTP."));
         }
+    }
+
+    /** OAuth authenticates every MCP call only when enabled with a consent password. */
+    private static boolean oauthConfigured(KbProperties.Mcp mcp) {
+        return mcp.getOauth() != null && mcp.getOauth().isEnabled()
+                && mcp.getOauth().getPassword() != null
+                && !mcp.getOauth().getPassword().isBlank();
     }
 
     private static void inspectAdmin(KbProperties properties, List<Finding> findings) {
@@ -204,10 +217,30 @@ public final class ConfigDiagnostics {
         if (url == null || url.isBlank()) {
             return;
         }
-        if (url.startsWith("jdbc:h2:") && Files.isDirectory(home.resolve("derby"))) {
+        if (url.startsWith("jdbc:h2:") && hasDerbyPayload(home)) {
             findings.add(new Finding(Severity.INFO, "db-switched-to-h2",
                     "KB_DB_URL selects H2 but this home already contains a Derby database.",
                     "H2 is a fresh-home option; there is no automatic Derby→H2 migration."));
+        }
+    }
+
+    /**
+     * KbRuntime.prepare creates an empty {@code home/derby} directory even for
+     * fresh H2 homes, so only real database files count as an existing Derby
+     * database.
+     */
+    private static boolean hasDerbyPayload(Path home) {
+        Path database = home.resolve("derby").resolve("kb");
+        if (Files.isRegularFile(database.resolve("service.properties"))) {
+            return true;
+        }
+        if (!Files.isDirectory(database)) {
+            return false;
+        }
+        try (var walk = Files.walk(database, 2)) {
+            return walk.anyMatch(Files::isRegularFile);
+        } catch (IOException e) {
+            return false;
         }
     }
 

@@ -67,6 +67,10 @@ public class DocumentApiController {
         int budget = clamp(maxTokens == null ? DEFAULT_MAX_TOKENS : maxTokens,
                 MIN_MAX_TOKENS, MAX_MAX_TOKENS);
         Integer section = requestedSection;
+        String requestedLines = lines == null || lines.isBlank() ? null : lines.strip();
+        String requestedFocus = chunk != null ? "chunk:" + chunk
+                : requestedLines != null ? "lines:" + requestedLines : null;
+        boolean focusFound = false;
         Optional<DocumentDetail> outline = documents.get(docId, null, budget);
         if (outline.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown document");
@@ -75,20 +79,29 @@ public class DocumentApiController {
         ChunkFocus focus = chunk == null
                 ? null
                 : documents.getChunkFocus(docId, chunk, budget).orElse(null);
-        if (focus == null && lines != null && !lines.isBlank()) {
-            Optional<int[]> range = parseLines(lines);
+        if (focus != null) {
+            focusFound = true;
+        }
+        if (focus == null && requestedLines != null) {
+            Optional<int[]> range = parseLines(requestedLines);
             if (range.isPresent()) {
                 focus = documents.chunkForLines(docId, range.get()[0], range.get()[1])
                         .flatMap(found -> documents.getChunkFocus(docId, found.id(), budget))
                         .orElse(null);
-                if (focus == null) {
-                    section = documents.sectionForLines(docId, range.get()[0], range.get()[1])
-                            .orElse(section);
+                if (focus != null) {
+                    focusFound = true;
+                } else {
+                    Optional<Integer> sectionForLines = documents.sectionForLines(docId,
+                            range.get()[0], range.get()[1]);
+                    if (sectionForLines.isPresent()) {
+                        section = sectionForLines.get();
+                        focusFound = true;
+                    }
                 }
             }
         }
         Integer selectedSection = section;
-        Long selectedChunkId = chunk;
+        Long selectedChunkId = null;
         ChunkRecord standalone = null;
         if (focus != null) {
             selectedChunkId = focus.chunk().id();
@@ -112,7 +125,8 @@ public class DocumentApiController {
         DocumentRecord document = outlineDetail.document();
         return new DocumentView(document, outlineDetail.sections(), bodies, selectedSection,
                 budget, selectedChunkId, standalone, assetsFor(docId), pdfInfo(docId, document),
-                new SourceInfo(DocumentPageRenderer.hasOriginalText(document), null));
+                new SourceInfo(DocumentPageRenderer.hasOriginalText(document), null),
+                focusFound, requestedFocus);
     }
 
     @GetMapping(value = "/api/documents/{docId}/pdf", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -256,10 +270,18 @@ public class DocumentApiController {
         return Math.max(min, Math.min(max, value));
     }
 
+    /**
+     * Reader payload. {@code selectedChunkId} is non-null only when a chunk
+     * focus was actually resolved. {@code focusFound} is true when a requested
+     * chunk or line range resolved to a chunk or section focus, and false when
+     * no focus was requested or the requested focus did not resolve;
+     * {@code requestedFocus} keeps the requested token ({@code chunk:<id>} or
+     * {@code lines:<raw>}) so the UI can explain a miss.
+     */
     public record DocumentView(DocumentRecord document, List<SectionDetail> outline,
             List<SectionDetail> sections, Integer selectedSection, int maxTokens,
             Long selectedChunkId, ChunkRecord standaloneChunk, List<DocumentAsset> assets,
-            PdfInfo pdf, SourceInfo source) {
+            PdfInfo pdf, SourceInfo source, boolean focusFound, String requestedFocus) {
     }
 
     public record PdfInfo(boolean available, Integer pageCount) {

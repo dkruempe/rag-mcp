@@ -46,12 +46,12 @@ export function useApi<T>(key: string, load: (signal: AbortSignal) => Promise<T>
           return;
         }
         const apiError = error instanceof ApiError ? error : null;
-        setState({
-          data: null,
+        setState((current) => ({
+          data: current.data,
           loading: false,
           error: error instanceof Error ? error.message : "Unknown error",
           errorCode: apiError?.code ?? null,
-        });
+        }));
       });
     return () => controller.abort();
   }, [key, reloadKey]);

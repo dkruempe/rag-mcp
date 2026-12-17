@@ -1,6 +1,8 @@
 package io.github.dkruempe.kb.admin;
 
 import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.ops.BackupBundle;
+import io.github.dkruempe.kb.ops.BackupService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Read-only backup listing and verification for the admin UI. */
 @Service
@@ -23,7 +26,7 @@ public class AdminBackupService {
     private final Path root;
 
     public AdminBackupService(KbProperties properties) {
-        this.root = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("backup");
+        this.root = BackupService.backupRoot(properties);
     }
 
     public List<BackupEntry> list() throws IOException {
@@ -49,8 +52,19 @@ public class AdminBackupService {
         if (!Files.isDirectory(path)) {
             return "Backup not found: " + name;
         }
-        return valid(path) ? "Backup is complete: " + name
-                : "Backup is incomplete (no database payload or manifest): " + name;
+        if (!Files.isRegularFile(path.resolve(BackupBundle.MANIFEST))) {
+            return "Backup is incomplete (legacy directory without manifest.json): " + name;
+        }
+        BackupBundle.Verification verification = BackupBundle.verify(path, false);
+        if (verification.ok()) {
+            return "Backup is complete: " + name;
+        }
+        String findings = verification.findings().stream()
+                .map(BackupBundle.Finding::code)
+                .distinct()
+                .collect(Collectors.joining(", "));
+        return "Backup is incomplete or corrupt: " + name
+                + (findings.isEmpty() ? "" : " (" + findings + ")");
     }
 
     private Path safe(String name) {
@@ -62,11 +76,8 @@ public class AdminBackupService {
     }
 
     private static boolean valid(Path directory) {
-        return Files.isRegularFile(directory.resolve("database").resolve("kb")
-                        .resolve("service.properties"))
-                || Files.isRegularFile(directory.resolve("database").resolve("kb.zip"))
-                || Files.isRegularFile(directory.resolve("kb").resolve("service.properties"))
-                || Files.isRegularFile(directory.resolve("kb.zip"));
+        return Files.isRegularFile(directory.resolve(BackupBundle.MANIFEST))
+                && BackupBundle.verify(directory, false).ok();
     }
 
     private static long size(Path path) {

@@ -49,8 +49,18 @@ final class SearchResultCache {
     private final int capacity;
     private final Map<Key, Cached> entries;
 
-    /** Generation the current entries belong to; {@code null} before the first access. */
+    /**
+     * Generation the current entries belong to; {@code null} before the first
+     * access. Monotonic across {@link #clear()}: never reset to null, so an
+     * old-generation writer can never re-seed the cache after a clear.
+     */
     private Long generation;
+    /**
+     * Bumped on every {@link #clear()}. A writer captures it before retrieval
+     * and passes it back to {@code put}; a stale writer is ignored even when
+     * its index generation and ranking revision happen to match.
+     */
+    private long epoch;
 
     SearchResultCache(int capacity) {
         this.capacity = Math.max(0, capacity);
@@ -70,6 +80,10 @@ final class SearchResultCache {
 
     int capacity() {
         return capacity;
+    }
+
+    synchronized long epoch() {
+        return epoch;
     }
 
     synchronized int size() {
@@ -124,18 +138,25 @@ final class SearchResultCache {
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration, SearchOutcome outcome) {
-        put(request, rawQuery, german, indexGeneration, 0L, outcome, false);
+        put(request, rawQuery, german, indexGeneration, 0L, epoch, outcome, false);
     }
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration, long rankingRevision, SearchOutcome outcome) {
-        put(request, rawQuery, german, indexGeneration, rankingRevision, outcome, false);
+        put(request, rawQuery, german, indexGeneration, rankingRevision, epoch, outcome, false);
     }
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration, long rankingRevision, SearchOutcome outcome,
             boolean passageReranked) {
-        if (entries == null || outcome == null) {
+        put(request, rawQuery, german, indexGeneration, rankingRevision, epoch, outcome,
+                passageReranked);
+    }
+
+    synchronized void put(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration, long rankingRevision, long capturedEpoch,
+            SearchOutcome outcome, boolean passageReranked) {
+        if (entries == null || outcome == null || capturedEpoch != epoch) {
             return;
         }
         if (generation == null) {
@@ -156,6 +177,6 @@ final class SearchResultCache {
         if (entries != null) {
             entries.clear();
         }
-        generation = null;
+        epoch++;
     }
 }

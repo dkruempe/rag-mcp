@@ -1,0 +1,242 @@
+{
+  "generatedAt" : "2026-12-16T20:37:39.387746735Z",
+  "probes" : 303,
+  "rejected" : 298,
+  "falsePositiveRate" : 0.0165016501650165,
+  "falsePositives" : [ "off-en-63 (0.75, Gradle Docker Images)", "off-en-64 (0.68, Docker Build GitHub Actions | Docker Docs)", "off-en-73 (0.6000000000000001, Parse duration string: as_timedelta)", "off-en-85 (0.68, PostgreSQL: Documentation: 19: 24.3. Log File Maintenance)", "nm-zos-09 (0.6000000000000001, Introduction to the New Mainframe: z/OS Basics)" ],
+  "positives" : 35,
+  "answerable" : 26,
+  "positivesWithHit" : 28,
+  "answerableWithHit" : 23,
+  "truePositiveRate" : 0.8214285714285714,
+  "calibratedThreshold" : 0.9090909090909091,
+  "rules" : [ {
+    "rule" : "v1",
+    "tp" : 23,
+    "fp" : 105,
+    "fn" : 5,
+    "tn" : 198,
+    "fpr" : 0.3465346534653465,
+    "tpr" : 0.8214285714285714,
+    "precision" : 0.1796875,
+    "riskCoverageAuc" : 0.9086199498419422
+  }, {
+    "rule" : "v2",
+    "tp" : 3,
+    "fp" : 29,
+    "fn" : 25,
+    "tn" : 274,
+    "fpr" : 0.09570957095709572,
+    "tpr" : 0.10714285714285714,
+    "precision" : 0.09375,
+    "riskCoverageAuc" : 0.9081394361685904
+  }, {
+    "rule" : "mixed",
+    "tp" : 23,
+    "fp" : 55,
+    "fn" : 5,
+    "tn" : 248,
+    "fpr" : 0.18151815181518152,
+    "tpr" : 0.8214285714285714,
+    "precision" : 0.2948717948717949,
+    "riskCoverageAuc" : 0.8619234672565074
+  }, {
+    "rule" : "strict",
+    "tp" : 23,
+    "fp" : 5,
+    "fn" : 5,
+    "tn" : 298,
+    "fpr" : 0.0165016501650165,
+    "tpr" : 0.8214285714285714,
+    "precision" : 0.8214285714285714,
+    "riskCoverageAuc" : 0.7735736844619625
+  }, {
+    "rule" : "calibrated",
+    "tp" : 10,
+    "fp" : 0,
+    "fn" : 18,
+    "tn" : 303,
+    "fpr" : 0.0,
+    "tpr" : 0.35714285714285715,
+    "precision" : 1.0,
+    "riskCoverageAuc" : 0.7145420642617558
+  } ],
+  "falsePositiveRateCI" : {
+    "successes" : 5,
+    "n" : 303,
+    "rate" : 0.0165,
+    "lower" : 0.0071,
+    "upper" : 0.038
+  },
+  "truePositiveRateCI" : {
+    "successes" : 23,
+    "n" : 28,
+    "rate" : 0.8214,
+    "lower" : 0.6441,
+    "upper" : 0.9212
+  },
+  "byKind" : {
+    "near-miss" : {
+      "probes" : 170,
+      "falsePositives" : 1,
+      "fpr" : 0.0059,
+      "ci" : {
+        "successes" : 1,
+        "n" : 170,
+        "rate" : 0.0059,
+        "lower" : 0.001,
+        "upper" : 0.0326
+      }
+    },
+    "off-corpus" : {
+      "probes" : 130,
+      "falsePositives" : 4,
+      "fpr" : 0.0308,
+      "ci" : {
+        "successes" : 4,
+        "n" : 130,
+        "rate" : 0.0308,
+        "lower" : 0.012,
+        "upper" : 0.0764
+      }
+    },
+    "wrong-product" : {
+      "probes" : 3,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 3,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.5615
+      }
+    }
+  },
+  "byLang" : {
+    "de" : {
+      "probes" : 40,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 40,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.0876
+      }
+    },
+    "en" : {
+      "probes" : 263,
+      "falsePositives" : 5,
+      "fpr" : 0.019,
+      "ci" : {
+        "successes" : 5,
+        "n" : 263,
+        "rate" : 0.019,
+        "lower" : 0.0081,
+        "upper" : 0.0437
+      }
+    }
+  },
+  "byProduct" : {
+    "cics" : {
+      "probes" : 34,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 34,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.1015
+      }
+    },
+    "cobol" : {
+      "probes" : 29,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 29,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.117
+      }
+    },
+    "db2" : {
+      "probes" : 29,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 29,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.117
+      }
+    },
+    "db2-luw" : {
+      "probes" : 1,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 1,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.7935
+      }
+    },
+    "spring-batch" : {
+      "probes" : 1,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 1,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.7935
+      }
+    },
+    "spring-boot" : {
+      "probes" : 49,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 49,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.0727
+      }
+    },
+    "unscoped" : {
+      "probes" : 130,
+      "falsePositives" : 4,
+      "fpr" : 0.0308,
+      "ci" : {
+        "successes" : 4,
+        "n" : 130,
+        "rate" : 0.0308,
+        "lower" : 0.012,
+        "upper" : 0.0764
+      }
+    },
+    "zos" : {
+      "probes" : 30,
+      "falsePositives" : 1,
+      "fpr" : 0.0333,
+      "ci" : {
+        "successes" : 1,
+        "n" : 30,
+        "rate" : 0.0333,
+        "lower" : 0.0059,
+        "upper" : 0.1667
+      }
+    }
+  },
+  "supportAt1" : 0.7428571428571429,
+  "supportAt5" : 0.8214285714285714
+}

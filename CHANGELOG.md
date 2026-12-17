@@ -4,6 +4,53 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Retrieval phase 2 (2026-12-16)
+
+- German unscoped retrieval: evidence-only glossary expansion (including product-scoped aliases as evidence hints), symmetric light German stemming/compound matching against existing glossary entries, and unscoped canonical rules. Measured German 35 R@10/MRR 0.657/0.507 -> 0.800/0.576.
+- PostgreSQL section mapping: explicit PostgreSQL technical product signals (autovacuum, MVCC, execution plan) and unscoped canonical term expansion plus heading-token rerank. Measured PostgreSQL 20 0.350/0.241 -> 0.900/0.604, with product separation preserved (0 false-positive scope decisions on the set).
+- IBM unscoped retrieval: uppercase COBOL statement signals, Db2/z/OS technical vocabulary, unscoped canonical rules, and unscoped IBM heading-token rerank (English only; scoped behavior unchanged). Measured IBM unscoped 162 0.802/0.647 -> 0.901/0.783; IBM scoped 0.969/0.852 -> 0.981/0.863. HADR/PL-SQL cursor/CICS FILE resources product-scoped anchors added.
+- New feature flags: `kb.search.unscoped-canonical-rules-enabled` (default true), `kb.search.unscoped-heading-token-rerank-enabled` (default true), `kb.search.postgres-heading-token-rerank-enabled` (default true), opt-in `kb.search.cics-identifier-heading-rerank-enabled` (default false), `kb.search.evidence-product-diversity-enabled` (default false).
+- Frozen holdout 240 confirmed once: 0.850/0.694 (prior recorded 0.767/0.618). Answerability gate thresholds unchanged; strict negative FPR 1.7 % (298/303 rejected).
+- Evaluation capture now records effective scope, expanded query and top-hit provenance for failure analysis (eval-only, no runtime contract change). Test suite 2,066 tests.
+
+
+
+### Added
+
+- Deterministic query plan now exposes platforms, versions, document-type hints,
+  `troubleshoot` intent and a query-level scope strategy; `kb_search` returns the actual
+  `scope_strategy` / `scope_reason` next to `effective_product`.
+- Automatic product recognition covers the other indexed products (PostgreSQL, Docker,
+  Kubernetes, Maven, Gradle, JUnit, TypeScript, Clean Code) and concrete Db2 platform
+  spellings (`db2-luw`, `db2-zos`) without treating shared `SQLSTATE` as unambiguous
+  Db2; the filter dropdown and MCP known-product list include them.
+- Multi-product head coverage (`kb.search.multi-product-scope-enabled`, default on):
+  a product named in a multi-product question gets an early slot when the unscoped head
+  is dominated by the other product. Measured cross-product recall@10 0.750 -> 1.000,
+  MRR@10 0.364 -> 0.424; IBM, mixed, German and Spring sets unchanged.
+- Web search defaults to `mode=auto`, supports `auto` in the legacy server-rendered
+  page, displays the effective automatic scope and per-result product/version, and
+  preserves the search URL when returning from a document. README/AGENTS test count
+  2061.
+- `kb_get_document` supports `format=structured|text|both` (default `both`), caps the
+  brief section overview for focused reads, and rejects malformed numeric arguments.
+
+### Fixed
+
+- Product-mismatch answerability reads the reachable ranked head, so paging cannot flip
+  the verdict between offsets.
+- Multi-product partial evidence is reported as `partial_evidence` even when the primary
+  result is answerable, text output no longer contradicts the structured verdict, an
+  explicit product filter disables automatic multi-product expansion, failed sub-searches
+  get a retry-oriented follow-up, and product follow-ups are classified as `set_product`
+  and prioritized within the six-item cap.
+- Evidence clusters compare leaf headings across product/version prefixes, classify
+  value conflicts from the actual differing peers, and extract percentage claims.
+- The CI server-manifest example derives its version from `pom.xml` instead of a fixed
+  value.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

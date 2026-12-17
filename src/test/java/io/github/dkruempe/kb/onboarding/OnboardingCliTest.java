@@ -106,6 +106,27 @@ class OnboardingCliTest {
         assertThat(text).contains("Bearer secret");
     }
 
+    @Test
+    void connectTextUsesNormalizedConfiguredMcpPath() {
+        String text = OnboardingCli.connectText("127.0.0.1", 8080, "", home, "api/mcp/");
+
+        assertThat(text).contains("http://127.0.0.1:8080/api/mcp");
+        assertThat(text).doesNotContain("http://127.0.0.1:8080/mcp");
+    }
+
+    @Test
+    void initWritesConfiguredMcpPathIntoTemplate() throws Exception {
+        int exit = OnboardingCli.init(home, "127.0.0.1", 8080, "custom/mcp",
+                printStream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        String yaml = Files.readString(home.resolve(OnboardingCli.CONFIG_FILE),
+                StandardCharsets.UTF_8);
+        assertThat(yaml).contains("path: /custom/mcp");
+        assertThat(yaml).doesNotContain("path: /mcp");
+        assertThat(yaml).contains("Bearer <token>\" on this path");
+    }
+
     private static PrintStream printStream(ByteArrayOutputStream output) {
         return new PrintStream(output, true, StandardCharsets.UTF_8);
     }

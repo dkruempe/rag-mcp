@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { fetchDocument, fetchPdfOutline } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
 import { useAnnounce } from "../../app/LiveRegion";
@@ -10,19 +10,44 @@ import { CopyButton } from "../../components/feedback/CopyButton";
 
 const INITIAL_FIGURES = 24;
 const INITIAL_BOOKMARKS = 60;
+const HASH_LINES = /^#L(\d+)(?:-L?(\d+))?$/;
+const HASH_CHUNK = /^#chunk-(\d+)$/;
 
 function pageFromPath(path: string): number | null {
   const match = /\/page-(\d+)(?:\/|$)/.exec(path);
   return match ? Number(match[1]) : null;
 }
 
+/** Maps a legacy {@code #L10-L20} / {@code #chunk-123} hash to reader params. */
+function focusFromHash(hash: string): { chunk: string; lines: string } {
+  const chunkMatch = HASH_CHUNK.exec(hash);
+  if (chunkMatch) {
+    return { chunk: chunkMatch[1], lines: "" };
+  }
+  const lineMatch = HASH_LINES.exec(hash);
+  if (lineMatch) {
+    const start = lineMatch[1];
+    const end = lineMatch[2] ?? start;
+    return { chunk: "", lines: `${start}-${end}` };
+  }
+  return { chunk: "", lines: "" };
+}
+
 export function DocumentPage() {
   const { docId = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromSearchState =
+    typeof (location.state as { fromSearch?: unknown } | null)?.fromSearch === "string"
+      ? (location.state as { fromSearch: string }).fromSearch
+      : null;
+  const fromSearch = fromSearchState ?? "/search";
   const [params, setParams] = useSearchParams();
   const section = params.get("section") ?? "";
-  const chunk = params.get("chunk") ?? "";
-  const lines = params.get("lines") ?? "";
+  const hashFocus = focusFromHash(location.hash);
+  const chunk = params.get("chunk") ?? hashFocus.chunk;
+  const lines = params.get("lines") ?? hashFocus.lines;
+  const focusRequested = chunk !== "" || lines !== "";
   const key = `document:${docId}:${section}:${chunk}:${lines}`;
   const documentState = useApi(key, (signal) =>
     fetchDocument(docId, { section, chunk, lines }, signal),
@@ -36,16 +61,37 @@ export function DocumentPage() {
   const selected = data?.selectedChunkId ?? null;
 
   useEffect(() => {
-    if (selected == null) {
+    if (selected == null || data?.focusFound === false) {
       return;
     }
     const element = document.getElementById(`chunk-${selected}`);
-    if (element) {
-      element.scrollIntoView({ block: "center", behavior: "smooth" });
-      announce(`Cited passage ${selected} highlighted.`);
+    if (!element) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- scroll once per loaded document page
-  }, [selected, data?.document.id]);
+    element.setAttribute("tabindex", "-1");
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    element.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    element.focus({ preventScroll: true });
+    const chunkMeta =
+      data?.standaloneChunk?.id === selected
+        ? data.standaloneChunk
+        : data?.sections.flatMap((detail) => detail.chunks).find((item) => item.id === selected);
+    const heading = data?.sections.find((detail) =>
+      detail.chunks.some((item) => item.id === selected),
+    )?.section.headingPath;
+    const parts = [`Cited passage ${selected}`];
+    if (heading) {
+      parts.push(`in ${heading}`);
+    }
+    if (chunkMeta) {
+      parts.push(`lines L${chunkMeta.lineStart}–L${chunkMeta.lineEnd}`);
+      if (chunkMeta.pageFrom) {
+        parts.push(`page ${chunkMeta.pageFrom}`);
+      }
+    }
+    announce(`${parts.join(", ")}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- focus once per loaded document page
+  }, [selected, data?.document.id, data?.focusFound]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset view state for a new section
@@ -82,6 +128,21 @@ export function DocumentPage() {
   const visibleBookmarks = bookmarkExpanded ? bookmarks : bookmarks.slice(0, INITIAL_BOOKMARKS);
   const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
   const canGoBack = typeof window !== "undefined" && historyIndex > 0;
+  const focusChunk =
+    selected == null
+      ? null
+      : view.standaloneChunk?.id === selected
+        ? view.standaloneChunk
+        : (view.sections.flatMap((detail) => detail.chunks).find((item) => item.id === selected) ??
+          null);
+  const pdfPage = focusChunk?.pageFrom ?? 1;
+  const sourceStart = focusChunk?.sourceLineStart ?? focusChunk?.lineStart ?? null;
+  const sourceEnd = focusChunk?.sourceLineEnd ?? focusChunk?.lineEnd ?? null;
+  const sourceHref =
+    sourceStart != null && sourceEnd != null
+      ? `/document/${docId}/source?highlight=L${sourceStart}-L${sourceEnd}`
+      : `/document/${docId}/source`;
+  const focusMissing = focusRequested && view.focusFound === false;
 
   function selectSection(ordinal: number) {
     const next = new URLSearchParams(params);
@@ -123,11 +184,11 @@ export function DocumentPage() {
                 Back
               </button>
             )}
-            <Link className="button secondary" to="/search">
-              Back to search
+            <Link className="button secondary" to={fromSearch}>
+              {fromSearchState ? "Back to search" : "Search"}
             </Link>
             {view.pdf.available && (
-              <Link className="button secondary" to={`/document/${docId}/pdf/view`}>
+              <Link className="button secondary" to={`/document/${docId}/pdf/view?page=${pdfPage}`}>
                 Open PDF viewer
               </Link>
             )}
@@ -142,7 +203,7 @@ export function DocumentPage() {
               </a>
             )}
             {view.source.available && (
-              <Link className="button secondary" to={`/document/${docId}/source`}>
+              <Link className="button secondary" to={sourceHref}>
                 Original source
               </Link>
             )}
@@ -178,16 +239,33 @@ export function DocumentPage() {
         </details>
       </header>
 
+      {focusMissing && (
+        <Callout tone="warning" title="Cited passage not found">
+          <p role="status">
+            {view.requestedFocus
+              ? `The requested ${view.requestedFocus} could not be located in this document.`
+              : "The requested passage could not be located in this document."}{" "}
+            Showing the document from the beginning.
+          </p>
+        </Callout>
+      )}
+
       <div className="doc-layout">
         <aside className="outline-card" aria-label="Document outline">
           {view.pdf.available && (
             <section className="pdf-bookmarks" aria-labelledby="pdf-bookmarks-title">
               <h2 id="pdf-bookmarks-title">PDF bookmarks</h2>
-              {bookmarks.length === 0 ? (
+              {pdfOutline.loading && !pdfOutline.data ? (
+                <p className="field-hint" role="status" aria-busy="true">
+                  Loading bookmarks…
+                </p>
+              ) : bookmarks.length === 0 ? (
                 <p className="field-hint">
-                  {pdfOutline.data?.available
-                    ? "The source PDF has no bookmarks. Use the page viewer to jump by page."
-                    : "Bookmarks are unavailable for this PDF."}
+                  {pdfOutline.error
+                    ? "Bookmarks could not be loaded. Open the page viewer to jump by page."
+                    : pdfOutline.data?.available
+                      ? "The source PDF has no bookmarks. Use the page viewer to jump by page."
+                      : "Bookmarks are unavailable for this PDF."}
                 </p>
               ) : (
                 <>
@@ -245,7 +323,11 @@ export function DocumentPage() {
 
         <div className="stack">
           {view.sections.length === 0 && view.standaloneChunk && (
-            <article className="section-card" id={`chunk-${view.standaloneChunk.id}`}>
+            <article
+              className="section-card"
+              id={`chunk-${view.standaloneChunk.id}`}
+              tabIndex={selected === view.standaloneChunk.id ? -1 : undefined}
+            >
               <div className="chunk-meta">
                 <span className="rank-chip">chunk {view.standaloneChunk.id}</span>
                 <span className="mono">
@@ -281,6 +363,7 @@ export function DocumentPage() {
                     className={`chunk${selected === chunk.id ? " is-cited" : ""}`}
                     id={`chunk-${chunk.id}`}
                     key={chunk.id}
+                    tabIndex={selected === chunk.id ? -1 : undefined}
                   >
                     <div className="chunk-meta">
                       <a className="chunk-anchor" href={`#chunk-${chunk.id}`}>
@@ -319,9 +402,10 @@ export function DocumentPage() {
                 </p>
               </summary>
               <div className="asset-grid">
-                {visibleAssets.map((asset) => {
+                {visibleAssets.map((asset, index) => {
                   const page = pageFromPath(asset.logicalPath);
-                  const description = asset.description || asset.logicalPath;
+                  const description =
+                    asset.description || (page ? `Figure on page ${page}` : `Figure ${index + 1}`);
                   return (
                     <figure className="asset-figure" key={asset.logicalPath}>
                       <img

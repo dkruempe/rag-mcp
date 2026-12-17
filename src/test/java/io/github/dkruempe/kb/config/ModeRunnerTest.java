@@ -16,6 +16,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import io.github.dkruempe.kb.domain.DuplicateDocument;
 import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
@@ -202,6 +206,23 @@ class ModeRunnerTest {
         assertThat(runner.run("passage-eval")).isEqualTo(2);
 
         verify(passageRerankEvaluator, never()).runAndWrite(any());
+    }
+
+    @Test
+    void stdioModeWaitsUntilTheLatchIsReleased() throws Exception {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> result = executor.submit(() -> runner.run("stdio"));
+            Thread.sleep(50);
+            assertThat(result.isDone()).isFalse();
+
+            runner.releaseStdio();
+
+            assertThat(result.get(2, TimeUnit.SECONDS)).isZero();
+        } finally {
+            runner.releaseStdio();
+            executor.shutdownNow();
+        }
     }
 
     private static LoadTestReport loadReport(int errors) {

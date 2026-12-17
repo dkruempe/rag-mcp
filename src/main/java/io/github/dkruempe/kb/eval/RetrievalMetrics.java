@@ -19,6 +19,21 @@ public final class RetrievalMetrics {
     }
 
     /**
+     * Recall at a fixed cut-off: fraction of questions whose first hit is at
+     * rank {@code 1..k}. A missing or empty rank list is a zero recall.
+     *
+     * @param ranks 1-based rank per question, 0 for a miss
+     * @param k     positive cut-off (e.g. 1 or 5); non-positive yields zero
+     */
+    public static double recallAt(List<Integer> ranks, int k) {
+        if (ranks == null || ranks.isEmpty() || k <= 0) {
+            return 0.0;
+        }
+        return (double) ranks.stream().filter(rank -> rank > 0 && rank <= k).count()
+                / ranks.size();
+    }
+
+    /**
      * @param ranks 1-based rank per question, 0 for a miss
      */
     public static double mrr(List<Integer> ranks) {

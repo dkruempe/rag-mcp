@@ -1,0 +1,793 @@
+[ {
+  "id" : "cross-cics-db2-commarea",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 977964, 977967, 1046659, 975368, 1020408, 975529, 1020409, 1013749, 1020433, 1073439 ],
+  "scores" : [ 0.053028846153846156, 0.05146520146520146, 0.03260869565217391, 0.05102611940298507, 0.04918032786885246, 0.048917748917748916, 0.04838709677419355, 0.043478260869565216, 0.041666666666666664, 0.04054054054054054 ],
+  "keywordRanks" : [ 4, 3, 32, 7, 1, 10, 2, 9, 12, 14 ],
+  "vectorRanks" : [ 5, 44, null, 4, null, 6, null, null, null, null ],
+  "expandedQuery" : "How do I use CICS COMMAREA from a Db2 stored procedure?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 977964,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.053028846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977967,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.22 COMMAREA versus channels and containers > 9.22.5 Migrating from COMMAREAs to channels and containers",
+    "score" : 0.05146520146520146,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1046659,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Part 1. SQL codes > Chapter 2. Error (−) SQL codes > -20213 STORED PROCEDURE procedure- name HAS RETURNED A DYNAMIC RESULT SET, PARAMETER number, THAT IS NOT VALID",
+    "score" : 0.03260869565217391,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975368,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Storing data in a transaction > COMMAREA in LINK and XCTL commands",
+    "score" : 0.05102611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 975529,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 4. Designing applications > Affinity > Programming techniques that avoid affinity > The COMMAREA",
+    "score" : 0.048917748917748916,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020409,
+    "docId" : 1936,
+    "title" : "Do I need to learn YAML to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to learn YAML to use Home Assistant?",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1013749,
+    "docId" : 788,
+    "title" : "Update a to-do",
+    "product" : "home-assistant",
+    "headingPath" : "Update a to-do",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020433,
+    "docId" : 1952,
+    "title" : "What hardware do I need to run Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "What hardware do I need to run Home Assistant?",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1073439,
+    "docId" : 7080,
+    "title" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "product" : "gradle",
+    "headingPath" : "How to Use a Local Fork of a Module Dependency with Gradle",
+    "score" : 0.04054054054054054,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-cobol-cics-link",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 976512, 979601, 986485, 976514, 979607, 977735, 977957, 977412, 978287, 978719 ],
+  "scores" : [ 0.0832943013270882, 0.0801485655737705, 0.042934564471144854, 0.0796477495107632, 0.07829493087557604, 0.07355072463768116, 0.07328662808406944, 0.06139188069594034, 0.060238095238095236, 0.0548780487804878 ],
+  "keywordRanks" : [ 1, 4, 36, 3, 2, 9, 7, 25, 24, 22 ],
+  "vectorRanks" : [ 3, 1, null, 13, 45, 12, 38, 11, 30, null ],
+  "expandedQuery" : "Can a COBOL program call a CICS transaction with EXEC CICS LINK?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "identifier_match",
+  "hits" : [ {
+    "chunkId" : 976512,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 8. Developing COBOL applications > Calling subprograms from COBOL programs > Rules for calling subprograms",
+    "score" : 0.0832943013270882,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979601,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Dynamically routing DPL requests > Which requests can be dynamically routed?",
+    "score" : 0.0801485655737705,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 986485,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 9. Improving performance and productivity > Chapter 49. Tuning your program > Running efficiently with CICS, IMS, or VSAM",
+    "score" : 0.042934564471144854,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 976514,
+    "docId" : 90,
+    "title" : "CICS TS for z/OS: Developing CICS Applications",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Developing CICS Applications > Chapter 8. Developing COBOL applications > Calling subprograms from COBOL programs > Rules for calling subprograms",
+    "score" : 0.0796477495107632,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979607,
+    "docId" : 94,
+    "title" : "CICS TS for z/OS: Intercommunication Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Intercommunication Guide > Chapter 1. CICS intercommunication > CICS distributed program link > Routing program-link requests from outside CICS",
+    "score" : 0.07829493087557604,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977735,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 4. Access technologies > 4.7 WebSphere MQ > 4.7.2 CICS integration with MQ",
+    "score" : 0.07355072463768116,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977957,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 9. Application development > 9.21 Linkage in CICS",
+    "score" : 0.07328662808406944,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977412,
+    "docId" : 91,
+    "title" : "Architect's Guide to IBM CICS on System z",
+    "product" : "cics",
+    "headingPath" : "Architect's Guide to IBM CICS on System z > Chapter 8. Scalability and workload management > 8.3 Multiregion considerations > 8.3.7 Workload management in a CICSplex",
+    "score" : 0.06139188069594034,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978287,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Opening VSAM or BDAM files > Opening and closing files from a batch job",
+    "score" : 0.060238095238095236,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978719,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Autoinstall > Autoinstalling programs, map sets, and partition sets",
+    "score" : 0.0548780487804878,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-spring-batch-db2",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084239, 1084240, 996880, 1011875, 1011915, 1011918, 1011911, 1011858, 1011870, 1012018 ],
+  "scores" : [ 0.05465977992364698, 0.04838709677419355, 0.005714285714285714, 0.047619047619047616, 0.046153846153846156, 0.045454545454545456, 0.04477611940298507, 0.04411764705882353, 0.04225352112676056, 0.038391984359726294 ],
+  "keywordRanks" : [ 1, 2, null, 3, 5, 6, 7, 8, 11, 28 ],
+  "vectorRanks" : [ 13, null, 10, null, null, null, null, null, null, 33 ],
+  "expandedQuery" : "How does Spring Batch write to a Db2 table?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084239,
+    "docId" : 39,
+    "title" : "Spring Batch",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Batch",
+    "score" : 0.05465977992364698,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084240,
+    "docId" : 39,
+    "title" : "Spring Batch",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Batch",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 996880,
+    "docId" : 105,
+    "title" : "IBM Db2 V11.5: Performance Tuning",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: Performance Tuning > Chapter 1. Performance tuning > Factors affecting performance > Application design > Concurrency issues > Option to disregard uncommitted insertions",
+    "score" : 0.005714285714285714,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011875,
+    "docId" : 251,
+    "title" : "Spring Batch Integration",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Integration",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011915,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction > Usage Scenarios",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011918,
+    "docId" : 259,
+    "title" : "Spring Batch Observability",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Observability",
+    "score" : 0.045454545454545456,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011911,
+    "docId" : 258,
+    "title" : "Spring Batch Introduction",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Introduction",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011858,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011870,
+    "docId" : 250,
+    "title" : "Spring Batch Architecture",
+    "product" : "spring-batch",
+    "headingPath" : "Spring Batch Architecture > Batch Processing Strategies",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1012018,
+    "docId" : 277,
+    "title" : "What's new in Spring Batch 6",
+    "product" : "spring-batch",
+    "headingPath" : "What's new in Spring Batch 6 > Jackson 3 support",
+    "score" : 0.038391984359726294,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-zos-cobol-jcl",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 985451, 985431, 1011658, 1011656, 1011673, 1011643, 984599, 1011679, 984555, 1043430 ],
+  "scores" : [ 0.0832943013270882, 0.07412177985948479, 0.047619047619047616, 0.046153846153846156, 0.04477611940298507, 0.043478260869565216, 0.04090909090909091, 0.04054054054054054, 0.038135593220338986, 0.0380952380952381 ],
+  "keywordRanks" : [ 1, 10, 3, 5, 7, 9, 50, 14, 58, 31 ],
+  "vectorRanks" : [ 3, 1, null, null, null, null, null, null, null, 18 ],
+  "expandedQuery" : "How do I configure a z/OS JCL job that runs a COBOL program?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 985451,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 17. Compiling, linking, and running non-OO COBOL applications that interoperate with Java > Sample JCL for building and running the COBOL-calls-java application",
+    "score" : 0.0832943013270882,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985431,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 2. Compiling and debugging your program > Chapter 17. Compiling, linking, and running non-OO COBOL applications that interoperate with Java > Sample JCL for building and running the COBPROD application",
+    "score" : 0.07412177985948479,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011658,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Intercepting Job Execution",
+    "score" : 0.047619047619047616,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011656,
+    "docId" : 224,
+    "title" : "Configuring a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring a Job > Restartability",
+    "score" : 0.046153846153846156,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011673,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011643,
+    "docId" : 221,
+    "title" : "Configuring and Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Configuring and Running a Job",
+    "score" : 0.043478260869565216,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984599,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > List of resources > Related publications",
+    "score" : 0.04090909090909091,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1011679,
+    "docId" : 227,
+    "title" : "Running a Job",
+    "product" : "spring-batch",
+    "headingPath" : "Running a Job > Running Jobs from within a Web Container",
+    "score" : 0.04054054054054054,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 984555,
+    "docId" : 98,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference > Glossary",
+    "score" : 0.038135593220338986,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043430,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 7. Batch processing and the job entry subsystem > 7.4 Job and output management with job entry subsystem and initiators > 7.4.1 Batch job scenario 1",
+    "score" : 0.0380952380952381,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-cics-spring",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084629, 1084366, 978287, 1084402, 1084709, 1084711, 1084624, 1084318, 1084532, 1084458 ],
+  "scores" : [ 0.07377049180327869, 0.07258064516129031, 0.006557377049180328, 0.07142857142857142, 0.06818181818181818, 0.06716417910447761, 0.06428571428571428, 0.03879310344827586, 0.038461538461538464, 0.03461538461538462 ],
+  "keywordRanks" : [ 1, 2, null, 3, 6, 7, 10, 56, 57, 5 ],
+  "vectorRanks" : [ null, null, 1, null, null, null, null, null, null, null ],
+  "expandedQuery" : "How do I call a CICS program from Java using Spring Boot?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084629,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Create a Non-web Application",
+    "score" : 0.07377049180327869,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084366,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Observations",
+    "score" : 0.07258064516129031,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 978287,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Defining user files > Opening VSAM or BDAM files > Opening and closing files from a batch job",
+    "score" : 0.006557377049180328,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084402,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Spock to Test Spring Boot Applications",
+    "score" : 0.07142857142857142,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084709,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications",
+    "score" : 0.06818181818181818,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084711,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications > Microsoft Windows Services",
+    "score" : 0.06716417910447761,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084624,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.06428571428571428,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084318,
+    "docId" : 59,
+    "title" : "Advanced Native Images Topics",
+    "product" : "spring-boot",
+    "headingPath" : "Advanced Native Images Topics > Converting a Spring Boot Executable Jar > Using Buildpacks",
+    "score" : 0.03879310344827586,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084532,
+    "docId" : 86,
+    "title" : "Spring for GraphQL",
+    "product" : "spring-boot",
+    "headingPath" : "Spring for GraphQL",
+    "score" : 0.038461538461538464,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084458,
+    "docId" : 76,
+    "title" : "Developing with Spring Boot",
+    "product" : "spring-boot",
+    "headingPath" : "Developing with Spring Boot",
+    "score" : 0.03461538461538462,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-db2-platforms",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1045558, 1048971, 980492, 1072922, 982801, 985937, 1002146, 982799, 979355, 985928 ],
+  "scores" : [ 0.054735883424408015, 0.04944841012329656, 0.04477611940298507, 0.04411764705882353, 0.04285714285714286, 0.04225352112676056, 0.037653256935782954, 0.037546967257112186, 0.03178893178893179, 0.027522935779816515 ],
+  "keywordRanks" : [ 1, 9, 7, 8, 10, 11, 46, 32, 51, 49 ],
+  "vectorRanks" : [ 12, 7, null, null, null, null, null, 21, 24, null ],
+  "expandedQuery" : "How does Db2 for z/OS differ from Db2 LUW for locking?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "insufficient_evidence",
+  "answerabilityReason" : "low_coverage",
+  "hits" : [ {
+    "chunkId" : 1045558,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > About this information",
+    "score" : 0.054735883424408015,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1048971,
+    "docId" : 113,
+    "title" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31)",
+    "product" : "db2-zos",
+    "headingPath" : "Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > Glossary",
+    "score" : 0.04944841012329656,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 980492,
+    "docId" : 95,
+    "title" : "CICS TS for z/OS: Performance Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Performance Guide > Chapter 1. Measuring, tuning, and monitoring: the basics > Performance measurement tools > Other tools for obtaining performance data > OMEGAMON XE for Db2",
+    "score" : 0.04477611940298507,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1072922,
+    "docId" : 7018,
+    "title" : "Locking Versions",
+    "product" : "gradle",
+    "headingPath" : "Locking Versions > Activate locking for specific configurations",
+    "score" : 0.04411764705882353,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 982801,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 9. Security for data sources > Security for Db2 > Authorizing users to access resources in Db2 > Controlling users' access to Db2 commands",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985937,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 3. Targeting COBOL programs for certain environments > Chapter 23. Programming for a Db2 environment > Differences in how the Db2 precompiler and coprocessor behave > SQL host variable containing FILLER data items",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1002146,
+    "docId" : 108,
+    "title" : "IBM Db2 V11.5: SQL Reference",
+    "product" : "db2-luw",
+    "headingPath" : "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > CREATE SERVER",
+    "score" : 0.037653256935782954,
+    "chunkKind" : "table"
+  }, {
+    "chunkId" : 982799,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 9. Security for data sources > Security for Db2 > Authorizing users to access resources in Db2",
+    "score" : 0.037546967257112186,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979355,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 17. Migrating CICS to a Parallel Sysplex > CICS functions and components that indirectly exploit Parallel Sysplex technology > Db2 data sharing",
+    "score" : 0.03178893178893179,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985928,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 3. Targeting COBOL programs for certain environments > Chapter 23. Programming for a Db2 environment > COBOL and Db2 CCSID determination > Programming with the SQLCCSID or NOSQLCCSID option",
+    "score" : 0.027522935779816515,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-spring-zos",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 1084629, 1084624, 1043430, 1084353, 1084366, 1084710, 1084711, 1064252, 1020431, 1020408 ],
+  "scores" : [ 0.04918032786885246, 0.04838709677419355, 0.006349206349206349, 0.04285714285714286, 0.04225352112676056, 0.041666666666666664, 0.0410958904109589, 0.02830188679245283, 0.026785714285714284, 0.025423728813559324 ],
+  "keywordRanks" : [ 1, 2, null, 10, 11, 20, 13, 46, 52, 58 ],
+  "vectorRanks" : [ null, null, 3, null, null, 36, null, null, null, null ],
+  "expandedQuery" : "How do I deploy a Spring Boot application on z/OS with JCL?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 1084629,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Create a Non-web Application",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084624,
+    "docId" : 416,
+    "title" : "Spring Boot Application",
+    "product" : "spring-boot",
+    "headingPath" : "Spring Boot Application > Troubleshoot Auto-configuration",
+    "score" : 0.04838709677419355,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1043430,
+    "docId" : 111,
+    "title" : "Introduction to the New Mainframe: z/OS Basics",
+    "product" : "zos",
+    "headingPath" : "Introduction to the New Mainframe: z/OS Basics > Chapter 7. Batch processing and the job entry subsystem > 7.4 Job and output management with job entry subsystem and initiators > 7.4.1 Batch job scenario 1",
+    "score" : 0.006349206349206349,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084353,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications",
+    "score" : 0.04285714285714286,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084366,
+    "docId" : 67,
+    "title" : "Testing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Testing Spring Boot Applications > Using Observations",
+    "score" : 0.04225352112676056,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084710,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications > Installation as a systemd Service",
+    "score" : 0.041666666666666664,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1084711,
+    "docId" : 423,
+    "title" : "Installing Spring Boot Applications",
+    "product" : "spring-boot",
+    "headingPath" : "Installing Spring Boot Applications > Microsoft Windows Services",
+    "score" : 0.0410958904109589,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1064252,
+    "docId" : 5812,
+    "title" : "Deploy a stack to a swarm | Docker Docs",
+    "product" : "docker",
+    "headingPath" : "Deploy a stack to a swarm | Docker Docs > Test the app with Compose",
+    "score" : 0.02830188679245283,
+    "chunkKind" : "list"
+  }, {
+    "chunkId" : 1020431,
+    "docId" : 1950,
+    "title" : "Can I run Home Assistant from a USB drive on a Raspberry Pi 4?",
+    "product" : "home-assistant",
+    "headingPath" : "Can I run Home Assistant from a USB drive on a Raspberry Pi 4? > Booting fully from USB",
+    "score" : 0.026785714285714284,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.025423728813559324,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+}, {
+  "id" : "cross-mq-cics-cobol",
+  "mode" : "hybrid",
+  "requestedMode" : "hybrid",
+  "chunkIds" : [ 977574, 977579, 979358, 983026, 983022, 977369, 977373, 979083, 1020408, 985886 ],
+  "scores" : [ 0.07797096777229953, 0.07154365273863109, 0.06808539133901804, 0.05943641886720153, 0.0589854926817113, 0.057446445918636756, 0.052062634664189845, 0.05151126957582569, 0.04918032786885246, 0.04934969774684008 ],
+  "keywordRanks" : [ 3, 7, 12, 23, 14, 27, 39, 44, 1, 43 ],
+  "vectorRanks" : [ 7, 31, 18, 25, null, 20, 13, 1, null, 46 ],
+  "expandedQuery" : "How do I use MQ from CICS and COBOL?",
+  "effectiveProduct" : null,
+  "effectiveVersion" : null,
+  "scopeStrategy" : "multi_scope",
+  "scopeReason" : "multiple_products_named",
+  "answerabilityStatus" : "answerable",
+  "answerabilityReason" : "confident",
+  "hits" : [ {
+    "chunkId" : 977574,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.4 CICS and WebSphere MQ",
+    "score" : 0.07797096777229953,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977579,
+    "docId" : 92,
+    "title" : "Introduction to CICS Transaction Server and the Ecosystem",
+    "product" : "cics",
+    "headingPath" : "Introduction to CICS Transaction Server and the Ecosystem > Chapter 2. CICS facilities > 2.4 CICS and WebSphere MQ > 2.4.2 CICS WebSphere MQ Adapter",
+    "score" : 0.07154365273863109,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979358,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 17. Migrating CICS to a Parallel Sysplex > CICS functions and components that indirectly exploit Parallel Sysplex technology > IBM MQ shared queues",
+    "score" : 0.06808539133901804,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983026,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 16. Security for the CICS-MQ adapter > IBM MQ connection security for the CICS-MQ adapter",
+    "score" : 0.05943641886720153,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 983022,
+    "docId" : 97,
+    "title" : "CICS TS for z/OS: RACF Security Guide",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: RACF Security Guide > Chapter 16. Security for the CICS-MQ adapter > CICS-MQ adapter user IDs",
+    "score" : 0.0589854926817113,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977369,
+    "docId" : 91,
+    "title" : "Architect's Guide to IBM CICS on System z",
+    "product" : "cics",
+    "headingPath" : "Architect's Guide to IBM CICS on System z > Chapter 7. High availability and continuous operation > 7.3 Data availability > 7.3.3 WebSphere MQ",
+    "score" : 0.057446445918636756,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 977373,
+    "docId" : 91,
+    "title" : "Architect's Guide to IBM CICS on System z",
+    "product" : "cics",
+    "headingPath" : "Architect's Guide to IBM CICS on System z > Chapter 7. High availability and continuous operation > 7.3 Data availability > 7.3.3 WebSphere MQ",
+    "score" : 0.052062634664189845,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 979083,
+    "docId" : 93,
+    "title" : "CICS TS for z/OS: Configuring CICS",
+    "product" : "cics",
+    "headingPath" : "CICS TS for z/OS: Configuring CICS > Chapter 10. Setting up event processing",
+    "score" : 0.05151126957582569,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 1020408,
+    "docId" : 1935,
+    "title" : "Do I need to know how to code to use Home Assistant?",
+    "product" : "home-assistant",
+    "headingPath" : "Do I need to know how to code to use Home Assistant?",
+    "score" : 0.04918032786885246,
+    "chunkKind" : "prose"
+  }, {
+    "chunkId" : 985886,
+    "docId" : 99,
+    "title" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide",
+    "product" : "cobol",
+    "headingPath" : "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Part 3. Targeting COBOL programs for certain environments > Chapter 22. Developing COBOL programs for CICS",
+    "score" : 0.04934969774684008,
+    "chunkKind" : "prose"
+  } ],
+  "tableIntentPrefilter" : false,
+  "tableBranchActive" : false,
+  "buildSha" : "aea408e"
+} ]

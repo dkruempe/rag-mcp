@@ -11,9 +11,10 @@ import { CopyButton } from "../../components/feedback/CopyButton";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Pagination } from "../../components/navigation/Pagination";
 
-const MODES = ["hybrid", "keyword", "vector", "deep"] as const;
+const MODES = ["auto", "hybrid", "keyword", "vector", "deep"] as const;
 
 const MODE_LABELS: Record<string, string> = {
+  auto: "Automatic",
   hybrid: "Hybrid (BM25 + vector)",
   keyword: "Keyword (BM25)",
   vector: "Vector (kNN)",
@@ -33,6 +34,25 @@ const REASON_TEXT: Record<string, string> = {
   query_too_generic:
     "The question consists only of generic syntax words. Add the product, command or error code you mean.",
   offset_exhausted: "This page is past the last reachable match. Lower the page number.",
+  conflicting_evidence:
+    "The retrieved passages disagree about the value for the same product and version scope. Compare the cited passages before choosing an answer.",
+  multi_product_partial:
+    "Some products in the question have answerable evidence, but at least one product is missing or incomplete. Check each product separately before relying on the result.",
+  multi_product_insufficient:
+    "The question names several products, but none of them has reliable evidence yet. Narrow the question or search one product explicitly.",
+};
+
+const SCOPE_REASON_TEXT: Record<string, string> = {
+  explicit_product: "An explicit product filter was applied.",
+  single_product_named: "The question names exactly one product.",
+  multiple_products_named: "The question names several products.",
+  no_product_named: "The question names no single product, so no automatic scope was applied.",
+  auto_scope_disabled: "Automatic product scoping is disabled in the configuration.",
+  product_evidence_disabled:
+    "Statistical product-evidence scoping is disabled in the configuration.",
+  product_evidence_clear_margin: "Corpus term evidence clearly favored one product.",
+  auto_scoped_no_hits_fallback:
+    "The automatically scoped product had no hits, so retrieval fell back to all products.",
 };
 
 interface SearchForm {
@@ -45,10 +65,10 @@ interface SearchForm {
 }
 
 function formFrom(params: URLSearchParams): SearchForm {
-  const mode = params.get("mode") ?? "hybrid";
+  const mode = params.get("mode") ?? "auto";
   return {
     q: params.get("q") ?? "",
-    mode: (MODES as readonly string[]).includes(mode) ? mode : "hybrid",
+    mode: (MODES as readonly string[]).includes(mode) ? mode : "auto",
     product: params.get("product") ?? "",
     lang: params.get("lang") ?? "",
     license: params.get("license_tag") ?? "",
@@ -71,11 +91,46 @@ function statusOf(result: SearchResult): string {
   return result.answerable ? "answerable" : "insufficient_evidence";
 }
 
-function reasonText(result: SearchResult): string {
-  return (
-    REASON_TEXT[result.answerabilityReason] ??
-    "The retrieved passages do not support a reliable answer."
-  );
+function reasonTextFor(reason: string): string {
+  return REASON_TEXT[reason] ?? "The retrieved passages do not support a reliable answer.";
+}
+
+/**
+ * Keeps legacy payloads coherent: an older backend paired status `no_match`
+ * with reason `low_coverage`. Mirrors the backend mapping (low_coverage is
+ * insufficient_evidence) and only falls back to no_match for an empty result.
+ */
+function resolveAnswerability(
+  result: SearchResult,
+  status: string,
+): { status: string; reason: string } {
+  if (status === "no_match" && result.answerabilityReason === "low_coverage") {
+    if (result.hits.length > 0) {
+      return { status: "insufficient_evidence", reason: result.answerabilityReason };
+    }
+    return { status: "no_match", reason: "no_match" };
+  }
+  return { status, reason: result.answerabilityReason };
+}
+
+function answerabilityHeading(canAnswer: boolean, status: string | null): string {
+  if (canAnswer) {
+    return "The knowledge base can answer this";
+  }
+  switch (status) {
+    case "no_match":
+      return "No matching evidence found";
+    case "partial_evidence":
+      return "Partial evidence";
+    case "conflicting_evidence":
+      return "Conflicting evidence found";
+    case "query_too_generic":
+      return "The question is too general";
+    case "offset_exhausted":
+      return "No more matches on this page";
+    default:
+      return "Relevant passages found, but no reliable answer";
+  }
 }
 
 function confidenceBasisLabel(result: SearchResult): string {
@@ -85,14 +140,87 @@ function confidenceBasisLabel(result: SearchResult): string {
     case "identifier_anchor":
       return "exact identifier match";
     case "calibrated_probability":
-      return "calibrated probability";
+      return "calibrated answerability probability";
     default:
-      return "term coverage";
+      return "question-term coverage";
+  }
+}
+
+function confidenceExplanation(result: SearchResult): string {
+  switch (result.confidenceBasis) {
+    case "idf_coverage":
+      return "Share of the question's content terms in the retrieved evidence, weighted so rarer terms count more. It describes the evidence, not the probability that a generated answer would be correct.";
+    case "identifier_anchor":
+      return "The question names an exact identifier that the top passage contains, which anchors the verdict. It describes the evidence, not the probability that a generated answer would be correct.";
+    case "calibrated_probability":
+      return "Probability from the calibrated answerability model that the evidence supports an answer. It estimates evidence support, not the correctness of a generated answer.";
+    default:
+      return "Share of the question's content terms that the retrieved evidence contains. It describes the evidence, not the probability that a generated answer would be correct.";
   }
 }
 
 function modeLabel(requested: string, result: SearchResult): string {
+  if (requested === "auto") {
+    return `Automatic (resolved: ${MODE_LABELS[result.mode] ?? result.mode})`;
+  }
+  if (requested === "deep" && result.mode === "hybrid" && !result.passageReranked) {
+    return "Deep requested — fell back to hybrid (passage rerank unavailable)";
+  }
   return MODE_LABELS[requested] ?? MODE_LABELS[result.mode] ?? requested;
+}
+
+function scopeReasonText(result: SearchResult): string {
+  const raw = result.scopeReason;
+  if (!raw) {
+    return "Not reported";
+  }
+  return SCOPE_REASON_TEXT[raw] ?? raw;
+}
+
+function scopeSummary(result: SearchResult): string {
+  const product = result.effectiveProduct;
+  const version = result.effectiveVersion ? ` ${result.effectiveVersion}` : "";
+  if (product) {
+    switch (result.scopeStrategy) {
+      case "explicit":
+        return `Explicit product filter: ${product}${version}`;
+      case "named_product":
+        return `Automatically scoped to ${product}${version}, because the question names it`;
+      case "evidence_product":
+        return `Automatically scoped to ${product}${version} from corpus term evidence`;
+      case "multi_scope":
+        return `Multi-product evidence across the products named in the question (effective: ${product}${version})`;
+      default:
+        return `Applied product scope: ${product}${version}`;
+    }
+  }
+  if (result.scopeStrategy === "multi_scope") {
+    return "Multi-product evidence across the products named in the question";
+  }
+  if (result.scopeStrategy === "fallback_unscoped") {
+    return "The automatically selected product had no matches; searched all products";
+  }
+  return "All products — no product filter applied";
+}
+
+function evidenceCallout(status: string | null): { title: string; body: string } {
+  switch (status) {
+    case "partial_evidence":
+      return {
+        title: "Partial evidence below",
+        body: "Some of these passages support part of the question, but the evidence is incomplete. Treat the result as partial and check the missing product or sub-question against the original source.",
+      };
+    case "conflicting_evidence":
+      return {
+        title: "Conflicting evidence below",
+        body: "The retrieved passages disagree about a value in the same product and version scope. Compare them against the original source before choosing an answer.",
+      };
+    default:
+      return {
+        title: "Weak matches below",
+        body: "These passages were retrieved, but the answerability check does not consider them reliable evidence for the question. Check them against the original source before using them.",
+      };
+  }
 }
 
 export function SearchPage() {
@@ -129,29 +257,49 @@ export function SearchPage() {
 
   const data = search.data;
   const result = data?.result ?? null;
-  const status = result ? statusOf(result) : null;
+  const rawStatus = result ? statusOf(result) : null;
+  const resolved = result && rawStatus ? resolveAnswerability(result, rawStatus) : null;
+  const status = resolved?.status ?? null;
+  const reasonCode = resolved?.reason ?? null;
+  const canAnswer = result != null && result.answerable && status === "answerable";
+  const displayReason = result ? (reasonCode ?? result.answerabilityReason) : "";
 
   useEffect(() => {
     if (search.error) {
-      announce(`Search failed. ${search.error}`);
+      // General failures are rendered in ErrorState (role="alert"), so only
+      // the inline invalid-query warning needs the live region announcement.
+      if (search.errorCode === "invalid_query") {
+        announce(`Search failed. ${search.error}`);
+      }
       return;
     }
     if (!result) {
       return;
     }
-    if (result.answerable) {
+    const resolvedResult = resolveAnswerability(result, statusOf(result));
+    const answerable = result.answerable && resolvedResult.status === "answerable";
+    const scope = `Scope: ${scopeSummary(result)}.`;
+    if (resolvedResult.status === "partial_evidence") {
       announce(
-        `${formatNumber(result.totalMatches)} matches. The knowledge base can answer this question.`,
+        `${formatNumber(result.totalMatches)} matches with partial evidence. ${reasonTextFor(
+          resolvedResult.reason,
+        )} ${scope}`,
+      );
+    } else if (answerable) {
+      announce(
+        `${formatNumber(result.totalMatches)} matches. The knowledge base can answer this question. ${scope}`,
       );
     } else if (result.hits.length === 0) {
-      announce(`No matches. ${reasonText(result)}`);
+      announce(`No matches. ${reasonTextFor(resolvedResult.reason)} ${scope}`);
     } else {
       announce(
-        `${formatNumber(result.totalMatches)} matches, but no reliable answer. ${reasonText(result)}`,
+        `${formatNumber(result.totalMatches)} matches, but no reliable answer. ${reasonTextFor(
+          resolvedResult.reason,
+        )} ${scope}`,
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce only on a new result
-  }, [result, search.error]);
+  }, [result, search.error, search.errorCode]);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -168,7 +316,7 @@ export function SearchPage() {
     setFormError(null);
     const next = new URLSearchParams();
     next.set("q", q);
-    if (form.mode !== "hybrid") {
+    if (form.mode !== "auto") {
       next.set("mode", form.mode);
     }
     if (form.product) {
@@ -212,9 +360,17 @@ export function SearchPage() {
     !data.options.products.some((option) => option.value === values.product);
 
   const grouped = useMemo(() => {
-    const map = new Map<number, { title: string; hits: SearchHit[] }>();
+    const map = new Map<
+      number,
+      { title: string; product: string; version: string; hits: SearchHit[] }
+    >();
     for (const hit of result?.hits ?? []) {
-      const entry = map.get(hit.docId) ?? { title: hit.title, hits: [] };
+      const entry = map.get(hit.docId) ?? {
+        title: hit.title,
+        product: hit.product,
+        version: hit.productVersion,
+        hits: [],
+      };
       entry.hits.push(hit);
       map.set(hit.docId, entry);
     }
@@ -224,6 +380,12 @@ export function SearchPage() {
   const pagedTotal = result ? Math.min(result.totalMatches, 200) : 0;
   const pages = Math.max(1, Math.ceil(pagedTotal / pageSize));
   const currentPage = Math.min(requestedPage, pages);
+  const evidenceCaveat =
+    result &&
+    result.hits.length > 0 &&
+    (status === "partial_evidence" || status === "conflicting_evidence" || !canAnswer)
+      ? evidenceCallout(status)
+      : null;
 
   return (
     <div className="stack">
@@ -233,7 +395,7 @@ export function SearchPage() {
         lead="Find cited passages across every indexed document. English questions rank best; filters are optional."
       />
 
-      <form className="search-form" role="search" onSubmit={submit}>
+      <form className="search-form" role="search" onSubmit={submit} noValidate>
         <div className="search-bar">
           <label className="visually-hidden" htmlFor="search-q">
             Query
@@ -320,7 +482,8 @@ export function SearchPage() {
               value={form.mode}
               onChange={(event) => setForm((current) => ({ ...current, mode: event.target.value }))}
             >
-              <option value="hybrid">Hybrid (recommended)</option>
+              <option value="auto">Automatic (recommended)</option>
+              <option value="hybrid">Hybrid (BM25 + vector)</option>
               <option value="keyword">Keyword</option>
               <option value="vector">Vector</option>
               <option value="deep">Deep</option>
@@ -395,43 +558,36 @@ export function SearchPage() {
       {!search.loading && !search.error && result && (
         <>
           <section
-            className={`answerability ${result.answerable ? "answerability-yes" : "answerability-no"}`}
+            className={`answerability ${canAnswer ? "answerability-yes" : "answerability-no"}`}
             aria-label="Answerability"
             data-status={status}
           >
             <span className="answerability-icon" aria-hidden="true">
-              {result.answerable ? "✓" : status === "query_too_generic" ? "i" : "?"}
+              {canAnswer ? "✓" : status === "query_too_generic" ? "i" : "?"}
             </span>
             <div className="answerability-body">
               <p className="eyebrow">Answerability</p>
-              <h2>
-                {result.answerable
-                  ? "The knowledge base can answer this"
-                  : status === "no_match"
-                    ? "No matching evidence found"
-                    : status === "query_too_generic"
-                      ? "The question is too general"
-                      : status === "offset_exhausted"
-                        ? "No more matches on this page"
-                        : "Relevant passages found, but no reliable answer"}
-              </h2>
+              <h2>{answerabilityHeading(canAnswer, status)}</h2>
               <p className="answerability-meta">
-                {result.answerable ? (
+                {canAnswer ? (
                   <>
                     Confidence {formatPercent(result.confidence)} ·{" "}
-                    <span title="Share of your question's content terms that the retrieved evidence contains. This is evidence coverage, not a probability that a generated answer would be correct.">
-                      evidence coverage, {confidenceBasisLabel(result)}
+                    <span title={confidenceExplanation(result)}>
+                      {confidenceBasisLabel(result)}
                     </span>{" "}
                     · {formatNumber(result.candidateMatches)} candidate passages
                   </>
                 ) : (
-                  <>Why: {reasonText(result)}</>
+                  <>Why: {reasonTextFor(displayReason)}</>
                 )}
               </p>
-              {result.answerable && (
+              <p className="answerability-note" data-testid="scope-note">
+                {scopeSummary(result)}.
+              </p>
+              {canAnswer && (
                 <p className="answerability-note">
-                  Confidence describes the evidence, not a generated answer. Read the cited passages
-                  before relying on them.
+                  Confidence describes evidence support, not the probability that a generated answer
+                  is correct. Read the cited passages before relying on them.
                 </p>
               )}
             </div>
@@ -448,14 +604,19 @@ export function SearchPage() {
                 <code>{result.query}</code>
               </p>
               <p>
-                <strong>Search form</strong>
+                <strong>Automatic context</strong>
+                <br />
+                <span data-testid="scope-context">{scopeSummary(result)}</span>
+              </p>
+              <p>
+                <strong>Expanded query</strong>
                 <br />
                 <code>{result.expandedQuery}</code>
               </p>
               <p>
-                <strong>Evidence coverage</strong>
+                <strong>Evidence coverage (v1)</strong>
                 <br />
-                {formatPercent(result.coverageV1)} ({confidenceBasisLabel(result)})
+                {formatPercent(result.coverageV1)}
               </p>
               <p>
                 <strong>Passage rerank</strong>
@@ -463,6 +624,12 @@ export function SearchPage() {
                 {result.passageReranked ? "reordered" : "not reordered"}
               </p>
             </div>
+            {result.calibrationDegraded && (
+              <Callout tone="warning" title="Calibrated answerability fallback active">
+                The configured calibrated rule could not use the calibrated model for this request,
+                so the verdict fell back to term coverage.
+              </Callout>
+            )}
             <details className="tech-details">
               <summary>Technical details</summary>
               <dl className="tech-list">
@@ -483,6 +650,24 @@ export function SearchPage() {
                   </dd>
                 </div>
                 <div>
+                  <dt>Confidence basis</dt>
+                  <dd>
+                    <code>{result.confidenceBasis}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Scope reason</dt>
+                  <dd>
+                    {result.scopeReason ? (
+                      <>
+                        <span>{scopeReasonText(result)}</span> (<code>{result.scopeReason}</code>)
+                      </>
+                    ) : (
+                      "Not reported"
+                    )}
+                  </dd>
+                </div>
+                <div>
                   <dt>Truncated</dt>
                   <dd>{result.truncated ? "yes" : "no"}</dd>
                 </div>
@@ -497,11 +682,9 @@ export function SearchPage() {
             </Callout>
           )}
 
-          {!result.answerable && result.hits.length > 0 && (
-            <Callout tone="warning" title="Weak matches below">
-              These passages were retrieved, but the answerability check does not consider them
-              reliable evidence for the question. Check them against the original source before
-              using them.
+          {evidenceCaveat && (
+            <Callout tone="warning" title={evidenceCaveat.title}>
+              {evidenceCaveat.body}
             </Callout>
           )}
 
@@ -516,22 +699,37 @@ export function SearchPage() {
                 <article className="result-doc" key={docId}>
                   <div className="result-doc-header">
                     <div>
-                      <p className="eyebrow">Document {docId}</p>
+                      <p className="eyebrow">
+                        Document {docId}
+                        {group.product
+                          ? ` · ${group.product}${group.version ? ` ${group.version}` : ""}`
+                          : ""}
+                      </p>
                       <h2>{group.title}</h2>
                     </div>
                     <div className="result-doc-actions">
-                      <Link className="button secondary" to={documentReaderUrl(docId)}>
+                      <Link
+                        className="button secondary"
+                        to={documentReaderUrl(docId)}
+                        state={{ fromSearch: `/search?${params.toString()}` }}
+                      >
                         Open document
                       </Link>
                     </div>
                   </div>
                   {group.hits.map((hit) => (
                     <article
-                      className={`result-hit${result.answerable ? "" : " is-weak"}`}
+                      className={`result-hit${canAnswer ? "" : " is-weak"}`}
                       key={hit.chunkId}
                     >
                       <div className="hit-meta">
                         <span className="rank-chip">chunk {hit.chunkId}</span>
+                        {hit.product && (
+                          <span>
+                            {hit.product}
+                            {hit.productVersion ? ` ${hit.productVersion}` : ""}
+                          </span>
+                        )}
                         {hit.headingPath && <span>{hit.headingPath}</span>}
                         <span className="mono">
                           L{hit.lineStart}–L{hit.lineEnd}
@@ -555,6 +753,7 @@ export function SearchPage() {
                             chunk: hit.chunkId,
                             lines: `L${hit.lineStart}-L${hit.lineEnd}`,
                           })}
+                          state={{ fromSearch: `/search?${params.toString()}` }}
                         >
                           Open cited passage
                         </Link>

@@ -1,0 +1,254 @@
+{
+  "generatedAt" : "2026-12-17T05:10:20.917830528Z",
+  "probes" : 303,
+  "rejected" : 294,
+  "falsePositiveRate" : 0.0297029702970297,
+  "falsePositives" : [ "off-en-03 (0.6000000000000001, IBM Db2 V11.5: Data Recovery and High Availability)", "off-en-61 (0.7333333333333334, Part 6: Enabling the Gradle Build Cache)", "off-en-63 (0.75, Gradle Docker Images)", "off-en-64 (0.68, Docker Build GitHub Actions | Docker Docs)", "off-en-73 (0.6000000000000001, Parse duration string: as_timedelta)", "off-en-85 (0.68, PostgreSQL: Documentation: 19: 24.3. Log File Maintenance)", "nm-zos-09 (0.6000000000000001, Introduction to the New Mainframe: z/OS Basics)", "wp-02 (0.88, Endpoints)", "wp-03 (1.0, Objects In Kubernetes)" ],
+  "positives" : 162,
+  "answerable" : 144,
+  "positivesWithHit" : 146,
+  "answerableWithHit" : 135,
+  "truePositiveRate" : 0.9246575342465754,
+  "positivesTotal" : 162,
+  "answerableAll" : 144,
+  "tprAll" : 0.8888888888888888,
+  "tprGivenHit10" : 0.9246575342465754,
+  "calibratedThreshold" : 0.9090909090909091,
+  "rules" : [ {
+    "rule" : "v1",
+    "tp" : 135,
+    "fp" : 100,
+    "fn" : 11,
+    "tn" : 203,
+    "fpr" : 0.33003300330033003,
+    "tpr" : 0.9246575342465754,
+    "precision" : 0.574468085106383,
+    "riskCoverageAuc" : 0.3943607244950836
+  }, {
+    "rule" : "v2",
+    "tp" : 118,
+    "fp" : 29,
+    "fn" : 28,
+    "tn" : 274,
+    "fpr" : 0.09570957095709572,
+    "tpr" : 0.8082191780821918,
+    "precision" : 0.8027210884353742,
+    "riskCoverageAuc" : 0.3553182220357053
+  }, {
+    "rule" : "mixed",
+    "tp" : 135,
+    "fp" : 52,
+    "fn" : 11,
+    "tn" : 251,
+    "fpr" : 0.1716171617161716,
+    "tpr" : 0.9246575342465754,
+    "precision" : 0.7219251336898396,
+    "riskCoverageAuc" : 0.3516341884730261
+  }, {
+    "rule" : "strict",
+    "tp" : 135,
+    "fp" : 9,
+    "fn" : 11,
+    "tn" : 294,
+    "fpr" : 0.0297029702970297,
+    "tpr" : 0.9246575342465754,
+    "precision" : 0.9375,
+    "riskCoverageAuc" : 0.32857075092244686
+  }, {
+    "rule" : "calibrated",
+    "tp" : 38,
+    "fp" : 0,
+    "fn" : 108,
+    "tn" : 303,
+    "fpr" : 0.0,
+    "tpr" : 0.2602739726027397,
+    "precision" : 1.0,
+    "riskCoverageAuc" : 0.35787479017872725
+  } ],
+  "requestContract" : {
+    "mode" : "hybrid",
+    "topK" : 10,
+    "snippetTokens" : 1000,
+    "ignoreProduct" : true,
+    "productPolicy" : "null (ignoreProduct)"
+  },
+  "modelNote" : "Calibrated metrics (calibrated row and five-fold CV) come from an out-of-fold refit on this run's paired rows (trained_at=2026-12-17T05:10:20.837105276Z, training_rows=449), not from the shipped classpath model eval/answerability-model.properties (trained_at=2026-10-30T18:02:12.599300943Z, training_rows=460). The shipped model is only exercised when the configured rule is calibrated.",
+  "falsePositiveRateCI" : {
+    "successes" : 9,
+    "n" : 303,
+    "rate" : 0.0297,
+    "lower" : 0.0157,
+    "upper" : 0.0555
+  },
+  "truePositiveRateCI" : {
+    "successes" : 135,
+    "n" : 146,
+    "rate" : 0.9247,
+    "lower" : 0.8701,
+    "upper" : 0.9574
+  },
+  "byKind" : {
+    "near-miss" : {
+      "probes" : 170,
+      "falsePositives" : 1,
+      "fpr" : 0.0059,
+      "ci" : {
+        "successes" : 1,
+        "n" : 170,
+        "rate" : 0.0059,
+        "lower" : 0.001,
+        "upper" : 0.0326
+      }
+    },
+    "off-corpus" : {
+      "probes" : 130,
+      "falsePositives" : 6,
+      "fpr" : 0.0462,
+      "ci" : {
+        "successes" : 6,
+        "n" : 130,
+        "rate" : 0.0462,
+        "lower" : 0.0213,
+        "upper" : 0.097
+      }
+    },
+    "wrong-product" : {
+      "probes" : 3,
+      "falsePositives" : 2,
+      "fpr" : 0.6667,
+      "ci" : {
+        "successes" : 2,
+        "n" : 3,
+        "rate" : 0.6667,
+        "lower" : 0.2077,
+        "upper" : 0.9385
+      }
+    }
+  },
+  "byLang" : {
+    "de" : {
+      "probes" : 40,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 40,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.0876
+      }
+    },
+    "en" : {
+      "probes" : 263,
+      "falsePositives" : 9,
+      "fpr" : 0.0342,
+      "ci" : {
+        "successes" : 9,
+        "n" : 263,
+        "rate" : 0.0342,
+        "lower" : 0.0181,
+        "upper" : 0.0637
+      }
+    }
+  },
+  "byProduct" : {
+    "cics" : {
+      "probes" : 34,
+      "falsePositives" : 1,
+      "fpr" : 0.0294,
+      "ci" : {
+        "successes" : 1,
+        "n" : 34,
+        "rate" : 0.0294,
+        "lower" : 0.0052,
+        "upper" : 0.1492
+      }
+    },
+    "cobol" : {
+      "probes" : 29,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 29,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.117
+      }
+    },
+    "db2" : {
+      "probes" : 29,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 29,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.117
+      }
+    },
+    "db2-luw" : {
+      "probes" : 1,
+      "falsePositives" : 1,
+      "fpr" : 1.0,
+      "ci" : {
+        "successes" : 1,
+        "n" : 1,
+        "rate" : 1.0,
+        "lower" : 0.2065,
+        "upper" : 1.0
+      }
+    },
+    "spring-batch" : {
+      "probes" : 1,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 1,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.7935
+      }
+    },
+    "spring-boot" : {
+      "probes" : 49,
+      "falsePositives" : 0,
+      "fpr" : 0.0,
+      "ci" : {
+        "successes" : 0,
+        "n" : 49,
+        "rate" : 0.0,
+        "lower" : 0.0,
+        "upper" : 0.0727
+      }
+    },
+    "unscoped" : {
+      "probes" : 130,
+      "falsePositives" : 6,
+      "fpr" : 0.0462,
+      "ci" : {
+        "successes" : 6,
+        "n" : 130,
+        "rate" : 0.0462,
+        "lower" : 0.0213,
+        "upper" : 0.097
+      }
+    },
+    "zos" : {
+      "probes" : 30,
+      "falsePositives" : 1,
+      "fpr" : 0.0333,
+      "ci" : {
+        "successes" : 1,
+        "n" : 30,
+        "rate" : 0.0333,
+        "lower" : 0.0059,
+        "upper" : 0.1667
+      }
+    }
+  },
+  "supportAt1" : 0.8888888888888888,
+  "supportAt5" : 0.9246575342465754
+}

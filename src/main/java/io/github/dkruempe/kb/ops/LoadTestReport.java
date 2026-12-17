@@ -8,9 +8,11 @@ import java.util.Locale;
 /**
  * Result of one {@code --kb.mode=load-test} run. Latencies are wall-clock
  * nanoseconds per call, measured around the real {@code SearchService}. The
- * embedding sample is the part of that call spent obtaining the query vector;
- * the rest covers index retrieval, reranking, the answerability gates and the
- * query log.
+ * embedding sample is the part of that call spent obtaining the query vector
+ * (only pre-embedded for vector/hybrid/deep; keyword and auto do not pre-embed);
+ * the rest covers index retrieval, reranking, the answerability gates and
+ * result construction. Load-test calls suppress the query log and live
+ * metrics.
  */
 public record LoadTestReport(
         Instant generatedAt,
@@ -88,7 +90,7 @@ public record LoadTestReport(
         }
         return share > 0.5
                 ? "query embedding (ONNX inference)"
-                : "index + gates (Lucene, answerability, query log)";
+                : "index + gates (Lucene, answerability)";
     }
 
     public String summaryLine() {
@@ -137,12 +139,16 @@ public record LoadTestReport(
         out.append("## Interpretation\n\n");
         out.append("- Dominant stage: **").append(dominantStage()).append("**.\n");
         out.append("- `distinct queries` vs `searches`: repeated questions are served from the ")
-                .append("256-entry query-vector cache, so the embedding share shrinks with ")
-                .append("repetition. Use a query file with at least as many distinct questions ")
-                .append("as searches to measure cold inference.\n");
-        out.append("- Per call the query vector is requested first so the embedding share is ")
-                .append("measurable; `SearchService` then reuses the cached vector. With ")
-                .append("`kb.search.query-cache-size=0` the ONNX work would run twice per call.\n");
+                .append("256-entry query-vector cache and the result cache, so the embedding ")
+                .append("share shrinks with repetition. Use a query file with at least as many ")
+                .append("distinct questions as searches to measure cold inference.\n");
+        out.append("- For vector/hybrid/deep per call the query vector is requested first so ")
+                .append("the embedding share is measurable; `SearchService` then reuses the ")
+                .append("cached vector. Keyword never embeds; auto skips pre-embedding because ")
+                .append("it may resolve to keyword. With `kb.search.query-cache-size=0` the ")
+                .append("ONNX work would run twice per call in the pre-embedded modes.\n");
+        out.append("- Load-test calls use `recordQuery=false` and `recordMetrics=false`: they ")
+                .append("do not write `query_log` rows or live metrics.\n");
         if (!errorSamples.isEmpty()) {
             out.append("- Error samples:\n");
             errorSamples.forEach(line -> out.append("  - ").append(escape(line)).append('\n'));
