@@ -1,0 +1,1602 @@
+# Frozen independent product-scoped holdout, generated from the frozen corpus.
+# Seed 20261218; targets are section-disjoint from dev anchors; document-disjoint
+# where the product has document-free documents. Do not edit by hand.
+version: 1
+questions:
+- id: holdout-new-springboot-0277f540c9
+  question: How do I generate a CycloneDX SBOM in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/build.adoc
+  heading_contains: Generate a CycloneDX SBOM
+  must_contain_terms:
+  - groupId
+  - artifactId
+- id: holdout-new-springboot-04f47faa71
+  question: How do I customize the JDBC URL in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/docker-compose.adoc
+  heading_contains: Customizing the JDBC URL
+  must_contain_terms:
+  - POSTGRES_DB
+  - POSTGRES_USER
+- id: holdout-new-springboot-1b8472a20e
+  question: How do I write an XML REST Service in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/spring-mvc.adoc
+  heading_contains: Write an XML REST Service
+  must_contain_terms:
+  - JAXB
+  - groupId
+- id: holdout-new-springboot-28bf6f4314
+  question: What should I know about OAuth2 Resource Server in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/io/grpc.adoc
+  heading_contains: OAuth2 Resource Server
+  must_contain_terms:
+  - gRPC
+  - OAuth2
+- id: holdout-new-springboot-31f36efed6
+  question: How do I connect to a Neo4j Database in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/data/nosql.adoc
+  heading_contains: Connecting to a Neo4j Database
+  must_contain_terms:
+  - org.neo4j.driver.Config
+  - spring.neo4j
+- id: holdout-new-springboot-6ace2932df
+  question: How does Spring Boot document OAuth2 Client Registration for Common Providers?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/security/oauth2.adoc
+  heading_contains: OAuth2 Client Registration for Common Providers
+  must_contain_terms:
+  - OAuth2
+  - OpenID
+- id: holdout-new-springboot-88f584b56f
+  question: How do I expose Spring Data Repositories as a REST endpoint in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/data-access.adoc
+  heading_contains: Expose Spring Data Repositories as REST Endpoint
+  must_contain_terms:
+  - spring.data.rest
+  - RepositoryRestConfigurer
+- id: holdout-new-springboot-94abd59775
+  question: Wie verwende ich eine zusammengesetzte Konfiguration für Log4j 2 in Spring Boot?
+  category: de-paraphrase
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/logging.adoc
+  heading_contains: Use Composite Configuration to Configure Log4j 2
+  must_contain_terms:
+  - log4j.xml
+  - log4j2-override.xml
+- id: holdout-new-springboot-e933bbb28a
+  question: How do I use HTTP/2 with Reactor Netty in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/webserver.adoc
+  heading_contains: HTTP/2 With Reactor Netty
+  must_contain_terms:
+  - io.netty
+  - spring-boot-starter-webflux
+- id: holdout-new-springboot-0432a97968
+  question: How do I use DevTools with Testcontainers at development time in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/dev-services.adoc
+  heading_contains: Using DevTools with Testcontainers at Development Time
+  must_contain_terms:
+  - bootTestRun
+  - RestartScope
+- id: holdout-new-springboot-0513c8f318
+  question: What should I know about Linux and macOS support in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/native-image/developing-your-first-application.adoc
+  heading_contains: Linux and macOS
+  must_contain_terms:
+  - Liberica-NIK-25.0.0-1
+  - r25-nik
+- id: holdout-new-springboot-0979585540
+  question: How does Spring Boot document custom Serializers and Deserializers?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/json.adoc
+  heading_contains: Custom Serializers and Deserializers
+  must_contain_terms:
+  - KeyDeserializer
+  - ValueSerializer
+- id: holdout-new-springboot-0e294bb47f
+  question: How do I package my application for production in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/using/packaging-for-production.adoc
+  heading_contains: Packaging Your Application for Production
+  must_contain_terms:
+  - REST
+  - JMX
+- id: holdout-new-springboot-0e2f0e0fee
+  question: Where can I find metrics via the OpenTelemetry API and SDK in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/actuator/observability.adoc
+  heading_contains: Metrics via the OpenTelemetry API and SDK
+  must_contain_terms:
+  - OTLP
+  - MeterProvider
+- id: holdout-new-springboot-10522908fe
+  question: How do I use Jedis Instead of Lettuce in Spring Boot?
+  category: en-natural
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/nosql.adoc
+  heading_contains: Use Jedis Instead of Lettuce
+  must_contain_terms:
+  - groupId
+  - artifactId
+- id: holdout-new-springbatch-4bae229fb6
+  question: What should I know about recommendations for Indexing Metadata Tables in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/schema-appendix.adoc
+  heading_contains: Recommendations for Indexing Metadata Tables
+  must_contain_terms:
+  - JOBEXECUTION_ID
+  - JOBKEY
+- id: holdout-new-springbatch-554ddcc11e
+  question: How do I transform a File into a JobLaunchRequest in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/spring-batch-integration/launching-jobs-through-messages.adoc
+  heading_contains: Transforming a File into a JobLaunchRequest
+  must_contain_terms:
+  - java.io.File
+  - message.getPayload
+- id: holdout-new-springbatch-7f4a141482
+  question: Wie mache ich einen ItemWriter wiederaufsetzbar?
+  category: de-paraphrase
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/custom.adoc
+  heading_contains: Making the ItemWriter Restartable
+  must_contain_terms:
+  - ItemReader
+  - ItemStream
+- id: holdout-new-springbatch-cf1cdad733
+  question: What should I know about Java Flight Recorder (JFR) support in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/spring-batch-observability/jfr.adoc
+  heading_contains: Java Flight Recorder (JFR) support
+  must_contain_terms:
+  - JFR-compatible
+  - my-batch-job.jar
+- id: holdout-new-springbatch-078e2fa31b
+  question: What should I know about ItemReaders and ItemWriters in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readersAndWriters.adoc
+  heading_contains: ItemReaders and ItemWriters
+  must_contain_terms:
+  - ItemProcessor
+  - ItemReader
+- id: holdout-new-springbatch-22ca34a9aa
+  question: How do I merge lists in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/step/chunk-oriented-processing/inheriting-from-parent.adoc
+  heading_contains: Merging Lists
+  must_contain_terms:
+  - concreteStep3
+  - itemReader
+- id: holdout-new-springbatch-376e499b04
+  question: What should I know about custom metrics in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/spring-batch-observability/micrometer.adoc
+  heading_contains: Custom metrics
+  must_contain_terms:
+  - Observation.Scope
+  - observation.openScope
+- id: holdout-new-springbatch-d849e02c95
+  question: How do I use parallel processing in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/repeat.adoc
+  heading_contains: Parallel Processing
+  must_contain_terms:
+  - TaskExecutor
+  - RepeatCallback
+- id: holdout-new-springbatch-15b1a35a5e
+  question: How do I use MongoPagingItemReader in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/item-reader-writer-implementations.adoc
+  heading_contains: MongoPagingItemReader
+  must_contain_terms:
+  - MongoDB
+  - MongoPagingItemReaderBuilder
+- id: holdout-new-springbatch-eca2c544f6
+  question: What should I know about flat files in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/flat-files.adoc
+  heading_contains: Flat Files
+  must_contain_terms:
+  - XSD
+- id: holdout-new-postgresql-0217ed2e8c
+  question: What should I know about rules on INSERT, UPDATE, and DELETE in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/rules-update.html
+  heading_contains: 39.4. Rules on INSERT, UPDATE, and DELETE
+  must_contain_terms:
+  - INSTEAD
+  - OLD
+- id: holdout-new-postgresql-4715def70e
+  question: What should I know about the only BY VALUE passing mechanism supported in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/xml-limits-conformance.html
+  heading_contains: D.3.2.1. Only BY VALUE Passing Mechanism Is Supported
+  must_contain_terms:
+  - EMPTY
+  - XMLQUERY
+- id: holdout-new-postgresql-4849fbc6ce
+  question: What should I know about additional or missing embedded SQL statements in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ecpg-informix-compat.html
+  heading_contains: 34.15.2. Additional/Missing Embedded SQL Statements
+  must_contain_terms:
+  - ECPG
+  - ESQL
+- id: holdout-new-postgresql-69a67d4c05
+  question: What should I know about tips for Developing in PL/pgSQL in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/plpgsql-development-tips.html
+  heading_contains: 41.12. Tips for Developing in PL/pgSQL
+  must_contain_terms:
+  - REPLACE
+  - LANGUAGE
+- id: holdout-new-postgresql-6b29ca1cc9
+  question: Where can I find POSIX Regular Expression Details in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/functions-matching.html
+  heading_contains: 9.7.3.2. POSIX Regular Expression Details
+  must_contain_terms:
+  - non-POSIX
+  - AREs
+- id: holdout-new-postgresql-7858abefc3
+  question: How do I run ANALYZE Afterwards in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/populate.html
+  heading_contains: 14.4.8. Run ANALYZE Afterwards
+  must_contain_terms:
+  - VACUUM
+  - ANALYZE
+- id: holdout-new-postgresql-87d4dd3fe8
+  question: How do I upgrade data via pg_upgrade in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/upgrading.html
+  heading_contains: 18.6.2. Upgrading Data via pg_upgrade
+  must_contain_terms:
+  - pg_dumpall
+  - pg_upgrade
+- id: holdout-new-postgresql-928f71148c
+  question: Wie sichere ich TCP/IP-Verbindungen mit GSSAPI-Verschlüsselung in PostgreSQL?
+  category: de-paraphrase
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/gssapi-enc.html
+  heading_contains: 18.10. Secure TCP/IP Connections with GSSAPI Encryption
+  must_contain_terms:
+  - MIT
+  - GSSAPI
+- id: holdout-new-postgresql-c21b52b0f3
+  question: How does PostgreSQL document UPDATE/DELETE WHERE CURRENT OF?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/plpgsql-cursors.html
+  heading_contains: 41.7.3.3. UPDATE/DELETE WHERE CURRENT OF
+  must_contain_terms:
+  - DECLARE
+  - curs1
+- id: holdout-new-postgresql-c9fc5bbf55
+  question: What should I know about PL/Perl Event Triggers in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/plperl-event-triggers.html
+  heading_contains: 43.7. PL/Perl Event Triggers
+  must_contain_terms:
+  - NOTICE
+  - EXECUTE
+- id: holdout-new-postgresql-cdb83c1a6d
+  question: Where can I find SQLDA Descriptor Areas in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ecpg-descriptors.html
+  heading_contains: 34.7.2. SQLDA Descriptor Areas
+  must_contain_terms:
+  - EXEC
+  - FETCH
+- id: holdout-new-postgresql-d04f2063df
+  question: How do I secure TCP/IP Connections with SSL in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ssl-tcp.html
+  heading_contains: 18.9. Secure TCP/IP Connections with SSL
+  must_contain_terms:
+  - OpenSSL
+  - TLS
+- id: holdout-new-postgresql-de45774a15
+  question: What should I know about FDW Routines for TRUNCATE in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/fdw-callbacks.html
+  heading_contains: 58.2.5. FDW Routines for TRUNCATE
+  must_contain_terms:
+  - DROP_CASCADE
+  - DROP_RESTRICT
+- id: holdout-new-docker-042662b531
+  question: What should I know about BLKIO weight options with cgroups v1 in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/deprecated/
+  heading_contains: BLKIO weight options with cgroups v1
+  must_contain_terms:
+  - io.weight
+  - blkio-weight
+- id: holdout-new-docker-0b5a300f61
+  question: Wie verwende ich das Hilfsprogramm device_tool in Docker?
+  category: de-paraphrase
+  source: docker-docs
+  product: docker
+  external_id: /engine/storage/drivers/device-mapper-driver/
+  heading_contains: Use the device_tool utility
+  must_contain_terms:
+  - README.md
+  - loop-lvm
+- id: holdout-new-docker-1f952c7fff
+  question: How do I use GIT_AUTH_HEADER (custom authorization header) in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /build/building/secrets/
+  heading_contains: Using GIT_AUTH_HEADER (custom authorization header)
+  must_contain_terms:
+  - CI_JOB_TOKEN
+  - GIT_AUTH_HEADER
+- id: holdout-new-docker-317b62fb24
+  question: How do I run Docker on cgroup v2?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/containers/runmetrics/
+  heading_contains: Running Docker on cgroup v2
+  must_contain_terms:
+  - oom-kill-disable
+  - native.cgroupdriver
+- id: holdout-new-docker-454812799d
+  question: How do I use IPv6 in a user-defined bridge network in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/network/drivers/bridge/
+  heading_contains: Use IPv6 in a user-defined bridge network
+  must_contain_terms:
+  - IPv6
+  - ULA
+- id: holdout-new-docker-52b8823890
+  question: How do I set NVIDIA capabilities in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/containers/gpu/
+  heading_contains: Set NVIDIA capabilities
+  must_contain_terms:
+  - CUDA
+  - nvidia-smi
+- id: holdout-new-docker-59ca3fd615
+  question: How do I run checks with docker/build-push-action?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /build/ci/github-actions/checks/
+  heading_contains: Run checks with docker/build-push-action
+  must_contain_terms:
+  - secrets.DOCKERHUB_TOKEN
+  - secrets.DOCKERHUB_USERNAME
+- id: holdout-new-docker-59db87618e
+  question: How do I use a containerd shim without installing on PATH in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/daemon/alternative-runtimes/
+  heading_contains: Use a containerd shim without installing on PATH
+  must_contain_terms:
+  - containerd-shim-foobar-v1
+  - runtimeType
+- id: holdout-new-docker-692fc2a4eb
+  question: How do I use router-assigned IPv6 addresses in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/network/drivers/ipvlan/
+  heading_contains: Use router-assigned IPv6 addresses
+  must_contain_terms:
+  - net.ipv6.conf.IFNAME.disable_ipv6
+  - IPAM
+- id: holdout-new-docker-becbfa6ae0
+  question: How do I create an IPv6 network in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/daemon/ipv6/
+  heading_contains: Create an IPv6 network
+  must_contain_terms:
+  - IPv4
+  - enable_ipv6
+- id: holdout-new-kubernetes-67831e1708
+  question: What should I know about Linux Distribution cgroup v2 support in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/architecture/cgroups/
+  heading_contains: Linux Distribution cgroup v2 support
+  must_contain_terms:
+  - GRUB_CMDLINE_LINUX
+  - RHEL-like
+- id: holdout-new-kubernetes-67a75f6440
+  question: Where can I find NetworkPolicy and hostNetwork pods in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/services-networking/network-policies/
+  heading_contains: NetworkPolicy and hostNetwork pods
+  must_contain_terms:
+  - spec.podSelector
+  - ipBlock
+- id: holdout-new-kubernetes-72add2669e
+  question: How does Kubernetes document Enabling/Disabling API Priority and Fairness?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/cluster-administration/flow-control/
+  heading_contains: Enabling/Disabling API Priority and Fairness
+  must_contain_terms:
+  - flowcontrol.apiserver.k8s.io
+  - kube-apiserver
+- id: holdout-new-kubernetes-833dd065cb
+  question: How do I refer to imagePullSecrets on a Pod in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/containers/images/
+  heading_contains: Referring to imagePullSecrets on a Pod
+  must_contain_terms:
+  - pod.yaml
+  - apiVersion
+- id: holdout-new-kubernetes-9e67c56549
+  question: How do I protect system-critical daemons for I/O latency in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/cluster-administration/swap-memory-management/
+  heading_contains: Protect system-critical daemons for I/O latency
+  must_contain_terms:
+  - io.latency
+  - non-systemd
+- id: holdout-new-kubernetes-ef8a241c21
+  question: How do I create the corresponding RuntimeClass resources in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/containers/runtime-class/
+  heading_contains: 2. Create the corresponding RuntimeClass resources
+  must_contain_terms:
+  - node.k8s.io
+  - apiVersion
+- id: holdout-new-kubernetes-00264a21cc
+  question: Wie verwende ich ein ReplicaSet als Ziel für den Horizontal Pod Autoscaler?
+  category: de-paraphrase
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/controllers/replicaset/
+  heading_contains: ReplicaSet as a Horizontal Pod Autoscaler Target
+  must_contain_terms:
+  - k8s.io
+  - apiVersion
+- id: holdout-new-kubernetes-03ef35b3be
+  question: How do I get a gRPC endpoint in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/
+  heading_contains: Get gRPC endpoint
+  must_contain_terms:
+  - PodName
+  - pod_name
+- id: holdout-new-kubernetes-049aeb9aa8
+  question: How do I use a cross-namespace volume data source in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/storage/volume-populators-and-data-sources/
+  heading_contains: Using a cross-namespace volume data source
+  must_contain_terms:
+  - allow-ns1-pvc
+  - snapshot.storage.k8s.io
+- id: holdout-new-kubernetes-05add7c7bd
+  question: What should I know about Schedulable resources and eviction policies in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/scheduling-eviction/node-pressure-eviction/
+  heading_contains: Schedulable resources and eviction policies
+  must_contain_terms:
+  - kubelet.config.k8s.io
+  - apiVersion
+- id: holdout-new-maven-023709b90d
+  question: How do I create a new project and pom.xml for the archetype artifact in Maven?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-creating-archetypes.html
+  heading_contains: 1. Create a new project and pom.xml for the archetype artifact
+  must_contain_terms:
+  - my.groupId
+  - maven-4.0.0.xsd
+- id: holdout-new-maven-11165521ad
+  question: How do I deploy to GitHub Pages or Apache svnpubsub/gitpubsub in Maven?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-site.html
+  heading_contains: GitHub Pages, Apache svnpubsub/gitpubsub Deployment
+  must_contain_terms:
+  - project.scm.developerConnection
+  - groupId
+- id: holdout-new-maven-c3b3bf6db2
+  question: How does Maven document unstable versions (SNAPSHOT)?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-naming-conventions.html
+  heading_contains: Unstable versions (SNAPSHOT)
+  must_contain_terms:
+  - SNAPSHOTs
+  - snapshotRepository
+- id: holdout-new-maven-d6e4b4974d
+  question: Wie setze ich die Umgebungsvariable MAVEN_REPO_CENTRAL?
+  category: de-paraphrase
+  source: maven
+  product: maven
+  external_id: /configure.html
+  heading_contains: MAVEN_REPO_CENTRAL environment variable
+  must_contain_terms:
+  - maven2
+  - maven.repo.central
+- id: holdout-new-maven-0135f99f39
+  question: How do I shorten the command line in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/plugin/guide-java-plugin-development.html
+  heading_contains: Shortening the Command Line
+  must_contain_terms:
+  - user.home
+  - pluginGroup
+- id: holdout-new-maven-04c5d0fe4f
+  question: How do I generate sources in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-generating-sources.html
+  heading_contains: Guide to generating sources
+  must_contain_terms:
+  - ANTLR4
+  - groupId
+- id: holdout-new-maven-06d7149c5c
+  question: What should I know about new way to declare source directories in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-migration-to-mvn4.html
+  heading_contains: New way to declare source directories
+  must_contain_terms:
+  - my-custom-dir
+  - sourceDirectory
+- id: holdout-new-maven-0f8ec51e55
+  question: How do I test an archetype that needs a parent project in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-testing-archetypes.html
+  heading_contains: Test an archetype that needs a parent project
+  must_contain_terms:
+  - groupId
+  - artifactId
+- id: holdout-new-gradle-396ecc4fef
+  question: What should I know about environment variables (JAVA_HOME) in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/userguide_single.html
+  heading_contains: 4. Environment variables (JAVA_HOME)
+  must_contain_terms:
+  - JAVA_HOME
+  - java17
+- id: holdout-new-gradle-75037ec742
+  question: How do I extend the org.gradle.api.Plugin interface?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/binary_plugin_advanced.html
+  heading_contains: 1. Extend the org.gradle.api.Plugin interface
+  must_contain_terms:
+  - build.gradle
+  - SamplePlugin
+- id: holdout-new-gradle-c02e4c4311
+  question: How do I update settings.gradle(.kts)?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/how_to_convert_single_build_to_multi_build.html
+  heading_contains: 'Step 3: Update settings.gradle(.kts)'
+  must_contain_terms:
+  - rootProject.name
+  - settings.gradle.kts
+- id: holdout-new-gradle-d33f7730df
+  question: How do I add a license.txt file in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/part7_writing_plugins.html
+  heading_contains: Step 2. Add a license.txt file
+  must_contain_terms:
+  - LICENSE-2.0
+  - KIND
+- id: holdout-new-gradle-0515ce034c
+  question: How do I apply the plugin to my project in Gradle?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/writing_plugins.html
+  heading_contains: 3. apply the plugin to your project
+  must_contain_terms:
+  - build.gradle
+  - SamplePlugin
+- id: holdout-new-gradle-107a15c94e
+  question: What should I know about fewer dependencies being available in IDEA in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/upgrading_version_6.html
+  heading_contains: Fewer dependencies available in IDEA
+  must_contain_terms:
+  - compileClasspath
+  - IDEA
+- id: holdout-new-gradle-132016ab34
+  question: What should I know about deprecated javaHome property of ForkOptions in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/upgrading_version_8.html
+  heading_contains: Deprecated javaHome property of ForkOptions
+  must_contain_terms:
+  - JVM
+  - javaHome
+- id: holdout-new-gradle-1bd339b391
+  question: Wie verwende ich eine TaskProvider-Variable in Gradle?
+  category: de-paraphrase
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/task_configuration_avoidance.html
+  heading_contains: 1. Use a TaskProvider variable
+  must_contain_terms:
+  - someTask
+  - dependsOn
+- id: holdout-new-junit-f122577ffb
+  question: How do I redirect standard Output/Error to Files in JUnit?
+  category: identifier
+  source: junit
+  product: junit
+  external_id: /6.1.3/running-tests/console-launcher.html
+  heading_contains: Redirecting Standard Output/Error to Files
+  must_contain_terms:
+  - stderr.txt
+  - stdout.txt
+- id: holdout-new-junit-2ce0afbef1
+  question: Where can I find Test Instance Pre-construct Callback in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/test-instance-pre-construct-callback.html
+  heading_contains: Test Instance Pre-construct Callback
+  must_contain_terms:
+  - TEST_METHOD
+  - ExtensionContext
+- id: holdout-new-junit-2db129e5f7
+  question: How does JUnit document bill of Materials (BOM)?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/appendix.html
+  heading_contains: Bill of Materials (BOM)
+  must_contain_terms:
+  - junit-bom
+  - org.junit
+- id: holdout-new-junit-43ab2610de
+  question: How do I verify Test Discovery in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/advanced-topics/testkit.html
+  heading_contains: Verifying Test Discovery
+  must_contain_terms:
+  - EngineTestKit.engine
+  - ExampleTestCase.class
+- id: holdout-new-junit-4fad0915d8
+  question: Wie aktiviere ich die automatische Erkennung von Erweiterungen in JUnit?
+  category: de-paraphrase
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/registering-extensions.html
+  heading_contains: Enabling Automatic Extension Detection
+  must_contain_terms:
+  - TestInfo
+  - TestReporter
+- id: holdout-new-junit-538909736d
+  question: How do I filter by Test Class Names in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/running-tests/build-support.html
+  heading_contains: Filtering by Test Class Names
+  must_contain_terms:
+  - TestCase.java
+  - pom.xml
+- id: holdout-new-junit-7d9324e0e2
+  question: What should I know about field and Method Search Semantics in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/supported-utilities-in-extensions.html
+  heading_contains: Field and Method Search Semantics
+  must_contain_terms:
+  - ReflectionSupport.findMethods
+  - AnnotationSupport
+- id: holdout-new-junit-8e962fdf76
+  question: Where can I find legacy XML format in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/advanced-topics/junit-platform-reporting.html
+  heading_contains: Legacy XML format
+  must_contain_terms:
+  - TestPlan
+  - LegacyXmlReportGeneratingListener
+- id: holdout-new-typescript-31a4504302
+  question: What should I know about interfaces vs. type aliases in TypeScript?
+  category: identifier
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Advanced Types.md
+  heading_contains: Interfaces vs. Type Aliases
+  must_contain_terms:
+  - window.ts.transpileModule
+  - getBear
+- id: holdout-new-typescript-490b4b9481
+  question: Wie richte ich TypeScript auf ES5 aus?
+  category: de-paraphrase
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Iterators and Generators.md
+  heading_contains: Targeting ES5
+  must_contain_terms:
+  - ES5-compliant
+  - console.log
+- id: holdout-new-typescript-847b24a5cf
+  question: How does TypeScript document using and await using in older runtimes?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Variable Declarations.md
+  heading_contains: using and await using in older runtimes
+  must_contain_terms:
+  - Symbol.asyncDispose
+  - NodeJS
+- id: holdout-new-typescript-e5e27bb14a
+  question: What should I know about Validators in a single file in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Namespaces.md
+  heading_contains: Validators in a single file
+  must_contain_terms:
+  - A-Za-z
+  - numberRegexp.test
+- id: holdout-new-typescript-1557973815
+  question: Where can I find indexed Access Types in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Type Manipulation/Indexed Access Types.md
+  heading_contains: Indexed Access Types
+  must_contain_terms:
+  - MyArray
+  - AliveOrName
+- id: holdout-new-typescript-199da3427e
+  question: How do I use unique symbol in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Symbols.md
+  heading_contains: unique symbol
+  must_contain_terms:
+  - sym1
+  - sym2
+- id: holdout-new-typescript-6b2c976e29
+  question: What should I know about function Parameter Bivariance in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Type Compatibility.md
+  heading_contains: Function Parameter Bivariance
+  must_contain_terms:
+  - EventType.Mouse
+  - keyCode
+- id: holdout-new-typescript-8263b64a8f
+  question: How do I preprocess input files in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Triple-Slash Directives.md
+  heading_contains: Preprocessing input files
+  must_contain_terms:
+  - tsconfig.json
+- id: holdout-new-homeassistant-058cacb995
+  question: What should I know about Simon 54 GO CONTROL B (DENB1W.01) in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/blebox.markdown
+  heading_contains: Simon 54 GO CONTROL B (DENB1W.01)
+  must_contain_terms:
+  - inBox
+  - sRemote
+- id: holdout-new-homeassistant-0716487d0b
+  question: How does Home Assistant handle a PM2.5 level changed event?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_triggers/air_quality.pm25_changed.markdown
+  heading_contains: PM2.5 level changed
+  must_contain_terms:
+  - PM2.5
+  - unit_phrase_ui
+- id: holdout-new-homeassistant-076a256b1a
+  question: How do I use mobile and fixed iBeacons together in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/owntracks.markdown
+  heading_contains: Using mobile and fixed iBeacons together
+  must_contain_terms:
+  - device_tracker.beacon_car
+  - iBeacon
+- id: holdout-new-homeassistant-08dab1ce40
+  question: What should I know about homematic.keypress events for Homematic IP devices in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/homematic.markdown
+  heading_contains: homematic.keypress events for Homematic IP devices
+  must_contain_terms:
+  - KRC4
+  - WRC2
+- id: holdout-new-homeassistant-0f5639d145
+  question: How do I join the radio source on a Beolink Converter NL/ML in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/bang_olufsen.beolink_join.markdown
+  heading_contains: Join the radio source on a Beolink Converter NL/ML
+  must_contain_terms:
+  - entity_id
+  - source_id
+- id: holdout-new-homeassistant-1192c3606e
+  question: How do I migrate your YAML automations to automations.yaml in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/yaml.markdown
+  heading_contains: Migrating your YAML automations to automations.yaml
+  must_contain_terms:
+  - sun.sun
+  - entity_id
+- id: holdout-new-homeassistant-1282080eed
+  question: Wie entferne ich die Wi-Fi-Zugangsdaten vom ATOM Echo in Home Assistant?
+  category: de-paraphrase
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/voice_control/thirteen-usd-voice-remote.markdown
+  heading_contains: Removing the Wi-Fi credentials from the ATOM Echo
+  must_contain_terms:
+  - Wi-Fi
+  - USB
+- id: holdout-new-homeassistant-1336c07774
+  question: How does Home Assistant handle a PM10 level crossed threshold event?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_triggers/air_quality.pm10_crossed_threshold.markdown
+  heading_contains: PM10 level crossed threshold
+  must_contain_terms:
+  - PM10
+  - unit_phrase_ui
+- id: holdout-new-homeassistant-141d69004e
+  question: How do I turn Kodi on/off (media player action) in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/kodi.markdown
+  heading_contains: Turning Kodi on/off (media player action)
+  must_contain_terms:
+  - turn_on
+  - turn_off
+- id: holdout-new-homeassistant-1d56293b5b
+  question: What should I know about public access and CORS in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/spaceapi.markdown
+  heading_contains: Public access and CORS
+  must_contain_terms:
+  - SpaceAPI
+  - CORS
+- id: holdout-new-homeassistant-21b63e3a4a
+  question: How do I use a REST command as an action in an automation in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/rest_command.markdown
+  heading_contains: Using a REST command as an action in an automation
+  must_contain_terms:
+  - entity_id
+  - zone.work
+- id: holdout-new-homeassistant-291d4fde3f
+  question: How do I add your ISEO lock to Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/iseo_argo_ble.markdown
+  heading_contains: Adding your ISEO lock to Home Assistant
+  must_contain_terms:
+  - LED
+  - ISEO
+- id: holdout-new-homeassistant-2a8fbdbea4
+  question: How do I publish sensor data via MQTT in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_template_functions/to_json.markdown
+  heading_contains: Publish sensor data via MQTT
+  must_contain_terms:
+  - to_json
+  - living_room
+- id: holdout-new-cleancode-5d56764ecc
+  question: How do I extract Try/Catch Blocks in Clean Code?
+  category: identifier
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Extract Try/Catch Blocks
+  must_contain_terms:
+  - e.getMessage
+  - page.name.makeKey
+- id: holdout-new-cleancode-263d132db7
+  question: How does Clean Code calculate throughput on a single thread?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Single-Thread Calculation of Throughput
+  must_contain_terms:
+  - A-1
+  - CPU
+- id: holdout-new-cleancode-496b653eca
+  question: How do I use solution Domain Names in Clean Code?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Use Solution Domain Names
+  must_contain_terms:
+  - VISITOR
+  - JobQueue
+- id: holdout-new-cleancode-66f0e125fb
+  question: What should I know about closing Brace Comments in Clean Code?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Closing Brace Comments
+  must_contain_terms:
+  - in.readLine
+  - e.getMessage
+- id: holdout-new-cleancode-87af06ea54
+  question: How do I get clean via emergent design in Clean Code?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Getting Clean via Emergent Design
+  must_contain_terms:
+  - DIP
+  - SRP
+- id: holdout-new-db2luw-00a06cff4c
+  question: What should I know about db2daslevel - Show DAS level?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_commands_115.pdf
+  heading_contains: db2daslevel - Show DAS level
+  must_contain_terms:
+  - SSEPGG_9.7.0
+  - com.ibm.db2.luw.wn.doc
+- id: holdout-new-db2luw-00fffd38b0
+  question: Where can I find db2SyncSatelliteStop - Pause satellite synchronization?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_api_guide_115.pdf
+  heading_contains: db2SyncSatelliteStop - Pause satellite synchronization
+  must_contain_terms:
+  - db2ApiDf.h
+  - SQL_API_FN
+- id: holdout-new-db2luw-011a308257
+  question: How does Db2 for Linux, UNIX and Windows document keystore_location - Keystore location?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_config_param_115.pdf
+  heading_contains: keystore_location - Keystore location
+  must_contain_terms:
+  - PKCS11
+  - PKCS12
+- id: holdout-new-db2luw-06a30f6949
+  question: What should I know about PACKAGE_SCHEMA global variable in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: PACKAGE_SCHEMA global variable
+  must_contain_terms:
+  - X.A
+  - Y.B
+- id: holdout-new-db2luw-0a450c1770
+  question: Where can I find MON_GET_GROUP_BUFFERPOOL - Get group buffer pool metrics in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: MON_GET_GROUP_BUFFERPOOL - Get group buffer pool metrics
+  must_contain_terms:
+  - SYSPROC
+  - MON_GET_GROUP_BUFFERPOOL
+- id: holdout-new-db2luw-0fd6e8101d
+  question: How does Db2 for Linux, UNIX and Windows document dropping packages (PL/SQL)?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Dropping packages (PL/SQL)
+  must_contain_terms:
+  - EMP_ADMIN
+  - BODY
+- id: holdout-new-db2luw-15347b9364
+  question: 'What should I know about authorization ID privileges: SETSESSIONUSER in Db2 for Linux, UNIX and Windows?'
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sec_guide_115.pdf
+  heading_contains: 'Authorization ID privileges: SETSESSIONUSER'
+  must_contain_terms:
+  - DBADM
+  - PUBLIC
+- id: holdout-new-db2luw-3001311fb2
+  question: How do I use the Db2 trace facility for text search operations?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Using the Db2 trace facility for text search operations
+  must_contain_terms:
+  - db2trc
+  - db2diag
+- id: holdout-new-db2luw-8878da13fa
+  question: How do I remove an automated HADR cluster with Pacemaker in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Remove an automated HADR cluster with Pacemaker
+  must_contain_terms:
+  - db2cm
+  - ignited1
+- id: holdout-new-db2luw-040659c4b0
+  question: What should I know about UNCATALOG LDAP NODE in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_commands_115.pdf
+  heading_contains: UNCATALOG LDAP NODE
+  must_contain_terms:
+  - LDAP
+  - UNCATALOG
+- id: holdout-new-db2luw-0bf4b6d048
+  question: Where can I find MON_GET_APPLICATION_ID - Get connection application ID in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: MON_GET_APPLICATION_ID - Get connection application ID
+  must_contain_terms:
+  - DBADM
+  - PUBLIC
+- id: holdout-new-db2luw-0d0c4c4ed6
+  question: How does Db2 for Linux, UNIX and Windows document UNCATALOG ODBC DATA SOURCE?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_commands_115.pdf
+  heading_contains: UNCATALOG ODBC DATA SOURCE
+  must_contain_terms:
+  - SYSTEM
+  - ODBC
+- id: holdout-new-db2luw-0ea83a9bdd
+  question: What should I know about varchar2_compat - Varchar2 compatibility database in Db2 for Linux, UNIX and Windows?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_config_param_115.pdf
+  heading_contains: varchar2_compat - Varchar2 compatibility database
+  must_contain_terms:
+  - DB2_COMPATIBILITY_VECTOR
+  - NVARCHAR2
+- id: holdout-new-zos-00e5caf3a2
+  question: How do I delete the data set and its IDCAMS DEFINE in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 9.62 Delete the data set and IDCAMS DEFINE
+  must_contain_terms:
+  - VOL01
+  - ZFS.LDS
+- id: holdout-new-zos-0b6dc8435c
+  question: Where can I find SMP/E Internet Service Retrieval in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: 2.4.2 SMP/E Internet Service Retrieval
+  must_contain_terms:
+  - RECEIVE
+  - HOLDDATA
+- id: holdout-new-zos-1356df69e5
+  question: How do I interface with CICS, IMS, batch, or TSO/E in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 15.9 Interfacing with CICS, IMS, batch, or TSO/E
+  must_contain_terms:
+  - MQ-IMS
+  - MQ-CICS
+- id: holdout-new-zos-5c1b5245b1
+  question: 'What should I know about unicode instruction services: CSRUNIC in z/OS?'
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: ieaa600_v3r2.pdf
+  heading_contains: 'Chapter 28. Unicode instruction services: CSRUNIC'
+  must_contain_terms:
+  - ABE-HSP
+  - ALE-DYN
+- id: holdout-new-zos-5df2c94403
+  question: How do I map object module XSD items to GOFF format in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_program_management_advanced.pdf
+  heading_contains: Mapping object module XSD items to GOFF format
+  must_contain_terms:
+  - ESD
+  - GOFF
+- id: holdout-new-zos-0172be02f0
+  question: How do I set up z/OS UNIX (1)?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 6.88 Setting up z/OS UNIX (1)
+  must_contain_terms:
+  - OMVS
+  - RMFGAT
+- id: holdout-new-zos-0c4332ce23
+  question: How do I stop BPXAS address spaces in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 14.11 Stopping BPXAS address spaces
+  must_contain_terms:
+  - JES2
+  - HASP395
+- id: holdout-new-zos-170b9ed1f6
+  question: Where can I find z/OS IP search order for FTP?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 11.17 z/OS IP search order for FTP
+  must_contain_terms:
+  - SYS1.TCPPARMS
+  - FTP.DATA
+- id: holdout-new-db2zos-ca400a717b
+  question: What should I know about service task plan names in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Appendix G. Service task plan names in Db2 for z/OS
+  must_contain_terms:
+  - DRDA
+  - RRSAF
+- id: holdout-new-db2zos-45abbd8c4d
+  question: Where can I find z/OS diagnostic services in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Appendix C. z/OS diagnostic services
+  must_contain_terms:
+  - SYS1.LOGREC
+  - SDWA
+- id: holdout-new-db2zos-d2feb09a62
+  question: What should I know about Db2 Utilities Suite for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Db2 Utilities Suite for z/OS
+  must_contain_terms:
+  - SORT
+  - MERGE
+- id: holdout-new-db2zos-c6c7fad932
+  question: Where can I find Db2 abend completion codes (X'04E' and X'04F)?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Appendix E. Db2 abend completion codes (X'04E' and X'04F)
+  must_contain_terms:
+  - MVS
+- id: holdout-new-cics-0e07c487e5
+  question: What should I know about CECI for interactive testing in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 9.11 CECI for interactive testing
+  must_contain_terms:
+  - SCREEN1
+  - CEDA
+- id: holdout-new-cics-9776024ac3
+  question: Where can I find front End Programming Interface (FEPI) in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 4.6.1 Front End Programming Interface (FEPI)
+  must_contain_terms:
+  - SC34-7169
+  - VTAM
+- id: holdout-new-cics-02f83cc9e7
+  question: How do I update records from BDAM data sets in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Updating records from BDAM data sets
+  must_contain_terms:
+  - UNLOCK
+  - REWRITE
+- id: holdout-new-cics-0669a15e6c
+  question: How do I change the CMDSEC and RESSEC values in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: Changing the CMDSEC and RESSEC values
+  must_contain_terms:
+  - SPI
+  - 'YES'
+- id: holdout-new-cics-09c7c7ea8c
+  question: How do I enable logging for QUERY SECURITY in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: Logging for QUERY SECURITY
+  must_contain_terms:
+  - ICH408I
+  - DFHXS1111
+- id: holdout-new-cics-0d5441fce2
+  question: Where can I find APPC connections to non-CICS TS for z/OS systems?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: APPC connections to non-CICS TS for z/OS systems
+  must_contain_terms:
+  - non-CICS
+  - APPC
+- id: holdout-new-cics-1873f4e255
+  question: What should I know about CICS-supplied groups not in DFHLIST?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: CICS-supplied groups not in DFHLIST
+  must_contain_terms:
+  - DFHRP0
+  - DFHMISC3
+- id: holdout-new-cics-1905895150
+  question: Where can I find CICS subpools in the ERDSA?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: CICS subpools in the ERDSA
+  must_contain_terms:
+  - LDENRSRO
+  - LDENUCRO
+- id: holdout-new-cics-1e73bf69b8
+  question: How does CICS document coupling facility LP and the ICMF?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 3.3.3 Coupling facility LP and the ICMF
+  must_contain_terms:
+  - VSAM
+  - MVS
+- id: holdout-new-cics-4daf68a409
+  question: Where can I find CICS implementation of the z/OS logger?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 2.5.6 CICS implementation of the z/OS logger
+  must_contain_terms:
+  - SYS1.MIGLIB
+  - SCSCPAA9.DFHLOG
+- id: holdout-new-cics-58da2026be
+  question: 'Where can I find CEMT: The master terminal transaction in CICS?'
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: '9.12.2 CEMT: The master terminal transaction'
+  must_contain_terms:
+  - SCREEN1
+  - HIWO
+- id: holdout-new-cobol-02bf211bee
+  question: What should I know about internal floating-point (COMP-1 and COMP-2) items in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Internal floating-point (COMP-1 and COMP-2) items
+  must_contain_terms:
+  - COMP-1
+  - COMP-2
+- id: holdout-new-cobol-048d13f484
+  question: Where can I find COBOL function prototype definition structure?
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: Chapter 14. COBOL function prototype definition structure
+  must_contain_terms:
+  - literal-1
+  - function-prototype-name-1
+- id: holdout-new-cobol-079bb84c30
+  question: How do I build IGZUOPT and IGZQUOPT runtime option control block in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Building IGZUOPT and IGZQUOPT runtime option control block
+  must_contain_terms:
+  - AMODE
+  - IGZXOPT
+- id: holdout-new-cobol-0cb9910291
+  question: How do I merge special registers in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: MERGE special registers
+  must_contain_terms:
+  - SORT
+  - MERGE
+- id: holdout-new-cobol-0db4138f47
+  question: How do I use WRITE for indexed files in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: WRITE for indexed files
+  must_contain_terms:
+  - ACCESS
+  - RANDOM
+- id: holdout-new-cobol-0f46cf9580
+  question: How do I create object code (SYSLIN or SYSPUNCH) in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Creating object code (SYSLIN or SYSPUNCH)
+  must_contain_terms:
+  - DECK
+  - DISP
+- id: holdout-new-cobol-15201d69ca
+  question: How do I compare UTF-8 and other character-string operands in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Comparing UTF-8 and other character-string operands
+  must_contain_terms:
+  - UTF-8
+  - DISPLAY
+- id: holdout-new-cobol-172ccbbc25
+  question: Where can I find allocation of record areas for VSAM files in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Allocation of record areas for VSAM files
+  must_contain_terms:
+  - CALL
+  - HEAP
+- id: holdout-new-cobol-1a26f8a4f5
+  question: How does COBOL document SQL host variable containing FILLER data items?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: SQL host variable containing FILLER data items
+  must_contain_terms:
+  - IGYPS0294-S
+  - CCSID
+- id: holdout-new-cobol-1c18040fd8
+  question: What should I know about statements to load records into a VSAM file in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Statements to load records into a VSAM file
+  must_contain_terms:
+  - ESDS
+  - KSDS
+- id: holdout-new-hlasm-00ed5c93eb
+  question: What should I know about subscripted SETB symbols in HLASM?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmr1024_pdf.pdf
+  heading_contains: Subscripted SETB symbols
+  must_contain_terms:
+  - GBLB
+  - LCLB
+- id: holdout-new-hlasm-03436ce425
+  question: How do I read edited macros (z/VSE only) in HLASM?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmg1025_pdf.pdf
+  heading_contains: Reading edited macros (z/VSE only)
+  must_contain_terms:
+  - ESERV
+  - LIBRARY
+- id: holdout-new-hlasm-08ba968499
+  question: How does HLASM document ASMXREF User Abends?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmtug25_pdf.pdf
+  heading_contains: ASMXREF User Abends
+  must_contain_terms:
+  - ASMZ028T
+  - ASMZ030T
+- id: holdout-new-hlasm-2ece5eadc8
+  question: How do I specify the source file SYSIPT in HLASM?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmp1024_pdf.pdf
+  heading_contains: 'Specifying the source file: SYSIPT'
+  must_contain_terms:
+  - DISK
+  - DLBL
+- id: holdout-new-hlasm-0c45cec408
+  question: Where can I find ASMXREF Language File in HLASM?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmtug25_pdf.pdf
+  heading_contains: ASMXREF Language File
+  must_contain_terms:
+  - list.ASMXREF
+  - language.ASMXREF
+- id: holdout-new-hlasm-3611f34518
+  question: How do I specify the listing file SYSLST in HLASM?
+  category: identifier
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmp1024_pdf.pdf
+  heading_contains: 'Specifying the listing file: SYSLST'
+  must_contain_terms:
+  - PRT1
+  - PARM

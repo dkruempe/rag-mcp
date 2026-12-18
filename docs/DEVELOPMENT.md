@@ -383,12 +383,26 @@ questions with a null gold product are excluded and reported separately as
 
 Eval fixtures exist twice (`src/main/resources/eval` and `src/test/resources/eval`);
 `scripts/check-eval-fixtures.sh` compares all `*.yaml` recursively by relative path,
-including `eval/holdout/questions-holdout.yaml`. `scripts/check-holdout.sh` verifies the
-frozen holdout SHA manifest and runs in the docs CI job. The 240-question holdout is an
-**internal validation subset**, not an independent holdout: all 240 IDs also occur in
-top-level development sets (265 overlapping entries across 20 files).
-`scripts/check-eval-overlap.sh` is a read-only report of that overlap (exit 0) and runs
-non-blocking in CI; a genuinely disjoint holdout is backlog.
+including both `eval/holdout/questions-holdout.yaml` and
+`eval/holdout/questions-holdout-new.yaml`. `scripts/check-holdout.sh` verifies the
+frozen holdout SHA manifest (both YAML entries) and runs in the docs CI job.
+`scripts/holdout-independence-check.py` also runs in that job and validates the
+independent holdout schema, product quotas, uniqueness, mirror bytes and zero
+ID/text overlap with development sets and the historical holdout. `HoldoutFreezeTest`
+enforces the same data contract in every Maven build without a corpus (5 tests:
+both manifests, byte-identical mirror, schema/quotas/categories, zero dev ID/text
+overlap, historical shape).
+
+`questions-holdout-new.yaml` is the frozen 160-question **independent holdout**
+(SHA-256 `292701a76b4a3da4d2c9f509ec1447441f9b5f276303f835d6fb3878a6033203`, 17
+product quotas, 10 German paraphrases, zero ID/text overlap). Measured once on the
+isolated frozen corpus in WP0: Recall@10 0.875, MRR@10 0.765; strict answerability
+FPR 1.65 % (5/303), TPR@hit10 90.0 % (126/140), gate GRÜN; see
+[`audit/implementation-next/wp0-metric-sheet.md`](../audit/implementation-next/wp0-metric-sheet.md).
+`questions-holdout.yaml` is the historical 240-question **internal validation subset**,
+not independent: all 240 IDs also occur in top-level development sets (265 overlapping
+entries across 20 files). `scripts/check-eval-overlap.sh` is a read-only report of that
+overlap (exit 0) and runs non-blocking in CI.
 
 A run with `--kb.eval.negatives=...` writes, next to `answerability-audit.md`, a
 machine-readable `answerability.json` (FPR/TPR of the configured rule plus the

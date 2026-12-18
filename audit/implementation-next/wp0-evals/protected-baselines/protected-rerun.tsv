@@ -1,0 +1,18 @@
+set	run_dir	fresh_recallAtK	fresh_mrrAtK	stored_final_recallAtK	stored_final_mrrAtK	delta_recall	delta_mrr	note
+chunking-unscoped	/tmp/opencode/wp0-protected/chunking-unscoped	0.896552	0.780172	0.896552	0.780172	+0.000000	+0.000000	exact match
+clean-code-unscoped	/tmp/opencode/wp0-protected/clean-code-unscoped	0.650000	0.606250	0.650000	0.607143	+0.000000	+0.000893	stale schema-11 stored report; current runtime differs
+cross-product-unscoped	/tmp/opencode/wp0-protected/cross-product-unscoped	1.000000	0.442708	1.000000	0.442708	+0.000000	+0.000000	exact match
+de-freeform-unscoped	/tmp/opencode/wp0-protected/de-freeform-unscoped	0.800000	0.575556	0.800000	0.575556	+0.000000	+0.000000	exact match
+docker-unscoped	/tmp/opencode/wp0-protected/docker-unscoped	0.950000	0.789722	0.950000	0.789722	+0.000000	+0.000000	exact match
+gradle-unscoped	/tmp/opencode/wp0-protected/gradle-unscoped	0.950000	0.575417	0.950000	0.575417	+0.000000	+0.000000	exact match
+holdout-unscoped	/tmp/opencode/wp0-protected/holdout-unscoped	0.850000	0.694461	0.850000	0.694461	+0.000000	+0.000000	exact match
+ibm-scoped	/tmp/opencode/wp0-protected/ibm-scoped	0.981481	0.863139	0.981481	0.863139	+0.000000	+0.000000	exact match
+ibm-unscoped	/tmp/opencode/wp0-protected/ibm-unscoped	0.901235	0.782790	0.901235	0.782790	+0.000000	+0.000000	exact match
+junit-unscoped	/tmp/opencode/wp0-protected/junit-unscoped	0.700000	0.474167	0.700000	0.511786	+0.000000	+0.037619	stale schema-11 stored report; current runtime differs
+kubernetes-unscoped	/tmp/opencode/wp0-protected/kubernetes-unscoped	1.000000	0.771667	1.000000	0.771667	+0.000000	+0.000000	exact match
+maven-unscoped	/tmp/opencode/wp0-protected/maven-unscoped	0.800000	0.675000	0.800000	0.675000	+0.000000	+0.000000	exact match
+postgresql-unscoped	/tmp/opencode/wp0-protected/postgresql-unscoped	0.900000	0.604444	0.900000	0.604444	+0.000000	+0.000000	exact match
+spring-batch-unscoped	/tmp/opencode/wp0-protected/spring-batch-unscoped	1.000000	0.965217	1.000000	0.965217	+0.000000	+0.000000	exact match
+spring-boot-unscoped-fixed	/tmp/opencode/wp0-protected/spring-boot-unscoped-fixed	0.878788	0.679293	0.878788	0.679293	+0.000000	+0.000000	exact match
+typescript-unscoped	/tmp/opencode/wp0-protected/typescript-unscoped	0.900000	0.776667	0.900000	0.791667	+0.000000	+0.015000	stale schema-11 stored report; current runtime differs
+unscoped-set	/tmp/opencode/wp0-protected/unscoped-set	0.950000	0.887500	0.950000	0.887500	+0.000000	+0.000000	exact match

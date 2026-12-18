@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Evaluation integrity — WP0 (2026-12-18)
+
+- Replaced the invalid synthetic `questions-holdout-new.yaml` with a frozen
+  160-question independent holdout generated from the frozen corpus (SHA-256
+  `292701a76b4a3da4d2c9f509ec1447441f9b5f276303f835d6fb3878a6033203`): 17 product
+  quotas, 110 identifier / 40 English natural / 10 German paraphrase questions,
+  section/heading-disjoint targets, zero ID/text overlap with 846 development IDs
+  and the historical 240-question holdout. Kept `questions-holdout.yaml` unchanged
+  as the overlapping historical validation subset.
+- Extended `holdout.sha256` and the test-resource mirror to both YAMLs; added
+  `scripts/holdout-independence-check.py` and a CI docs-job step; extended
+  `HoldoutFreezeTest` to guard both manifests, mirror bytes, schema/quotas/
+  categories and zero dev ID/text overlap.
+- Measured the independent holdout on the isolated frozen corpus (`kb-wp0-home`,
+  content SHA `a20a203e…ff464a`, schema 12): Recall@10 **0.875**, MRR@10 **0.765**,
+  p50/p95 83/291 ms; strict answerability gate **FPR 1.65 % (5/303), TPR@hit10 90.0 %
+  (126/140), GRÜN**. Recorded the one-page metric sheet and raw reports under
+  `audit/implementation-next/wp0-*`; corrected false holdout/metric/readiness claims
+  in audit reports 32, 33 and 38. No production ranking/answerability code changed
+  (WP1 not started).
+
 ### Retrieval phase 2 (2026-12-16)
 
 - German unscoped retrieval: evidence-only glossary expansion (including product-scoped aliases as evidence hints), symmetric light German stemming/compound matching against existing glossary entries, and unscoped canonical rules. Measured German 35 R@10/MRR 0.657/0.507 -> 0.800/0.576.

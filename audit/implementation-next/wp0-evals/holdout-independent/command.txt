@@ -1,0 +1,12 @@
+# WP0 independent-holdout evaluation (isolated frozen corpus copy)
+# Executed from /home/dominik/rag-mcp on 2026-12-18 (exit 0);
+# outputs copied verbatim from /tmp/opencode/wp0-eval-new/
+KB_HOME=/home/dominik/kb-wp0-home java -jar target/kb.jar \
+  --kb.mode=eval \
+  --kb.eval.file=src/main/resources/eval/holdout/questions-holdout-new.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+  --kb.eval.output-dir=/tmp/opencode/wp0-eval-new \
+  --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
+# corpus contentSha a20a203e4d766e14b43cdd4652205a7e2607ff5d4b2bce9ef99d4d615dff464a
+# eval_file_sha256 292701a76b4a3da4d2c9f509ec1447441f9b5f276303f835d6fb3878a6033203
+# strict answerability gate: scripts/answerability-gate.sh /tmp/opencode/wp0-eval-new -> GRÜN
