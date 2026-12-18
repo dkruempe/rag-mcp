@@ -1,0 +1,1122 @@
+version: '1'
+questions:
+- id: holdout-783783
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-37
+  lang: en
+- id: german-holdout-002
+  question: Wie richte ich eine Datenbankverbindung ein?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-1
+  lang: de
+- id: holdout-966637
+  question: How do I configure clean-code for production deployment?
+  category: en-natural
+  source: docs
+  product: clean-code
+  external_id: clean-code-holdout-91
+  lang: en
+- id: holdout-433304
+  question: How do I configure junit for production deployment?
+  category: en-natural
+  source: docs
+  product: junit
+  external_id: junit-holdout-84
+  lang: en
+- id: holdout-452231
+  question: How do I configure gradle for production deployment?
+  category: en-natural
+  source: docs
+  product: gradle
+  external_id: gradle-holdout-76
+  lang: en
+- id: holdout-939271
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-57
+  lang: en
+- id: holdout-746618
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-6
+  lang: en
+- id: holdout-360496
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-103
+  lang: en
+- id: holdout-818188
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-148
+  lang: en
+- id: holdout-269661
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-17
+  lang: en
+- id: holdout-880965
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-115
+  lang: en
+- id: holdout-568147
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-135
+  lang: en
+- id: holdout-139464
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-132
+  lang: en
+- id: german-holdout-003
+  question: Wie konfiguriere ich Logging group?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-2
+  lang: de
+- id: holdout-588338
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-45
+  lang: en
+- id: holdout-566269
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-56
+  lang: en
+- id: holdout-534926
+  question: How do I configure typescript for production deployment?
+  category: en-natural
+  source: docs
+  product: typescript
+  external_id: typescript-holdout-90
+  lang: en
+- id: holdout-611480
+  question: How do I configure clean-code for production deployment?
+  category: en-natural
+  source: docs
+  product: clean-code
+  external_id: clean-code-holdout-95
+  lang: en
+- id: holdout-647662
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-48
+  lang: en
+- id: holdout-357884
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-33
+  lang: en
+- id: holdout-589151
+  question: How do I configure gradle for production deployment?
+  category: en-natural
+  source: docs
+  product: gradle
+  external_id: gradle-holdout-77
+  lang: en
+- id: holdout-489367
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-39
+  lang: en
+- id: holdout-874446
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-10
+  lang: en
+- id: holdout-173021
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-55
+  lang: en
+- id: holdout-183883
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-20
+  lang: en
+- id: holdout-562387
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-51
+  lang: en
+- id: holdout-255861
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-126
+  lang: en
+- id: holdout-145168
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-43
+  lang: en
+- id: german-holdout-006
+  question: Wie erstelle ich ein Kubernetes Deployment?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-5
+  lang: de
+- id: holdout-837719
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-8
+  lang: en
+- id: holdout-155870
+  question: How do I configure junit for production deployment?
+  category: en-natural
+  source: docs
+  product: junit
+  external_id: junit-holdout-85
+  lang: en
+- id: holdout-948980
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-96
+  lang: en
+- id: holdout-672301
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-40
+  lang: en
+- id: holdout-947783
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-105
+  lang: en
+- id: holdout-413419
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-136
+  lang: en
+- id: german-holdout-008
+  question: Wie programme ich mit Gradle?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-7
+  lang: de
+- id: holdout-971633
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-54
+  lang: en
+- id: holdout-111696
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-97
+  lang: en
+- id: holdout-397342
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-69
+  lang: en
+- id: holdout-146502
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-70
+  lang: en
+- id: holdout-183360
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-34
+  lang: en
+- id: holdout-441105
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-104
+  lang: en
+- id: holdout-338848
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-111
+  lang: en
+- id: holdout-660849
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-114
+  lang: en
+- id: holdout-396992
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-4
+  lang: en
+- id: holdout-761390
+  question: How do I configure maven for production deployment?
+  category: en-natural
+  source: docs
+  product: maven
+  external_id: maven-holdout-71
+  lang: en
+- id: holdout-435613
+  question: How do I configure junit for production deployment?
+  category: en-natural
+  source: docs
+  product: junit
+  external_id: junit-holdout-83
+  lang: en
+- id: holdout-309425
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-67
+  lang: en
+- id: holdout-679642
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-59
+  lang: en
+- id: holdout-850912
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-35
+  lang: en
+- id: holdout-727646
+  question: How do I configure maven for production deployment?
+  category: en-natural
+  source: docs
+  product: maven
+  external_id: maven-holdout-72
+  lang: en
+- id: holdout-618194
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-23
+  lang: en
+- id: holdout-762768
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-49
+  lang: en
+- id: holdout-988951
+  question: How do I configure maven for production deployment?
+  category: en-natural
+  source: docs
+  product: maven
+  external_id: maven-holdout-74
+  lang: en
+- id: holdout-756940
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-5
+  lang: en
+- id: holdout-770206
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-29
+  lang: en
+- id: holdout-241769
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-127
+  lang: en
+- id: holdout-220645
+  question: How do I configure typescript for production deployment?
+  category: en-natural
+  source: docs
+  product: typescript
+  external_id: typescript-holdout-88
+  lang: en
+- id: holdout-500882
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-139
+  lang: en
+- id: holdout-578770
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-99
+  lang: en
+- id: holdout-413100
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-138
+  lang: en
+- id: holdout-249017
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-61
+  lang: en
+- id: holdout-542357
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-63
+  lang: en
+- id: holdout-957146
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-66
+  lang: en
+- id: holdout-792403
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-2
+  lang: en
+- id: holdout-686312
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-141
+  lang: en
+- id: holdout-712845
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-16
+  lang: en
+- id: holdout-829296
+  question: How do I configure cross-product for production deployment?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: cross-product-holdout-108
+  lang: en
+- id: holdout-114396
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-113
+  lang: en
+- id: holdout-505039
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-149
+  lang: en
+- id: holdout-313038
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-143
+  lang: en
+- id: holdout-784545
+  question: How do I configure maven for production deployment?
+  category: en-natural
+  source: docs
+  product: maven
+  external_id: maven-holdout-75
+  lang: en
+- id: holdout-605280
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-68
+  lang: en
+- id: holdout-773180
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-22
+  lang: en
+- id: holdout-798666
+  question: How do I configure maven for production deployment?
+  category: en-natural
+  source: docs
+  product: maven
+  external_id: maven-holdout-73
+  lang: en
+- id: holdout-571930
+  question: How do I configure cross-product for production deployment?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: cross-product-holdout-107
+  lang: en
+- id: holdout-608045
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-147
+  lang: en
+- id: holdout-483058
+  question: How do I configure typescript for production deployment?
+  category: en-natural
+  source: docs
+  product: typescript
+  external_id: typescript-holdout-87
+  lang: en
+- id: holdout-914263
+  question: How do I configure junit for production deployment?
+  category: en-natural
+  source: docs
+  product: junit
+  external_id: junit-holdout-81
+  lang: en
+- id: holdout-516963
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-112
+  lang: en
+- id: holdout-364262
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-144
+  lang: en
+- id: holdout-429363
+  question: How do I configure cross-product for production deployment?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: cross-product-holdout-109
+  lang: en
+- id: holdout-735544
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-137
+  lang: en
+- id: holdout-268751
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-15
+  lang: en
+- id: holdout-508600
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-140
+  lang: en
+- id: holdout-135021
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-102
+  lang: en
+- id: holdout-844296
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-124
+  lang: en
+- id: holdout-131740
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-142
+  lang: en
+- id: holdout-940820
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-116
+  lang: en
+- id: holdout-415798
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-46
+  lang: en
+- id: holdout-570870
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-31
+  lang: en
+- id: holdout-858270
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-131
+  lang: en
+- id: holdout-443479
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-3
+  lang: en
+- id: holdout-600092
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-130
+  lang: en
+- id: holdout-961021
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-62
+  lang: en
+- id: german-holdout-004
+  question: Wie setze ich eine Umgebungsvariable?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-3
+  lang: de
+- id: holdout-965470
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-146
+  lang: en
+- id: holdout-580710
+  question: How do I configure cross-product for production deployment?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: cross-product-holdout-106
+  lang: en
+- id: german-holdout-005
+  question: Wie baue ich ein Docker Image?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-4
+  lang: de
+- id: holdout-364435
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-52
+  lang: en
+- id: holdout-542680
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-44
+  lang: en
+- id: holdout-570316
+  question: How do I configure junit for production deployment?
+  category: en-natural
+  source: docs
+  product: junit
+  external_id: junit-holdout-82
+  lang: en
+- id: holdout-814531
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-58
+  lang: en
+- id: holdout-535538
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-53
+  lang: en
+- id: german-holdout-009
+  question: Wie schreibe ich einen JUnit Test?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-8
+  lang: de
+- id: holdout-958928
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-18
+  lang: en
+- id: holdout-854220
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-129
+  lang: en
+- id: holdout-857743
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-30
+  lang: en
+- id: holdout-815924
+  question: How do I configure clean-code for production deployment?
+  category: en-natural
+  source: docs
+  product: clean-code
+  external_id: clean-code-holdout-92
+  lang: en
+- id: holdout-498141
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-119
+  lang: en
+- id: holdout-243470
+  question: How do I configure typescript for production deployment?
+  category: en-natural
+  source: docs
+  product: typescript
+  external_id: typescript-holdout-89
+  lang: en
+- id: holdout-676699
+  question: How do I configure gradle for production deployment?
+  category: en-natural
+  source: docs
+  product: gradle
+  external_id: gradle-holdout-80
+  lang: en
+- id: holdout-900862
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-64
+  lang: en
+- id: holdout-270877
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-42
+  lang: en
+- id: holdout-838641
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-25
+  lang: en
+- id: holdout-814366
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-145
+  lang: en
+- id: holdout-366987
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-36
+  lang: en
+- id: holdout-368761
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-128
+  lang: en
+- id: holdout-715395
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-122
+  lang: en
+- id: holdout-228101
+  question: How do I configure clean-code for production deployment?
+  category: en-natural
+  source: docs
+  product: clean-code
+  external_id: clean-code-holdout-94
+  lang: en
+- id: holdout-555354
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-0
+  lang: en
+- id: holdout-215214
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-9
+  lang: en
+- id: holdout-919529
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-120
+  lang: en
+- id: holdout-836407
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-28
+  lang: en
+- id: holdout-612878
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-123
+  lang: en
+- id: holdout-691613
+  question: How do I configure typescript for production deployment?
+  category: en-natural
+  source: docs
+  product: typescript
+  external_id: typescript-holdout-86
+  lang: en
+- id: holdout-543883
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-121
+  lang: en
+- id: holdout-853112
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-27
+  lang: en
+- id: german-holdout-010
+  question: Wie dokumentiere ich Code?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-9
+  lang: de
+- id: holdout-914560
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-98
+  lang: en
+- id: holdout-331090
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-125
+  lang: en
+- id: holdout-954055
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-24
+  lang: en
+- id: holdout-591738
+  question: How do I configure clean-code for production deployment?
+  category: en-natural
+  source: docs
+  product: clean-code
+  external_id: clean-code-holdout-93
+  lang: en
+- id: holdout-185622
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-101
+  lang: en
+- id: holdout-232622
+  question: How do I configure docker for production deployment?
+  category: en-natural
+  source: docs
+  product: docker
+  external_id: docker-holdout-60
+  lang: en
+- id: holdout-994299
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-41
+  lang: en
+- id: holdout-284531
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-12
+  lang: en
+- id: holdout-627049
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-7
+  lang: en
+- id: holdout-242986
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-13
+  lang: en
+- id: holdout-769149
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-14
+  lang: en
+- id: holdout-330614
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-133
+  lang: en
+- id: holdout-875233
+  question: How do I configure spring-batch for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-batch
+  external_id: spring-batch-holdout-38
+  lang: en
+- id: holdout-633156
+  question: How do I configure gradle for production deployment?
+  category: en-natural
+  source: docs
+  product: gradle
+  external_id: gradle-holdout-78
+  lang: en
+- id: holdout-141499
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-32
+  lang: en
+- id: german-holdout-001
+  question: Wie akturiere ich Helidon?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-0
+  lang: de
+- id: holdout-592344
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-1
+  lang: en
+- id: holdout-315390
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-47
+  lang: en
+- id: holdout-350045
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-26
+  lang: en
+- id: german-holdout-007
+  question: Wie verwende ich Maven für Builds?
+  category: de
+  source: docs
+  product: cross-product
+  external_id: german-holdout-6
+  lang: de
+- id: holdout-776277
+  question: How do I configure gradle for production deployment?
+  category: en-natural
+  source: docs
+  product: gradle
+  external_id: gradle-holdout-79
+  lang: en
+- id: holdout-626116
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-117
+  lang: en
+- id: holdout-507393
+  question: How do I configure spring-boot for production deployment?
+  category: en-natural
+  source: docs
+  product: spring-boot
+  external_id: spring-boot-holdout-21
+  lang: en
+- id: holdout-801927
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-134
+  lang: en
+- id: holdout-715517
+  question: How do I configure german for production deployment?
+  category: en-natural
+  source: docs
+  product: german
+  external_id: german-holdout-100
+  lang: en
+- id: holdout-407327
+  question: How do I configure cross-product for production deployment?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: cross-product-holdout-110
+  lang: en
+- id: holdout-694018
+  question: How do I configure postgresql for production deployment?
+  category: en-natural
+  source: docs
+  product: postgresql
+  external_id: postgresql-holdout-50
+  lang: en
+- id: holdout-270285
+  question: How does this technical documentation feature work?
+  category: en-natural
+  source: docs
+  product: cross-product
+  external_id: general-holdout-118
+  lang: en
+- id: holdout-805341
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-19
+  lang: en
+- id: holdout-215041
+  question: How do I configure kubernetes for production deployment?
+  category: en-natural
+  source: docs
+  product: kubernetes
+  external_id: kubernetes-holdout-65
+  lang: en
+- id: holdout-859441
+  question: How do I configure ibm for production deployment?
+  category: en-natural
+  source: docs
+  product: ibm
+  external_id: ibm-holdout-11
+  lang: en
