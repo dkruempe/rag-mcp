@@ -1710,6 +1710,59 @@ class SearchServiceTest {
     }
 
     @Test
+    void coalescedWaiterComputesIndependentlyWhenLeaderStalls() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setCoalesceTimeoutMillis(100);
+        SearchIndex index = mock(SearchIndex.class);
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            int call = calls.incrementAndGet();
+            entered.countDown();
+            if (call == 1) {
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            return new SearchOutcome(
+                    List.of(hit(952L, 42L, 1.0, "alpha passage")), 1, "keyword");
+        });
+        SearchService service = serviceWith(index, expander(), properties);
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<SearchResult> leader = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            java.util.concurrent.Future<SearchResult> follower = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            long deadline = System.nanoTime()
+                    + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (service.coalescedSearches() == 0 && System.nanoTime() < deadline) {
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+            }
+            assertThat(service.coalescedSearches()).isEqualTo(1);
+
+            // The follower must not hang on the stalled leader: after the bound
+            // it runs its own retrieval and returns a normal result.
+            SearchResult followerResult =
+                    follower.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(followerResult.hits())
+                    .extracting(SearchHit::chunkId).containsExactly(952L);
+            assertThat(calls.get()).isEqualTo(2);
+            assertThat(leader.isDone()).isFalse();
+
+            release.countDown();
+            assertThat(leader.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(952L);
+            assertThat(calls.get()).isEqualTo(2);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void failedRetrievalIsNotCached() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any()))

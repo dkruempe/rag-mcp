@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-17
+updated: 2026-12-20
 supersedes: []
 ---
 
@@ -98,13 +98,16 @@ baseline and per-product tuning live in [SEARCH.md](SEARCH.md). Frequently chang
 | `kb.search.mode` | `hybrid` | `keyword`, `vector`, `hybrid`, `deep` per request |
 | `kb.search.answerability-rule` | `strict` | `v1`, `v2`, `mixed`, `strict`, `calibrated` |
 | `kb.search.result-cache-size` | see YAML | Cached retrieval results per index generation |
+| `kb.search.coalesce-timeout-millis` | `30000` | Max wait for a coalesced identical search; on expiry the waiter computes its own retrieval (`0` = unbounded) |
 | `kb.search.rerank-products` | `[spring-batch]` | Products with cross-encoder rerank |
 | `kb.search.passage-rerank.enabled` | false | Heavier passage cascade (`deep` forces it) |
 | `kb.search.auto-scope` | true | Apply a single product named by the query (including concrete Db2 platforms and the other indexed products) |
 | `kb.search.product-evidence-enabled` | true | Infer an unnamed product from per-product term document frequency (only a clear majority scopes; holdout 0.758/0.603) |
-| `kb.search.unscoped-canonical-rules-enabled` | true | Append product-scoped canonical terms (e.g. `EXPLAIN`, `truncate table`, `listagg`) for unscoped questions without filtering; measured PostgreSQL R@10 0.50→0.80, MRR 0.37→0.59 and IBM unscoped R@10 0.802→0.815 |
-| `kb.search.unscoped-heading-token-rerank-enabled` | true | Apply IBM heading-token overlap rerank to unscoped English questions; measured IBM unscoped MRR 0.650→0.671, chunking R@10 0.862→0.897 |
-| `kb.search.postgres-heading-token-rerank-enabled` | true | Apply PostgreSQL heading-token overlap rerank to unscoped English questions; measured PostgreSQL R@10 0.80→0.90 on top of canonical rules |
+| `kb.search.unscoped-canonical-rules-enabled` | true | Append product-scoped canonical terms (e.g. `EXPLAIN`, `truncate table`, `savepoint`, `listagg`) for unscoped questions without filtering; with WP2/WP3 measured PostgreSQL R@10 0.900 / MRR 0.747 and IBM unscoped R@10 0.926 / MRR 0.802 |
+| `kb.search.unscoped-heading-token-rerank-enabled` | true | Apply IBM heading-token overlap rerank to unscoped English questions; measured IBM unscoped MRR 0.650→0.671 in phase 2 and MRR 0.802 with WP3, chunking R@10 0.897 |
+| `kb.search.postgres-heading-token-rerank-enabled` | true | Apply PostgreSQL heading-token overlap rerank to unscoped English questions; measured PostgreSQL R@10 0.80→0.90 on top of canonical rules (current PG unscoped R@10 0.900 / MRR 0.747) |
+| `kb.search.postgres-heading-token-boost` | `1.0` | Heading-overlap coefficient for unscoped PostgreSQL candidates; 1.5 and 2.0 experiments were rejected and reset |
+| `kb.search.postgres-scoped-heading-token-rerank-enabled` | false | Opt-in heading-token overlap rerank for product-scoped PostgreSQL requests |
 | `kb.search.cics-identifier-heading-rerank-enabled` | false | Opt-in CICS EXEC CICS identifier heading rerank; improves IBM CICS rank but measurably demotes valid chunking questions, so not default |
 | `kb.search.evidence-product-diversity-enabled` | false | Opt-in head diversity for WEAK/AMBIGUOUS evidence products; measured marginal IBM recall gain with small cross-set MRR regressions, so not default |
 | `kb.search.multi-product-scope-enabled` | true | Guarantee an early slot for each product named in a multi-product question; measured cross-product recall@10 0.750 -> 1.000, MRR@10 0.364 -> 0.424 |

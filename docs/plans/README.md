@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-13
+updated: 2026-12-18
 supersedes: []
 ---
 
@@ -53,6 +53,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | Punkt | Herkunft | Zustand |
 |---|---|---|
 | Usability P4-Rest: Modell-Manager, Leitplanken | [../archive/plans/2026-10-25-usability-roadmap.md](../archive/plans/2026-10-25-usability-roadmap.md) | offen, kein Plan |
+| Strict-Gate-Fenster für Produktnamen + WP1-Folgeexperimente | [../archive/plans/2026-12-18-retrieval-quality-wp1.md](../archive/plans/2026-12-18-retrieval-quality-wp1.md) | offen: Proper-Entity-Fenster für Produktnamen im expliziten Scope auf Dev-Sets messen; danach E3 deutsche Glossar-Abdeckung/E4 Produkt-Evidenz nur mit frischem unabhängigem Holdout |
 | Usability P5: Packaging via `jpackage` | ebenda | offen, kein Plan |
 | Gitea-Registry-Push verifizieren | [../archive/plans/2026-10-25-platform.md](../archive/plans/2026-10-25-platform.md) | Workflow existiert, Push ungetestet |
 | Admin-UI optional: OIDC/Reverse-Proxy, Management-Sidecar, Login-Rate-Limit, Filter in der Job-Historie | [../archive/plans/2026-10-26-admin-ui.md](../archive/plans/2026-10-26-admin-ui.md) | offen, optional |

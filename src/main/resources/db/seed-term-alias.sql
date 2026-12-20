@@ -254,3 +254,79 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'zeige', 'show', CAST(
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'konfiguriere', 'configure', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='konfiguriere' AND term_en='configure' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'aktiviere', 'enable', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='aktiviere' AND term_en='enable' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'deaktiviere', 'disable', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='deaktiviere' AND term_en='disable' AND product IS NULL);
+
+-- 2026-12-19: WP1 German retrieval gaps — missing aliases for free-form misses.
+-- Spring Boot: Port, Konfigurationswerte, externalized configuration
+-- First, remove stale spring-boot scoped aliases for "konfigurationswerte" that
+-- over-expand and dilute the "Platzhalter" signal.
+DELETE FROM term_alias WHERE term_de='konfigurationswerte' AND term_en='configuration properties' AND product='spring-boot';
+DELETE FROM term_alias WHERE term_de='konfigurationswerte' AND term_en='application.properties' AND product='spring-boot';
+DELETE FROM term_alias WHERE term_de='konfigurationswerte' AND term_en='application.yml' AND product='spring-boot';
+DELETE FROM term_alias WHERE term_de='konfigurationswerte' AND term_en='@ConfigurationProperties' AND product='spring-boot';
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'port', 'server.port', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='port' AND term_en='server.port' AND product='spring-boot');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'hafen', 'server.port', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='hafen' AND term_en='server.port' AND product='spring-boot');
+-- Keep only the most relevant alias for "konfigurationswerte" to avoid over-expansion
+-- that dilutes the "Platzhalter" signal in unscoped-de-placeholders.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'konfigurationswerte', 'externalized configuration', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='konfigurationswerte' AND term_en='externalized configuration' AND product='spring-boot');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'anwendungseigenschaften', 'application properties', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='anwendungseigenschaften' AND term_en='application properties' AND product='spring-boot');
+
+-- Spring Batch: FlatFile, write data to file
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'flatfile', 'FlatFile', 'spring-batch' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='flatfile' AND term_en='FlatFile' AND product='spring-batch');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'daten in eine datei', 'write data to file', 'spring-batch' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='daten in eine datei' AND term_en='write data to file' AND product='spring-batch');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'datei schreiben', 'write file', 'spring-batch' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datei schreiben' AND term_en='write file' AND product='spring-batch');
+
+-- DB2: explicit lock, lock table
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'tabelle sperren', 'lock table', 'db2' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='tabelle sperren' AND term_en='lock table' AND product='db2');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'explizit sperren', 'explicit locking', 'db2' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='explizit sperren' AND term_en='explicit locking' AND product='db2');
+
+-- COBOL: COPY, copybook
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'kopierte datenstruktur', 'COPY', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='kopierte datenstruktur' AND term_en='COPY' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'copybook', 'COPY', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='copybook' AND term_en='COPY' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'datenelement kopieren', 'MOVE', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datenelement kopieren' AND term_en='MOVE' AND product='cobol');
+
+-- 2026-12-19: WP1 Global aliases for unscoped queries — highly specific technical terms
+-- that are unambiguous enough to fire without product scope.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'flatfile', 'FlatFile', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='flatfile' AND term_en='FlatFile' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'integrationstest', '@SpringBootTest', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='integrationstest' AND term_en='@SpringBootTest' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'integrationstest', 'spring boot test', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='integrationstest' AND term_en='spring boot test' AND product IS NULL);
+-- Removed global 'konfigurationswerte' aliases to avoid regression on unscoped-de-placeholders;
+-- the spring-boot scoped aliases + evidence flow handle de-free-properties.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'port', 'server.port', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='port' AND term_en='server.port' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'kopierte datenstruktur', 'COPY', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='kopierte datenstruktur' AND term_en='COPY' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'sortierbereich', 'sort heap', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='sortierbereich' AND term_en='sort heap' AND product IS NULL);
+
+-- 2026-12-19: WP3 IBM German gaps — missing aliases for IBM free-form misses.
+-- CICS: RACF, security
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'schütze', 'protect', 'cics' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='schütze' AND term_en='protect' AND product='cics');
+DELETE FROM term_alias WHERE term_de='sichere' AND term_en='secure' AND product='cics';
+DELETE FROM term_alias WHERE term_de='ressourcen' AND term_en='resources' AND product='cics';
+
+-- COBOL: binary search, declaratives, VSAM, nested programs, redefines, case, share data
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'binäre suche', 'binary search', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='binäre suche' AND term_en='binary search' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'suchalgorithmus', 'search algorithm', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='suchalgorithmus' AND term_en='search algorithm' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'deklarative', 'declaratives', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='deklarative' AND term_en='declaratives' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'fehlerbehandlung', 'error handling', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='fehlerbehandlung' AND term_en='error handling' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'vsam datensatz hinzufügen', 'add vsam record', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='vsam datensatz hinzufügen' AND term_en='add vsam record' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'verschachteltes programm', 'nested program', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='verschachteltes programm' AND term_en='nested program' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'speicher überlagern', 'overlay storage', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='speicher überlagern' AND term_en='overlay storage' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'groß kleinschreibung', 'upper lower case', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='groß kleinschreibung' AND term_en='upper lower case' AND product='cobol');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'daten übergeben', 'pass data', 'cobol' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='daten übergeben' AND term_en='pass data' AND product='cobol');
+
+-- Db2: HADR reads
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'hadr standby lesen', 'read hadr standby', 'db2' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='hadr standby lesen' AND term_en='read hadr standby' AND product='db2');
+
+-- z/OS: dataset naming
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'datensatz benennen', 'name dataset', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datensatz benennen' AND term_en='name dataset' AND product='zos');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'naming rules', 'naming rules', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='naming rules' AND term_en='naming rules' AND product='zos');
+
+-- 2026-12-20: global aliases for German technical terms whose product-scoped
+-- alias cannot fire while the query is unscoped/multi-scope (same English
+-- term as the product-scoped entry, so scoped queries are deduplicated).
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'schütze', 'protect', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='schütze' AND term_en='protect' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'ressourcen', 'resource', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='ressourcen' AND term_en='resource' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'wandle', 'changing', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='wandle' AND term_en='changing' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'groß', 'upper-case', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='groß' AND term_en='upper-case' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'kleinschreibung', 'lower-case', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='kleinschreibung' AND term_en='lower-case' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'überlagere', 'redefines', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='überlagere' AND term_en='redefines' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'anderes programm', 'another program', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='anderes programm' AND term_en='another program' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'benennung', 'naming', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='benennung' AND term_en='naming' AND product='zos');

@@ -10,6 +10,8 @@
 #   6. Corpus-Drift ohne Override             -> Exit 2
 #   7. Corpus-Drift mit --allow-corpus-drift  -> Exit 0
 #   8. beide Legacy ohne Fingerprint          -> Exit 0
+#   9. Bucket-FPR über 10 % (>= 20 Probes)    -> Exit 2
+#  10. Bucket-FPR über 10 % (< 20 Probes)     -> Exit 0 (INFO)
 # Schreibt nichts ins Repository.
 set -euo pipefail
 
@@ -70,6 +72,16 @@ EOF
 EOF
 }
 
+# Injiziert byProduct/byLang in einen bereits geschriebenen Lauf, um die
+# per-Produkt/per-Sprache-FPR-Stratifizierung zu prüfen.
+add_buckets() {
+    local dir="$1" byproduct="$2" bylang="$3"
+    local tmp="$dir/answerability.json.tmp"
+    jq --argjson bp "$byproduct" --argjson bl "$bylang" \
+        '. + {byProduct: $bp, byLang: $bl}' "$dir/answerability.json" > "$tmp"
+    mv "$tmp" "$dir/answerability.json"
+}
+
 write_legacy_report() {
     local dir="$1"
     mkdir -p "$dir"
@@ -93,6 +105,19 @@ write_legacy_report "$WORK/run-legacy"
 cp "$WORK/run-ok/answerability.json" "$WORK/run-legacy/answerability.json"
 write_run "$WORK/legacy-baseline" 0.01 0.906
 write_legacy_report "$WORK/legacy-baseline"
+
+write_run "$WORK/run-bucket-ok" 0.01 0.906
+add_buckets "$WORK/run-bucket-ok" \
+    '{"db2":{"probes":30,"falsePositives":2,"fpr":0.0667}}' \
+    '{"de":{"probes":25,"falsePositives":0,"fpr":0.0}}'
+write_run "$WORK/run-bucket-red" 0.01 0.906
+add_buckets "$WORK/run-bucket-red" \
+    '{"db2":{"probes":30,"falsePositives":4,"fpr":0.1333}}' \
+    '{"en":{"probes":40,"falsePositives":0,"fpr":0.0}}'
+write_run "$WORK/run-bucket-small" 0.01 0.906
+add_buckets "$WORK/run-bucket-small" \
+    '{"db2":{"probes":3,"falsePositives":2,"fpr":0.6667}}' \
+    '{}'
 
 fails=0
 
@@ -126,6 +151,9 @@ run_case 2 "Regel fehlt" "$WORK/run-ok" "" --rule=nope
 run_case 2 "Corpus-Drift (docs 178)" "$WORK/run-drift" "$WORK/baseline"
 run_case 0 "Corpus-Drift erlaubt" "$WORK/run-drift" "$WORK/baseline" --allow-corpus-drift
 run_case 0 "Legacy ohne Fingerprint" "$WORK/run-legacy" "$WORK/legacy-baseline"
+run_case 0 "Bucket-FPR grün" "$WORK/run-bucket-ok" "$WORK/baseline"
+run_case 2 "Bucket-FPR 13 %" "$WORK/run-bucket-red" "$WORK/baseline"
+run_case 0 "kleiner Bucket ignoriert" "$WORK/run-bucket-small" "$WORK/baseline"
 
 echo
 if (( fails > 0 )); then

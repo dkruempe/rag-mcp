@@ -505,6 +505,13 @@ public class KbProperties {
          * timer. 0 disables the cache.
          */
         private int resultCacheSize = 64;
+        /**
+         * Upper bound for a coalesced waiter. Identical concurrent searches
+         * share one computation; a waiter that outlives this bound computes
+         * independently instead of hanging on a stalled leader. 0 waits
+         * without a bound (the historical behavior).
+         */
+        private long coalesceTimeoutMillis = 30_000L;
         private int rrfK = 60;
         /**
          * BM25 weight of the reciprocal rank fusion for product-scoped requests.
@@ -691,12 +698,28 @@ public class KbProperties {
          * ({@code fused * (1 + overlap)}); 0 disables the token boost.
          */
         private double headingTokenBoost = 1.0;
+
+        /**
+         * Heading-token overlap rerank coefficient for PostgreSQL unscoped
+         * queries. 1.0 matches the historical IBM coefficient; higher values
+         * make heading overlap aggressive enough to displace other products'
+         * answers on generic unscoped questions.
+         */
+        private double postgresHeadingTokenBoost = 1.0;
+
         /**
          * Apply the heading-token overlap rerank to PostgreSQL candidates as
          * well (IBM candidates were the only ones reranked). Enabled by
          * default; set false to disable.
          */
         private boolean postgresHeadingTokenRerankEnabled = true;
+
+        /**
+         * Enable heading-token overlap rerank for PostgreSQL product-scoped
+         * queries. Default false (opt-in).
+         */
+        private boolean postgresScopedHeadingTokenRerankEnabled = false;
+
         /**
          * Allow product-scoped canonical query rules to append their canonical
          * term when no product is named (append-only, no product filter).
@@ -783,6 +806,14 @@ public class KbProperties {
 
         public void setResultCacheSize(int resultCacheSize) {
             this.resultCacheSize = resultCacheSize;
+        }
+
+        public long getCoalesceTimeoutMillis() {
+            return coalesceTimeoutMillis;
+        }
+
+        public void setCoalesceTimeoutMillis(long coalesceTimeoutMillis) {
+            this.coalesceTimeoutMillis = Math.max(0L, Math.min(600_000L, coalesceTimeoutMillis));
         }
 
         public int getRrfK() {
@@ -1266,12 +1297,28 @@ public class KbProperties {
             this.headingTokenBoost = headingTokenBoost;
         }
 
+        public double getPostgresHeadingTokenBoost() {
+            return postgresHeadingTokenBoost;
+        }
+
+        public void setPostgresHeadingTokenBoost(double value) {
+            this.postgresHeadingTokenBoost = Math.max(0.0, value);
+        }
+
         public boolean isPostgresHeadingTokenRerankEnabled() {
             return postgresHeadingTokenRerankEnabled;
         }
 
         public void setPostgresHeadingTokenRerankEnabled(boolean value) {
             this.postgresHeadingTokenRerankEnabled = value;
+        }
+
+        public boolean isPostgresScopedHeadingTokenRerankEnabled() {
+            return postgresScopedHeadingTokenRerankEnabled;
+        }
+
+        public void setPostgresScopedHeadingTokenRerankEnabled(boolean value) {
+            this.postgresScopedHeadingTokenRerankEnabled = value;
         }
 
         public boolean isUnscopedCanonicalRulesEnabled() {

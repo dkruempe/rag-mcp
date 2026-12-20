@@ -81,6 +81,43 @@ function topKFrom(raw: string): number | null {
   return Number.isInteger(value) && value >= 1 && value <= 20 ? value : null;
 }
 
+function pageFrom(raw: string | null): number {
+  const value = Number(raw ?? "1");
+  return Number.isInteger(value) && value >= 1 ? value : 1;
+}
+
+/**
+ * Canonical query string: default values (auto mode, top_k 8, page 1) and
+ * empty filters are omitted, q is trimmed, and invalid values are dropped so
+ * the page falls back to defaults without rewriting the URL on every render.
+ */
+function canonicalSearchParams(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams();
+  const q = (params.get("q") ?? "").trim();
+  if (q) {
+    next.set("q", q);
+  }
+  const mode = params.get("mode") ?? "auto";
+  if (mode !== "auto" && (MODES as readonly string[]).includes(mode)) {
+    next.set("mode", mode);
+  }
+  for (const key of ["product", "lang", "license_tag"]) {
+    const value = (params.get(key) ?? "").trim();
+    if (value) {
+      next.set(key, value);
+    }
+  }
+  const topK = topKFrom(params.get("top_k") ?? "8");
+  if (topK != null && topK !== 8) {
+    next.set("top_k", String(topK));
+  }
+  const page = pageFrom(params.get("page"));
+  if (page > 1) {
+    next.set("page", String(page));
+  }
+  return next;
+}
+
 function statusOf(result: SearchResult): string {
   if (result.answerabilityStatus) {
     return result.answerabilityStatus;
@@ -225,12 +262,13 @@ function evidenceCallout(status: string | null): { title: string; body: string }
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
-  const values = useMemo(() => formFrom(params), [params]);
+  const canonical = useMemo(() => canonicalSearchParams(params), [params]);
+  const values = useMemo(() => formFrom(canonical), [canonical]);
   const requestedTopK = topKFrom(values.topK);
   const pageSize = requestedTopK ?? 8;
-  const requestedPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const requestedPage = pageFrom(canonical.get("page"));
   const offset = (requestedPage - 1) * pageSize;
-  const key = `search:${params.toString()}`;
+  const key = `search:${canonical.toString()}`;
   const search = useApi(key, (signal) =>
     fetchSearch(
       {
@@ -254,6 +292,14 @@ export function SearchPage() {
     setForm(values);
     setFormError(null);
   }, [values]);
+
+  useEffect(() => {
+    // Rewrite default/empty query parameters away; replace keeps this out of
+    // browser history and the canonical values are idempotent.
+    if (canonical.toString() !== params.toString()) {
+      setParams(canonical, { replace: true });
+    }
+  }, [canonical, params, setParams]);
 
   const data = search.data;
   const result = data?.result ?? null;
@@ -335,7 +381,7 @@ export function SearchPage() {
   }
 
   function goToPage(page: number) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(canonical);
     if (page > 1) {
       next.set("page", String(page));
     } else {

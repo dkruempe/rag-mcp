@@ -3,6 +3,8 @@ package io.github.dkruempe.kb.config;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -133,7 +135,7 @@ class ConfigDiagnosticsTest {
 
     @Test
     void warnsWhenTheLatestBackupIsOlderThanSevenDays() throws Exception {
-        writeBackup("kb-2026-11-25", "2026-11-25T10:00:00Z");
+        writeBackup("kb-stale", Instant.now().minus(8, ChronoUnit.DAYS).toString());
         KbProperties properties = properties("127.0.0.1", "");
 
         assertThat(ConfigDiagnostics.inspect(properties))
@@ -142,7 +144,7 @@ class ConfigDiagnosticsTest {
 
     @Test
     void reportsAFreshBackupAsCurrent() throws Exception {
-        writeBackup("kb-2026-12-12", "2026-12-12T10:00:00Z");
+        writeBackup("kb-current", Instant.now().minus(2, ChronoUnit.DAYS).toString());
         KbProperties properties = properties("127.0.0.1", "");
 
         assertThat(ConfigDiagnostics.inspect(properties))

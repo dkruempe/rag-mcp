@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 supersedes: []
 ---
 
@@ -1525,6 +1525,20 @@ and zero ID/text overlap in CI, `HoldoutFreezeTest` enforces the same contract i
 every Maven build (including zero text overlap, no corpus needed), and
 `scripts/check-eval-fixtures.sh` checks both mirrored YAMLs and the manifest.
 
+**WP1 retrieval-quality pass (2026-12-18, rejected):** four heading-token-rerank
+variants were measured on development sets; the allowlisted product-scoped
+tie-breaker (coefficient 0.10) had no development regression and improved the
+single independent-holdout retrieval measurement (Recall@1 0.700 -> 0.744,
+MRR@10 0.765 -> 0.794, strict Recall@10 unchanged 0.881), but its strict
+answerability gate dropped from GRÜN to ROT (TPR@hit10 125/140 = 89.3 %,
+FPR unchanged 1.65 % = 5/303) because a product-name proper-entity check fell
+out of the top-5 window for one Home Assistant question. Under the
+pre-registered gate the variant was rejected, all code/config changes were
+reverted, and the official independent-holdout estimate remains the WP0
+baseline above. See
+[`audit/implementation-next/39_wp1_retrieval_quality.md`](../audit/implementation-next/39_wp1_retrieval_quality.md)
+for all tables and the open follow-up.
+
 ### Unscoped product prior and heading rerank
 
 The unscoped path was measured with two candidate levers (2026-12-14, IBM 162
@@ -1622,4 +1636,83 @@ that changes the candidate set rather than its order; it is not a default.
 `scripts/answerability-gate.sh <run-dir> [baseline-dir]` checks FPR ≤ 10 % and
 TPR ≥ 90 % on the `answerability.json` of an eval run (exit 2 on violation,
 missing artefact or corpus drift; `--allow-corpus-drift` forces the
-comparison). `--rule=<name>` selects the gate row (default `strict`).
+comparison). `--rule=<name>` selects the gate row (default `strict`). It also
+stratifies FPR by `byProduct` and `byLang`: buckets with at least
+`KB_ANSWERABILITY_MIN_BUCKET_PROBES` probes (default 20) must stay within the
+absolute FPR threshold, smaller buckets are reported as `INFO`. See
+[`audit/implementation-next/43_wp4_evidence_trust.md`](../audit/implementation-next/43_wp4_evidence_trust.md).
+
+### WP1 German unscoped retrieval (2026-12-19)
+
+Added missing glossary aliases for free-form German questions (`Port` → `server.port`,
+`Konfigurationswerte` → `externalized configuration`, `Integrationstest` → `@SpringBootTest`,
+`flatfile` → `FlatFile`, `kopierte datenstruktur` → `COPY`, `sortierbereich` → `sort heap`),
+and extended `ProductScope` with German imperative verbs (`starte`, `beende`, `konfiguriere`, …).
+Measured on `questions-de-freeform.yaml` (35 questions, hybrid, top-10, `ignoreProduct=true`):
+
+| Metric | Baseline | WP1 | Delta |
+|---|---:|---:|---:|
+| Recall@1 | 0.486 | **0.571** | +0.085 |
+| Recall@5 | 0.771 | **0.857** | +0.086 |
+| Recall@10 | 0.800 | **0.914** | +0.114 |
+| MRR@10 | 0.576 | **0.667** | +0.091 |
+| Scope FP | 2/35 (5.7 %) | **1/35 (2.9 %)** | −1 FP |
+| p95 latency | 196 ms | 185 ms | no regression |
+
+All protected baselines (IBM, Spring, PostgreSQL, Chunking, Cross-product, Mixed) unchanged or improved. Answerability gate stays GRÜN on the larger runs. See
+[`audit/implementation-next/40_wp1_german_retrieval.md`](../audit/implementation-next/40_wp1_german_retrieval.md).
+
+### WP2 PostgreSQL section mapping (2026-12-19)
+
+Added the strong PostgreSQL signal `exclusive mode` and weak signals (`log_statement`,
+`set session`, `create database`) to `ProductScope`. Added the unscoped PostgreSQL anchor
+in `LuceneQueryFactory`: when a query names no product, carries a PostgreSQL-only signal
+(`pg_*`, `log_statement`, `autovacuum*`, `mvcc`, `deadlock_detected`,
+`sqlstate <code>`, `EXPLAIN`) and matches no other detected product, the PostgreSQL
+code boosts are applied without scoping the request. Existing PostgreSQL canonical rules
+and unscoped heading-token rerank stay unchanged; `kb.search.postgres-heading-token-boost`
+defaults to **1.0** (1.5 and 2.0 experiments were rejected and reset), and the scoped
+PostgreSQL heading rerank is opt-in (`false`). Measured on `questions-postgresql.yaml`
+(20 questions, hybrid, top-10, `ignoreProduct=true`):
+
+| Metric | Baseline | WP2 | Delta |
+|---|---:|---:|---:|
+| Recall@1 | 0.450 | **0.650** | +0.200 |
+| Recall@5 | 0.800 | **0.850** | +0.050 |
+| Recall@10 | 0.900 | **0.900** | 0.000 |
+| MRR@10 | 0.604 | **0.747** | +0.143 |
+| Scope FP | 0/20 | **0/20** | 0 |
+
+Key fixes: `pg-lock-exclusive` 5→1, `pg-explain-plan-de` 2→1,
+`pg-sqlstate-40p01` 3→1, `pg-relation-size` 2→1, `pg-create-database-4` 9→2.
+Remaining gaps: `pg-set-session` rank 9, `pg-log-statement` miss, `pg-pg-dump` rank 3.
+All 16 protected baselines unchanged or improved. The strict answerability gate on the
+20-question PostgreSQL run alone reports TPR 83.3 % (15/18 positives with hit; FPR
+2.0 %) because the sample is too small for a standalone TPR verdict; the larger IBM
+and holdout runs stay GRÜN (IBM 91.3 % TPR, holdout 90.0 % TPR, both FPR 2.0 %). See
+[`audit/implementation-next/41_wp2_postgresql_retrieval.md`](../audit/implementation-next/41_wp2_postgresql_retrieval.md).
+
+### WP3 IBM unscoped residual gaps (2026-12-19)
+
+Extended `ProductScope` with IBM-specific weak signals: Db2/z/OS and Db2/LUW (`dbrm`, `rebind`, `package cache`, `runstats`, `reorg`, `load utility`), CICS (`commarea`, `channel`, `link`, `xctl`, `return`, `getmain`, `free_main`, `dp`, `function shipping`, `transaction routing`, `ceda`, `ceci`, `dfhcsdup`, `mxt`, `akpfreq`, `sos`, `dsa`, `eib`, `dfh`, `resource definition`, `program control table`), z/OS (`ksds`, `esds`, `rrds`, `idcams`, `catalog`, `dataset naming`, `qualifier`, `generation data group`, `program object`, `link pack`, `binder`, `linkage editor`, `pdse`, `pds`, `sms`, `storage management subsystem`), COBOL (extended uppercase keywords: `REDEFINES`, `BINARY`, `SEARCH`, `SET`, `ADD`, `SUBTRACT`, `MULTIPLY`, `DIVIDE`, `IF`, `ELSE`, `END-IF`, `END-PERFORM`, `END-EVALUATE`). Weak signals now yield to all strong signals (explicit names + product patterns); multiple weak signals still accumulate among themselves.
+
+Added canonical rules for IBM unscoped queries: Db2 (`MERGE`, `LOCK TABLE`, `SAVEPOINT`, `CREATE INDEX`, `TRUNCATE TABLE`), COBOL (`SEARCH ALL`, `DECLARATIVES`, `PERFORM`, `WRITE`, `REDEFINES`, `UPPER-CASE/LOWER-CASE`). `WRITE` requires write/add/insert/append intent; `RENAME TABLE` and `LINKAGE SECTION` are not part of the rule set.
+
+Added missing German glossar aliases for CICS, COBOL, Db2, z/OS free-form questions; the redundant CICS aliases `sichere`→`secure` and `ressourcen`→`resources` are removed (global `ressourcen`→`resource` remains).
+
+Measured on `questions-ibm.yaml` (162 questions, hybrid, top-10, `ignoreProduct=true`):
+
+| Metric | Baseline | WP3 | Delta |
+|---|---:|---:|---:|
+| Recall@1 | 0.735 | **0.753** | +0.019 |
+| Recall@5 | 0.858 | **0.877** | +0.019 |
+| Recall@10 | 0.901 | **0.926** | +0.025 |
+| MRR@10 | 0.783 | **0.802** | +0.019 |
+| Scope FP | 0/162 | **0/162** | 0 |
+
+Targets: R@10 ≥ 0.90 **met**, MRR ≥ 0.80 **met** (0.802). IBM scoped improves from
+0.863 to 0.869 MRR at unchanged Recall@10 0.982. All 16 protected baselines unchanged
+or improved. Internal 240-question unscoped validation subset MRR 0.695 → 0.719.
+Frozen independent holdout unchanged at MRR 0.765 / Recall@10 0.875; strict gate
+GRÜN (FPR 2.0 % (6/303), TPR 90.0 % (126/140)). See
+[`audit/implementation-next/42_wp3_ibm_unscoped.md`](../audit/implementation-next/42_wp3_ibm_unscoped.md).

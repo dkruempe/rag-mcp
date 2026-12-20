@@ -28,6 +28,9 @@ export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MAX_FPR="${KB_ANSWERABILITY_MAX_FPR:-0.10}"
 MIN_TPR="${KB_ANSWERABILITY_MIN_TPR:-0.90}"
+# Per-product/per-language buckets need a minimum sample before they can block;
+# a bucket with 3 probes has a confidence interval far wider than the threshold.
+MIN_BUCKET_PROBES="${KB_ANSWERABILITY_MIN_BUCKET_PROBES:-20}"
 RULE="strict"
 ALLOW_CORPUS_DRIFT=0
 
@@ -86,6 +89,8 @@ for expr in "KB_ANSWERABILITY_MAX_FPR:$MAX_FPR" "KB_ANSWERABILITY_MIN_TPR:$MIN_T
     awk -v v="$value" 'BEGIN { exit !(v ~ /^[0-9]+([.][0-9]+)?$/) }' \
         || fail "${expr%%:*} ist keine Zahl: $value"
 done
+[[ "$MIN_BUCKET_PROBES" =~ ^[0-9]+$ ]] \
+    || fail "KB_ANSWERABILITY_MIN_BUCKET_PROBES ist keine Ganzzahl: $MIN_BUCKET_PROBES"
 
 find_artifact() {
     local dir="$1" name="$2" found
@@ -222,6 +227,47 @@ printf ' %s\n\n' "$status"
 
 if [[ "$status" == "ROT" ]]; then
     echo "answerability-gate: ROT (Schwelle verletzt)" >&2
+    exit 2
+fi
+
+# Per-product/per-language FPR stratification. A bucket with at least
+# MIN_BUCKET_PROBES probes must stay within MAX_FPR; smaller buckets are
+# reported as INFO because their confidence interval is too wide to block.
+# The aggregate row above stays authoritative for TPR; buckets only expose a
+# hidden FPR spike in one product or language.
+bucket_red=0
+bucket_rows="$(jq -r '
+    ["byProduct", "byLang"][] as $b
+    | (.[$b] // {}) | to_entries[]
+    | [$b, .key, (.value.probes // 0), (.value.falsePositives // 0),
+       (.value.fpr // 0)]
+    | @tsv
+' "$RUN_REPORT")"
+if [[ -n "$bucket_rows" ]]; then
+    echo "answerability-gate: Stratifizierung FPR je Bucket" \
+        "(Schwelle nur ab $MIN_BUCKET_PROBES Probes)"
+    printf '%-10s %-12s %6s %4s %7s %s\n' \
+        "Bucket" "Key" "Probes" "FP" "FPR" "Status"
+    while IFS=$'\t' read -r bucket key probes fps bucket_fpr; do
+        [[ -n "$key" ]] || continue
+        bucket_status="OK"
+        if (( probes < MIN_BUCKET_PROBES )); then
+            bucket_status="INFO"
+        elif awk -v f="$bucket_fpr" -v mf="$MAX_FPR" \
+            'BEGIN { exit !(f > mf + 1e-9) }'; then
+            bucket_status="ROT"
+            bucket_red=1
+        fi
+        printf '%-10s %-12s %6s %4s %6.1f%% %s\n' \
+            "$bucket" "$key" "$probes" "$fps" \
+            "$(awk -v v="$bucket_fpr" 'BEGIN { print v * 100 }')" \
+            "$bucket_status"
+    done <<<"$bucket_rows"
+    echo
+fi
+
+if (( bucket_red )); then
+    echo "answerability-gate: ROT (Bucket-FPR verletzt)" >&2
     exit 2
 fi
 echo "answerability-gate: GRÜN"

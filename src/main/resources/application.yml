@@ -44,6 +44,10 @@ kb:
     # Worst case: 64 entries, each a full SearchOutcome (up to 200 hits plus
     # five full chunk evidence bodies); roughly a few MB, not a byte budget.
     result-cache-size: ${KB_SEARCH_RESULT_CACHE_SIZE:64}
+    # Bound for a waiter on a coalesced identical search. A stalled leader must
+    # not pin every follower; after this timeout the waiter computes its own
+    # retrieval. 0 waits without a bound.
+    coalesce-timeout-millis: ${KB_SEARCH_COALESCE_TIMEOUT_MILLIS:30000}
     rrf-k: 60
     # BM25 weight for product-scoped requests. IBM products and spring-batch
     # override this with 5.0.
@@ -202,6 +206,12 @@ kb:
     # Heading-token overlap rerank for PostgreSQL candidates. Enabled by default;
     # set false to disable.
     postgres-heading-token-rerank-enabled: ${KB_SEARCH_POSTGRES_HEADING_TOKEN_RERANK_ENABLED:true}
+    # Heading-token overlap rerank coefficient for PostgreSQL unscoped queries.
+    # Higher values make the heading overlap more aggressive for PostgreSQL sections.
+    postgres-heading-token-boost: ${KB_SEARCH_POSTGRES_HEADING_TOKEN_BOOST:1.0}
+    # Experimental, default off: heading-token overlap rerank for PostgreSQL
+    # product-scoped requests.
+    postgres-scoped-heading-token-rerank-enabled: ${KB_SEARCH_POSTGRES_SCOPED_HEADING_TOKEN_RERANK_ENABLED:false}
     # Allow product-scoped canonical query rules to append their canonical term
     # for unscoped requests (no product filter). Enabled by default.
     unscoped-canonical-rules-enabled: ${KB_SEARCH_UNSCOPED_CANONICAL_RULES_ENABLED:true}
