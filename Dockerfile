@@ -11,7 +11,7 @@ COPY frontend ./
 RUN npm run build
 
 # Build stage: keep the Maven/JDK toolchain out of the runtime image.
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /workspace
 
 # Resolve dependencies in their own layer so source-only changes stay fast.
