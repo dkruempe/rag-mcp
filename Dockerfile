@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Frontend stage: Node is build-only and never reaches the runtime image.
-FROM node:24-bookworm-slim AS frontend
+FROM node:25-bookworm-slim AS frontend
 WORKDIR /workspace/frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
