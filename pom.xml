@@ -49,7 +49,7 @@
         <pdfbox.version>3.0.8</pdfbox.version>
         <jai-imageio.version>1.4.0</jai-imageio.version>
         <jsoup.version>1.24.1</jsoup.version>
-        <jgit.version>7.8.1.202611041320-r</jgit.version>
+        <jgit.version>8.0.0.202612020050-r</jgit.version>
         <commonmark.version>0.33.0</commonmark.version>
         <onnxruntime.version>1.32.0</onnxruntime.version>
         <djl.version>0.40.0</djl.version>
