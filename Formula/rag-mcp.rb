@@ -4,10 +4,10 @@ require "securerandom"
 class RagMcp < Formula
   desc "Local knowledge base with MCP search, citations and offline embeddings"
   homepage "https://github.com/dkruempe/rag-mcp"
-  url "https://github.com/dkruempe/rag-mcp/releases/download/v0.3.0/kb-0.3.0.tar.gz"
-  sha256 "8ea6274aea14cbb776c8cb6df4b853edb1612bac7ba64650e29e0896be1477ce"
+  url "https://github.com/dkruempe/rag-mcp/releases/download/v0.4.0/kb-0.4.0.tar.gz"
+  sha256 "d51fcba2ee48ffbc1b1dc54e5e44893a573a57919957139869df2aa49b20a739"
   license "Apache-2.0"
-  version "0.3.0"
+  version "0.4.0"
 
   depends_on "openjdk@21"
 
