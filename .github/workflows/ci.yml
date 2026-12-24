@@ -353,7 +353,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        # ARM64 uses the current macos-26 runner: the macos-15 ARM64 pool
+        # repeatedly queued jobs for >15 minutes while macos-26 starts promptly.
+        os: [macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -519,7 +521,7 @@ jobs:
   installer-homebrew:
     name: installer (Homebrew)
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - name: Checkout
