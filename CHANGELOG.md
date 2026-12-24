@@ -4,7 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-24
+
+### Reliability phase — evidence, maintainability and operations (2026-12-24)
+
+- Added a second independent frozen holdout (`questions-holdout-second.yaml`, 228
+  questions, 17 products, 8 categories) with 30 companion negative probes, SHA-256
+  manifest, `scripts/holdout-second-check.py` guard and a CI docs-job step. Hybrid
+  top-10: Recall@10 **0.851**, MRR@10 **0.692**, nDCG@10 **0.731**; the existing
+  frozen 160-question holdout still measures 0.875 / 0.765. Both existing holdout
+  manifests are unchanged.
+- Decomposed `AnswerabilityGate.evaluatePage` into cohesive helpers (PMD cognitive
+  complexity 49 violation removed; PMD priority 1–2 remains 0) and added 11
+  characterization tests. Recorded the full audit (`audit/next-phase/00`–`09`):
+  retrieval failure analysis, answerability evaluation (strict FPR 2.0 % /
+  TPR@hit10 92.5 %, AUROC 0.9496), performance measurements under 2 CPU/4 GB and
+  4 CPU/8 GB cgroups, short soak and recovery drills. Groundedness and a 24 h soak
+  remain explicitly blocked.
+- Dependency updates: Spring Boot 4.2.1, H2 2.6.260, Lucene 10.6.1, MCP SDK 2.2.1,
+  DJL 0.41.0, git-commit-id 10.1.1, exec-maven-plugin 3.8.0; `actions/setup-node` v7.
+- Fixed the flaky `MutationCoordinatorTest.directIngestAndAdminJobCannotBothActivate`
+  race so CI on `main` is deterministic.
 
 ### Evaluation integrity — WP0 (2026-12-18)
 
