@@ -173,8 +173,14 @@ class MutationCoordinatorTest {
             release.await();
             return EMPTY_REPORT;
         });
+        JobExecution running = execution(BatchStatus.STARTED);
         JobExecution completed = execution(BatchStatus.COMPLETED);
-        when(jobExplorer.getJobExecution(43L)).thenReturn(completed);
+        // Keep the ingest lease held until the test releases it. If the fake
+        // execution completed immediately, a direct-ingest attempt could finish
+        // and release the guard before the admin attempt acquired it, so both
+        // calls succeed sequentially and the XOR assertion becomes flaky.
+        when(jobExplorer.getJobExecution(43L))
+                .thenAnswer(invocation -> release.getCount() > 0 ? running : completed);
         JobLauncher launcher = mock(JobLauncher.class);
         when(launcher.run(any(Job.class), any(JobParameters.class)))
                 .thenAnswer(invocation -> new JobExecution(43L,
