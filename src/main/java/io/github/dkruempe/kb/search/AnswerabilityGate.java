@@ -85,140 +85,19 @@ public final class AnswerabilityGate {
         String topHit = input.evidence() == null ? null : input.evidence().topHit();
         String window = input.evidence() == null ? null : input.evidence().window();
         TermStats stats = input.stats() == null ? TermStats.UNAVAILABLE : input.stats();
-
-        Answerability.Verdict v1Original = answerability.evaluate(
-                input.query(), input.page(), topHit, window, input.product());
-        Answerability.Verdict v1 = v1Original;
         double expandedThreshold = input.german()
                 ? Answerability.DEFAULT_THRESHOLD_GERMAN
                 : answerability.threshold();
-        Answerability.Verdict v1Expanded = null;
-        if (!input.effectiveQuery().equals(input.query())) {
-            // German questions are expanded to English before retrieval. The
-            // evidence is English, the question is not, so keep the better
-            // supported verdict. Answerable-first: an unanswerable expanded
-            // phrasing must never veto an answerable original.
-            v1Expanded = answerability.evaluate(input.effectiveQuery(), input.page(), topHit,
-                    window, expandedThreshold, input.product());
-            v1 = preferAnswerable(v1Original, v1Expanded);
-        }
-        Answerability.Verdict mixed = answerability.evaluateMixed(
-                input.query(), input.page(), topHit, window, v1Original);
-        Answerability.Verdict expandedMixed = null;
-        if (v1Expanded != null) {
-            expandedMixed = answerability.evaluateMixed(input.effectiveQuery(), input.page(),
-                    topHit, window, expandedThreshold, v1Expanded);
-            mixed = preferAnswerable(mixed, expandedMixed);
-        }
-        Answerability.Verdict strict = null;
-        if ("strict".equals(rule) || input.explain()) {
-            // Exact technical identifiers may be proven by the top-5 coverage
-            // bodies plus the snippets of the reachable ten-hit head: a key can
-            // sit past the snippet in a top-5 body, and a command's parameters
-            // can sit in the sixth hit. SearchService guarantees the ten-hit
-            // head independently of the caller's top_k/offset. Proper nouns are
-            // checked against the top-5 evidence window only: a product name in
-            // an unrelated lower-ranked hit must not validate a generic top-5
-            // passage. Strict keeps the v1/mixed confidence scalar
-            // (term_coverage_v1).
-            String entityText = (window == null ? "" : window) + "\n"
-                    + entityWindow(input.ranked());
-            String properWindow = window != null ? window : entityText;
-            strict = answerability.evaluateStrict(input.query(), input.page(), topHit,
-                    entityText, properWindow, mixed, stats, !input.german(), input.german());
-            if (expandedMixed != null) {
-                Answerability.Verdict expandedStrict = answerability.evaluateStrict(
-                        input.effectiveQuery(), input.page(), topHit, entityText, properWindow,
-                        expandedMixed, stats, true, input.german());
-                strict = preferAnswerable(strict, expandedStrict);
-            }
-        }
-        Answerability.Verdict v2 = null;
-        AnswerabilityFeatures features = null;
-        if (stats.available()) {
-            v2 = answerability.evaluateRanked(input.query(), input.page(), topHit, window, stats,
-                    v1Original);
-            if (v1Expanded != null) {
-                Answerability.Verdict expandedV2 = answerability.evaluateRanked(
-                        input.effectiveQuery(), input.page(), topHit, window,
-                        expandedThreshold, stats, v1Expanded);
-                v2 = preferAnswerable(v2, expandedV2);
-            }
-            features = AnswerabilityFeatures.extract(input.query(), featureWindow(input.ranked()),
-                    topHit, window, stats, input.vectorScores(), input.german());
-            if (!input.effectiveQuery().equals(input.query())) {
-                // Retrieval ran on the expanded English query and the evidence is
-                // English, so the feature row is taken from that same query. The
-                // German flag still records the original phrasing. Choosing
-                // per-model would make training and serving disagree about which
-                // row was scored.
-                features = AnswerabilityFeatures.extract(input.effectiveQuery(),
-                        featureWindow(input.ranked()), topHit, window, stats,
-                        input.vectorScores(), input.german());
-            }
-        }
 
-        Answerability.Verdict verdict;
-        Double calibratedProbability = null;
-        String method = Answerability.METHOD_V1;
-        boolean calibrationDegraded = false;
-        if ("calibrated".equals(rule)) {
-            Optional<AnswerabilityModel> model = calibratedModel;
-            if (model.isPresent() && features != null) {
-                calibratedProbability = model.get().probability(features);
-                boolean answerable = calibratedProbability >= model.get().threshold();
-                method = AnswerabilityModel.METHOD;
-                verdict = new Answerability.Verdict(answerable, calibratedProbability,
-                        features.idfCoverageTop1(), features.idfCoverageTop5(),
-                        v1.identifierAnchored(),
-                        answerable ? Answerability.REASON_CONFIDENT
-                                : Answerability.REASON_LOW_COVERAGE);
-            } else {
-                calibrationDegraded = true;
-                log.warn("Answerability rule 'calibrated' selected but {}; falling back to {}",
-                        model.isEmpty() ? "no usable model is available"
-                                : "no feature row is available",
-                        Answerability.METHOD_V1);
-                verdict = v1;
-            }
-        } else if ("v2".equals(rule) && v2 != null) {
-            verdict = v2;
-            method = Answerability.METHOD_V2;
-        } else if ("mixed".equals(rule) && mixed != null) {
-            verdict = mixed;
-            method = Answerability.METHOD_MIXED;
-        } else if ("strict".equals(rule) && strict != null) {
-            verdict = strict;
-            method = Answerability.METHOD_STRICT;
-        } else {
-            verdict = v1;
-        }
+        V1Verdicts v1 = evaluateV1(input, topHit, window, expandedThreshold);
+        MixedVerdicts mixed = evaluateMixed(input, topHit, window, expandedThreshold, v1);
+        Answerability.Verdict strict = evaluateStrict(rule, input, topHit, window, mixed, stats);
+        RankedVerdicts ranked = evaluateRanked(input, topHit, window, expandedThreshold, v1,
+                stats);
 
-        // Product mismatch is an override, not a gate: the active rule still names
-        // answerability_method. A question that names exactly one product must not
-        // be answered by a hit from another product, however well the terms
-        // overlap. Ambiguous queries and empty pages keep their verdict.
-        if (!Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())
-                && !Answerability.REASON_TOO_GENERIC.equals(verdict.reason())) {
-            List<String> detected = ProductScope.detectProducts(input.query());
-            if (detected.size() == 1 && !input.ranked().isEmpty()) {
-                // The mismatch rule is a property of the reachable ranked head,
-                // not of the requested page: paging must not flip the verdict.
-                if (productMismatch(detected.get(0), input.ranked())) {
-                    verdict = Answerability.productMismatch(verdict);
-                }
-            }
-        }
-
-        // Unresolved same-scope value conflicts are a trust failure, not a
-        // context difference: the evidence contradicts itself for the same
-        // product/version scope. Cross-product and cross-version conflicts stay
-        // answerable because the manuals may legitimately differ.
-        if (verdict.answerable()
-                && EvidenceClusters.hasUnresolvedSameScopeValueConflict(
-                        input.ranked(), input.query())) {
-            verdict = Answerability.conflictingEvidence(verdict);
-        }
+        RuleDecision decision = selectDecision(rule, v1.preferred(), ranked.v2(),
+                mixed.preferred(), strict, ranked.features());
+        Answerability.Verdict verdict = applyOverrides(input, decision.verdict());
 
         // The reported scalar must be the score the decision was based on. An
         // earlier version replaced it with an IDF view for display, which made a
@@ -226,17 +105,192 @@ public final class AnswerabilityGate {
         // verdict (v1 0.48 against a 0.40 threshold) display 0.22. The verdict's
         // own confidence keeps the number, the threshold and the answerability
         // sentence consistent. coverageV1 stays available for diagnostics.
-        double coverageV1 = v1.confidence();
+        double coverageV1 = v1.preferred().confidence();
         double reportedConfidence = verdict.confidence();
         String confidenceBasis = verdict.identifierAnchored()
                 ? SearchResult.CONFIDENCE_BASIS_IDENTIFIER
                 : SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE;
-        if (calibratedProbability != null) {
+        if (decision.calibratedProbability() != null) {
             confidenceBasis = SearchResult.CONFIDENCE_BASIS_CALIBRATED;
         }
-        return new Result(verdict, v1, v2, mixed, strict, features, calibratedProbability,
-                method, reportedConfidence, confidenceBasis, coverageV1, statusOf(verdict),
-                calibrationDegraded);
+        return new Result(verdict, v1.preferred(), ranked.v2(), mixed.preferred(), strict,
+                ranked.features(), decision.calibratedProbability(), decision.method(),
+                reportedConfidence, confidenceBasis, coverageV1, statusOf(verdict),
+                decision.calibrationDegraded());
+    }
+
+    /** v1 for the original phrasing, for the expanded query, and the preferred one. */
+    private record V1Verdicts(Answerability.Verdict original,
+            Answerability.Verdict expanded, Answerability.Verdict preferred) {
+    }
+
+    /** Mixed verdicts for the original/expanded query and the preferred one. */
+    private record MixedVerdicts(Answerability.Verdict preferred,
+            Answerability.Verdict expanded) {
+    }
+
+    /** Ranked-model verdict and feature row extracted when statistics exist. */
+    private record RankedVerdicts(Answerability.Verdict v2, AnswerabilityFeatures features) {
+    }
+
+    /** Active verdict selected for the configured rule plus its reporting fields. */
+    private record RuleDecision(Answerability.Verdict verdict, String method,
+            Double calibratedProbability, boolean calibrationDegraded) {
+    }
+
+    private V1Verdicts evaluateV1(Input input, String topHit, String window,
+            double expandedThreshold) {
+        Answerability.Verdict original = answerability.evaluate(
+                input.query(), input.page(), topHit, window, input.product());
+        Answerability.Verdict expanded = null;
+        Answerability.Verdict preferred = original;
+        if (!input.effectiveQuery().equals(input.query())) {
+            // German questions are expanded to English before retrieval. The
+            // evidence is English, the question is not, so keep the better
+            // supported verdict. Answerable-first: an unanswerable expanded
+            // phrasing must never veto an answerable original.
+            expanded = answerability.evaluate(input.effectiveQuery(), input.page(), topHit,
+                    window, expandedThreshold, input.product());
+            preferred = preferAnswerable(original, expanded);
+        }
+        return new V1Verdicts(original, expanded, preferred);
+    }
+
+    private MixedVerdicts evaluateMixed(Input input, String topHit, String window,
+            double expandedThreshold, V1Verdicts v1) {
+        Answerability.Verdict mixed = answerability.evaluateMixed(
+                input.query(), input.page(), topHit, window, v1.original());
+        Answerability.Verdict expandedMixed = null;
+        if (v1.expanded() != null) {
+            expandedMixed = answerability.evaluateMixed(input.effectiveQuery(), input.page(),
+                    topHit, window, expandedThreshold, v1.expanded());
+            mixed = preferAnswerable(mixed, expandedMixed);
+        }
+        return new MixedVerdicts(mixed, expandedMixed);
+    }
+
+    private Answerability.Verdict evaluateStrict(String rule, Input input, String topHit,
+            String window, MixedVerdicts mixed, TermStats stats) {
+        if (!"strict".equals(rule) && !input.explain()) {
+            return null;
+        }
+        // Exact technical identifiers may be proven by the top-5 coverage
+        // bodies plus the snippets of the reachable ten-hit head: a key can
+        // sit past the snippet in a top-5 body, and a command's parameters
+        // can sit in the sixth hit. SearchService guarantees the ten-hit
+        // head independently of the caller's top_k/offset. Proper nouns are
+        // checked against the top-5 evidence window only: a product name in
+        // an unrelated lower-ranked hit must not validate a generic top-5
+        // passage. Strict keeps the v1/mixed confidence scalar
+        // (term_coverage_v1).
+        String entityText = (window == null ? "" : window) + "\n"
+                + entityWindow(input.ranked());
+        String properWindow = window != null ? window : entityText;
+        Answerability.Verdict strict = answerability.evaluateStrict(input.query(),
+                input.page(), topHit, entityText, properWindow, mixed.preferred(), stats,
+                !input.german(), input.german());
+        if (mixed.expanded() != null) {
+            Answerability.Verdict expandedStrict = answerability.evaluateStrict(
+                    input.effectiveQuery(), input.page(), topHit, entityText, properWindow,
+                    mixed.expanded(), stats, true, input.german());
+            strict = preferAnswerable(strict, expandedStrict);
+        }
+        return strict;
+    }
+
+    private RankedVerdicts evaluateRanked(Input input, String topHit, String window,
+            double expandedThreshold, V1Verdicts v1, TermStats stats) {
+        if (!stats.available()) {
+            return new RankedVerdicts(null, null);
+        }
+        Answerability.Verdict v2 = answerability.evaluateRanked(input.query(), input.page(),
+                topHit, window, stats, v1.original());
+        if (v1.expanded() != null) {
+            Answerability.Verdict expandedV2 = answerability.evaluateRanked(
+                    input.effectiveQuery(), input.page(), topHit, window,
+                    expandedThreshold, stats, v1.expanded());
+            v2 = preferAnswerable(v2, expandedV2);
+        }
+        AnswerabilityFeatures features = AnswerabilityFeatures.extract(input.query(),
+                featureWindow(input.ranked()), topHit, window, stats, input.vectorScores(),
+                input.german());
+        if (!input.effectiveQuery().equals(input.query())) {
+            // Retrieval ran on the expanded English query and the evidence is
+            // English, so the feature row is taken from that same query. The
+            // German flag still records the original phrasing. Choosing
+            // per-model would make training and serving disagree about which
+            // row was scored.
+            features = AnswerabilityFeatures.extract(input.effectiveQuery(),
+                    featureWindow(input.ranked()), topHit, window, stats,
+                    input.vectorScores(), input.german());
+        }
+        return new RankedVerdicts(v2, features);
+    }
+
+    private RuleDecision selectDecision(String rule, Answerability.Verdict v1,
+            Answerability.Verdict v2, Answerability.Verdict mixed,
+            Answerability.Verdict strict, AnswerabilityFeatures features) {
+        if ("calibrated".equals(rule)) {
+            Optional<AnswerabilityModel> model = calibratedModel;
+            if (model.isPresent() && features != null) {
+                double calibratedProbability = model.get().probability(features);
+                boolean answerable = calibratedProbability >= model.get().threshold();
+                Answerability.Verdict verdict = new Answerability.Verdict(answerable,
+                        calibratedProbability, features.idfCoverageTop1(),
+                        features.idfCoverageTop5(), v1.identifierAnchored(),
+                        answerable ? Answerability.REASON_CONFIDENT
+                                : Answerability.REASON_LOW_COVERAGE);
+                return new RuleDecision(verdict, AnswerabilityModel.METHOD,
+                        calibratedProbability, false);
+            }
+            log.warn("Answerability rule 'calibrated' selected but {}; falling back to {}",
+                    model.isEmpty() ? "no usable model is available"
+                            : "no feature row is available",
+                    Answerability.METHOD_V1);
+            return new RuleDecision(v1, Answerability.METHOD_V1, null, true);
+        }
+        if ("v2".equals(rule) && v2 != null) {
+            return new RuleDecision(v2, Answerability.METHOD_V2, null, false);
+        }
+        if ("mixed".equals(rule) && mixed != null) {
+            return new RuleDecision(mixed, Answerability.METHOD_MIXED, null, false);
+        }
+        if ("strict".equals(rule) && strict != null) {
+            return new RuleDecision(strict, Answerability.METHOD_STRICT, null, false);
+        }
+        return new RuleDecision(v1, Answerability.METHOD_V1, null, false);
+    }
+
+    /**
+     * Product mismatch is an override, not a gate: the active rule still names
+     * answerability_method. A question that names exactly one product must not
+     * be answered by a hit from another product, however well the terms
+     * overlap. Ambiguous queries and empty pages keep their verdict.
+     *
+     * <p>Unresolved same-scope value conflicts are a trust failure, not a
+     * context difference: the evidence contradicts itself for the same
+     * product/version scope. Cross-product and cross-version conflicts stay
+     * answerable because the manuals may legitimately differ.</p>
+     */
+    private Answerability.Verdict applyOverrides(Input input, Answerability.Verdict verdict) {
+        Answerability.Verdict overridden = verdict;
+        if (!Answerability.REASON_OFFSET_EXHAUSTED.equals(overridden.reason())
+                && !Answerability.REASON_TOO_GENERIC.equals(overridden.reason())) {
+            List<String> detected = ProductScope.detectProducts(input.query());
+            if (detected.size() == 1 && !input.ranked().isEmpty()) {
+                // The mismatch rule is a property of the reachable ranked head,
+                // not of the requested page: paging must not flip the verdict.
+                if (productMismatch(detected.get(0), input.ranked())) {
+                    overridden = Answerability.productMismatch(overridden);
+                }
+            }
+        }
+        if (overridden.answerable()
+                && EvidenceClusters.hasUnresolvedSameScopeValueConflict(
+                        input.ranked(), input.query())) {
+            overridden = Answerability.conflictingEvidence(overridden);
+        }
+        return overridden;
     }
 
     /**

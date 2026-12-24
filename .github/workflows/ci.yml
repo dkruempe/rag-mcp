@@ -35,6 +35,12 @@ jobs:
       - name: Check frozen holdout manifest
         run: scripts/check-holdout.sh
 
+      - name: Check independent holdout
+        run: python3 scripts/holdout-independence-check.py
+
+      - name: Check second independent holdout
+        run: python3 scripts/holdout-second-check.py
+
       - name: Report evaluation set overlap (non-blocking)
         run: scripts/check-eval-overlap.sh
 

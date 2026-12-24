@@ -635,6 +635,12 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 && unscoped
                 && !io.github.dkruempe.kb.search.ZeroHitDiagnosis.looksGerman(
                         request.query());
+        boolean postgresScopedHeadingTokenRerank =
+                properties.getSearch().isPostgresScopedHeadingTokenRerankEnabled()
+                && !unscoped
+                && "postgresql".equals(io.github.dkruempe.kb.search.ProductScope.normalize(request.product()))
+                && !io.github.dkruempe.kb.search.ZeroHitDiagnosis.looksGerman(
+                        request.query());
         boolean headingTokenIbm = ibmScope || unscopedHeadingTokenRerank;
         io.github.dkruempe.kb.search.EffectiveProductProfile effective =
                 queries.effectiveProfile();
@@ -644,7 +650,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // Query tokenisation, stemming and identifier detection are the same for
         // every candidate; do them once, not ~93 times.
         HeadingTokenRerank.QueryContext headingQuery =
-                (headingTokenIbm || postgresHeadingTokenRerank) && headingTokens
+                (headingTokenIbm || postgresHeadingTokenRerank || postgresScopedHeadingTokenRerank) && headingTokens
                 ? HeadingTokenRerank.prepareQuery(request.query(), !identifiers.isEmpty())
                 : null;
         // Heading signal: exact cosine between the query and the stored heading
@@ -724,14 +730,18 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             double rawScore = entry.getValue();
             double score = rawScore;
             if (headingQuery != null && candidate != null) {
+                boolean includePostgres = postgresHeadingTokenRerank || postgresScopedHeadingTokenRerank;
+                double coefficient = includePostgres
+                        ? properties.getSearch().getPostgresHeadingTokenBoost()
+                        : properties.getSearch().getHeadingTokenBoost();
                 score = HeadingTokenRerank.adjust(score,
                         candidate.document().get(LuceneFields.PRODUCT),
                         headingQuery,
                         candidate.document().get(LuceneFields.HEADING_PATH),
                         properties.getSearch().isIdentifierBoost(),
-                        properties.getSearch().getHeadingTokenBoost(),
+                        coefficient,
                         properties.getSearch().isHeadingTokenLeafOnly(),
-                        postgresHeadingTokenRerank,
+                        includePostgres,
                         properties.getSearch().isCicsIdentifierHeadingRerankEnabled(),
                         headingTokenIbm);
             }

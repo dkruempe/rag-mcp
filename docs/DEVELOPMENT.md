@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 supersedes: []
 ---
 
@@ -383,12 +383,105 @@ questions with a null gold product are excluded and reported separately as
 
 Eval fixtures exist twice (`src/main/resources/eval` and `src/test/resources/eval`);
 `scripts/check-eval-fixtures.sh` compares all `*.yaml` recursively by relative path,
-including `eval/holdout/questions-holdout.yaml`. `scripts/check-holdout.sh` verifies the
-frozen holdout SHA manifest and runs in the docs CI job. The 240-question holdout is an
-**internal validation subset**, not an independent holdout: all 240 IDs also occur in
-top-level development sets (265 overlapping entries across 20 files).
-`scripts/check-eval-overlap.sh` is a read-only report of that overlap (exit 0) and runs
-non-blocking in CI; a genuinely disjoint holdout is backlog.
+including both `eval/holdout/questions-holdout.yaml` and
+`eval/holdout/questions-holdout-new.yaml`. `scripts/check-holdout.sh` verifies the
+frozen holdout SHA manifest (both YAML entries) and runs in the docs CI job.
+`scripts/holdout-independence-check.py` also runs in that job and validates the
+independent holdout schema, product quotas, uniqueness, mirror bytes and zero
+ID/text overlap with development sets and the historical holdout. `HoldoutFreezeTest`
+enforces the same data contract in every Maven build without a corpus (5 tests:
+both manifests, byte-identical mirror, schema/quotas/categories, zero dev ID/text
+overlap, historical shape).
+
+`questions-holdout-new.yaml` is the frozen 160-question **independent holdout**
+(SHA-256 `292701a76b4a3da4d2c9f509ec1447441f9b5f276303f835d6fb3878a6033203`, 17
+product quotas, 10 German paraphrases, zero ID/text overlap). Measured once on the
+isolated frozen corpus in WP0: Recall@10 0.875, MRR@10 0.765; strict answerability
+FPR 1.65 % (5/303), TPR@hit10 90.0 % (126/140), gate GRÜN; see
+[`audit/implementation-next/wp0-metric-sheet.md`](../audit/implementation-next/wp0-metric-sheet.md).
+The WP1 retrieval pass (2026-12-18) used the one Holdout measurement on a
+heading-token-rerank candidate: it improved MRR@10 to 0.794 and Recall@1 to
+0.744, but strict TPR@hit10 fell to 89.3 % (125/140) and the gate turned ROT, so
+the candidate was rejected and the defaults remain the WP0 baseline; details in
+[`audit/implementation-next/39_wp1_retrieval_quality.md`](../audit/implementation-next/39_wp1_retrieval_quality.md).
+Until a fresh independent holdout is frozen, any further default change has no
+independent confirmation.
+
+### WP1 German unscoped retrieval (2026-12-19)
+
+Added missing glossary aliases and German imperative verbs (the later CICS alias
+cleanup is recorded in WP3). Measured on `questions-de-freeform.yaml` (35 questions,
+hybrid, top-10, `ignoreProduct=true`): Recall@1 0.486 → 0.571, Recall@5 0.771 → 0.857,
+Recall@10 0.800 → 0.914, MRR@10 0.576 → 0.667, Scope FP 2/35 → 1/35.
+All protected baselines maintained. Answerability gate GRÜN on the larger runs.
+
+### WP2 PostgreSQL section mapping (2026-12-19)
+
+Extended `ProductScope` with the strong signal `exclusive mode` and PostgreSQL weak
+signals (`log_statement`, `set session`, `create database`). Added the
+`LuceneQueryFactory` unscoped PostgreSQL anchor: for `product=null` queries carrying a
+PostgreSQL-only signal (`pg_*`, `log_statement`, `autovacuum*`, `mvcc`,
+`deadlock_detected`, `sqlstate <code>`, `EXPLAIN`) with no other detected product,
+PostgreSQL code boosts apply without scoping the request. Existing PostgreSQL
+canonical rules and unscoped heading-token rerank stay unchanged;
+`kb.search.postgres-heading-token-boost` defaults to 1.0 and the scoped PostgreSQL
+heading rerank stays opt-in (`false`). Measured on `questions-postgresql.yaml`
+(20 questions, hybrid, top-10, `ignoreProduct=true`): Recall@1 0.450 → 0.650,
+Recall@5 0.800 → 0.850, Recall@10 0.900 (target met), MRR@10 0.604 → 0.747
+(+0.143, target 0.70 met), Scope FP 0/20. All protected baselines maintained.
+The strict answerability gate is GRÜN on the larger IBM/holdout runs; the 20-question
+PostgreSQL run alone has only 18 positives with hit (TPR 83.3 %, FPR 2.0 %) and is
+too small for a standalone TPR verdict.
+
+### WP3 IBM unscoped residual gaps (2026-12-19)
+
+Extended `ProductScope` with IBM-specific weak signals (Db2/z/OS, CICS, z/OS, extended
+COBOL uppercase keywords) and fixed precedence so weak signals yield to any strong
+signal while still accumulating among themselves. Added canonical rules for Db2
+(`MERGE`, `LOCK TABLE`, `SAVEPOINT`, `CREATE INDEX`, `TRUNCATE TABLE`) and COBOL
+(`SEARCH ALL`, `UPPER-CASE LOWER-CASE`, `DECLARATIVES`, `PERFORM`, `WRITE`,
+`REDEFINES`), plus German aliases (with redundant CICS aliases removed).
+Measured on `questions-ibm.yaml` (162 questions, hybrid, top-10,
+`ignoreProduct=true`): Recall@1 0.735 → 0.753, Recall@5 0.858 → 0.877,
+Recall@10 0.901 → 0.926, MRR@10 0.783 → 0.802 (+0.019, target 0.80 met),
+Scope FP 0/162. IBM scoped MRR 0.863 → 0.869 at unchanged Recall@10 0.982.
+Internal 240-question unscoped validation subset MRR 0.695 → 0.719. All protected
+baselines maintained; frozen independent holdout unchanged (0.765 MRR, Recall@10
+0.875) and strict gate GRÜN (FPR 2.0 %, TPR 90.0 %).
+
+### WP4 evidence trust — stratified gate (2026-12-19)
+
+`scripts/answerability-gate.sh` now also stratifies FPR by product (`byProduct`) and
+language (`byLang`) from `answerability.json`. A bucket with at least
+`KB_ANSWERABILITY_MIN_BUCKET_PROBES` (default 20) probes must stay within
+`KB_ANSWERABILITY_MAX_FPR`; smaller buckets are reported as `INFO` and never block.
+`scripts/answerability-gate-selftest.sh` covers green, red and small-bucket cases.
+The independent holdout remains FPR 2.0 % (6/303), TPR@hit10 90.0 %, gate GRÜN.
+All product/language buckets stay within threshold or are `INFO`; details in
+[`audit/implementation-next/43_wp4_evidence_trust.md`](../audit/implementation-next/43_wp4_evidence_trust.md).
+
+### WP5 reliability — bounded coalesced waits (2026-12-19)
+
+Identical concurrent searches still coalesce on one leader, but a waiter now stops
+waiting after `kb.search.coalesce-timeout-millis` (default 30000, `0` = unbounded)
+and computes its own retrieval instead of hanging on a stalled leader.
+`SearchServiceTest::coalescedWaiterComputesIndependentlyWhenLeaderStalls` covers the
+fallback. Details:
+[`audit/implementation-next/44_wp5_reliability.md`](../audit/implementation-next/44_wp5_reliability.md).
+
+### WP6 UX — canonical search URLs (2026-12-19)
+
+`SearchPage` canonicalizes its query string on load: default values (`mode=auto`,
+`top_k=8`, `page=1`) and empty filters are dropped, `q` is trimmed, invalid values
+fall back to defaults, and the URL is rewritten with `replace` without a history
+entry. `searchPage.test.tsx` covers canonicalization, parameter order and invalid
+values, and fixes a test that matched the live-region duplicate of the reason text.
+Details: [`audit/implementation-next/45_wp6_ux_urls.md`](../audit/implementation-next/45_wp6_ux_urls.md).
+
+`questions-holdout.yaml` is the historical 240-question **internal validation subset**,
+not independent: all 240 IDs also occur in top-level development sets (265 overlapping
+entries across 20 files). `scripts/check-eval-overlap.sh` is a read-only report of that
+overlap (exit 0) and runs non-blocking in CI.
 
 A run with `--kb.eval.negatives=...` writes, next to `answerability-audit.md`, a
 machine-readable `answerability.json` (FPR/TPR of the configured rule plus the
@@ -410,7 +503,10 @@ scripts/answerability-gate.sh data/eval/reload-<UTC> data/eval/baseline
 
 `answerability-gate.sh` checks absolute **FPR ≤ 10 %** and **TPR ≥ 90 %**
 (`KB_ANSWERABILITY_MAX_FPR`, `KB_ANSWERABILITY_MIN_TPR`) on the row
-`--rule=<name>` (default `strict`). With a baseline it additionally compares the
+`--rule=<name>` (default `strict`) and stratifies FPR by product (`byProduct`)
+and language (`byLang`): any bucket with at least
+`KB_ANSWERABILITY_MIN_BUCKET_PROBES` (default 20) probes must also stay within
+`KB_ANSWERABILITY_MAX_FPR`. With a baseline it additionally compares the
 corpus fingerprint from `eval-report.json`; drift and missing/broken
 artefacts end with exit 2, `--allow-corpus-drift` forces the comparison.
 `scripts/answerability-gate-selftest.sh` covers the exit cases.

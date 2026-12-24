@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { LiveRegionProvider } from "../../src/app/LiveRegion";
 import { SearchPage } from "../../src/features/search/SearchPage";
 import { fetchSearch } from "../../src/api/public";
@@ -101,6 +101,31 @@ function renderSearchPage(entry = "/search?q=db2start") {
   );
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location-search">{location.search}</output>;
+}
+
+function renderSearchPageWithLocation(entry: string) {
+  return render(
+    <LiveRegionProvider>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/search"
+            element={
+              <>
+                <LocationProbe />
+                <SearchPage />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </LiveRegionProvider>,
+  );
+}
+
 describe("SearchPage", () => {
   beforeEach(() => {
     vi.mocked(fetchSearch).mockReset();
@@ -141,9 +166,13 @@ describe("SearchPage", () => {
 
     renderSearchPage();
 
-    await screen.findByRole("heading", { name: "Partial evidence" });
+    const heading = await screen.findByRole("heading", { name: "Partial evidence" });
+    // Scope to the visible answerability section: the live region repeats the
+    // same reason text for screen readers.
+    const answerability = heading.closest("section");
+    expect(answerability).not.toBeNull();
     expect(
-      screen.getByText(/Some products in the question have answerable evidence/),
+      within(answerability!).getByText(/Some products in the question have answerable evidence/),
     ).toBeInTheDocument();
     expect(screen.getByText("Partial evidence below")).toBeInTheDocument();
     expect(screen.queryByText("Weak matches below")).not.toBeInTheDocument();
@@ -263,6 +292,63 @@ describe("SearchPage", () => {
     expect(screen.getAllByText("Search service unavailable")).toHaveLength(1);
     const live = container.querySelector('[role="status"][aria-atomic="true"]');
     expect(live?.textContent ?? "").not.toContain("Search service unavailable");
+  });
+
+  it("canonicalizes default and empty query parameters on load", async () => {
+    vi.mocked(fetchSearch).mockResolvedValue(searchData(testResult()));
+
+    renderSearchPageWithLocation(
+      "/search?q=%20db2start%20&mode=auto&product=&lang=&top_k=8&page=1&unexpected=1",
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location-search")).toHaveTextContent("?q=db2start"),
+    );
+    expect(fetchSearch).toHaveBeenCalledTimes(1);
+    expect(fetchSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ q: "db2start", mode: "auto", topK: 8, offset: 0 }),
+      expect.anything(),
+    );
+  });
+
+  it("keeps explicit non-default parameters in canonical order", async () => {
+    vi.mocked(fetchSearch).mockResolvedValue(searchData(testResult()));
+
+    renderSearchPageWithLocation(
+      "/search?top_k=12&product=db2-luw&q=lock%20table&mode=hybrid&lang=en&license_tag=MIT&page=2",
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location-search")).toHaveTextContent(
+        "?q=lock+table&mode=hybrid&product=db2-luw&lang=en&license_tag=MIT&top_k=12&page=2",
+      ),
+    );
+    expect(fetchSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        q: "lock table",
+        mode: "hybrid",
+        product: "db2-luw",
+        lang: "en",
+        licenseTag: "MIT",
+        topK: 12,
+        offset: 12,
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("drops invalid mode, top_k and page values instead of sending them", async () => {
+    vi.mocked(fetchSearch).mockResolvedValue(searchData(testResult()));
+
+    renderSearchPageWithLocation("/search?q=db2start&mode=bogus&top_k=99&page=abc");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location-search")).toHaveTextContent("?q=db2start"),
+    );
+    expect(fetchSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "auto", topK: 8, offset: 0 }),
+      expect.anything(),
+    );
   });
 
   it("announces an invalid query once through the live region", async () => {

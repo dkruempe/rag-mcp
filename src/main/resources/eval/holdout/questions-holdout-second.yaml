@@ -1,0 +1,2288 @@
+# Second independent frozen holdout (2026-12-24).
+# Generated deterministically from the live index (corpus content SHA
+# a20a203e4d766e14b43cdd4652205a7e2607ff5d4b2bce9ef99d4d615dff464a, 6,243 docs /
+# 97,313 chunks) with seed "second-holdout-2026-12-24".
+# Targets are heading-disjoint against all pre-existing eval sets and the
+# 160-question holdout. Do not edit by hand; schema matches the other holdouts.
+version: 1
+questions:
+- id: holdout-second-006e7d16d1
+  question: Wie funktioniert Spring Data LDAP Repositories in Spring Boot?
+  category: de-paraphrase
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/data/nosql.adoc
+  heading_contains: Spring Data LDAP Repositories
+  must_contain_terms:
+  - LDAP.
+  - EntityScan
+- id: holdout-second-013479890e
+  question: Was sollte ich über Further Reading in Spring Boot wissen?
+  category: de-paraphrase
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/kotlin.adoc
+  heading_contains: Further Reading
+  must_contain_terms:
+  - PostgreSQL
+  - APIs
+- id: holdout-second-01d30c70a9
+  question: Wo finde ich Informationen über Spring Messaging RSocket Support in Spring Boot?
+  category: de-paraphrase
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/messaging/rsocket.adoc
+  heading_contains: Spring Messaging RSocket Support
+  must_contain_terms:
+  - RSocket.
+  - ControllerAdvice
+- id: holdout-second-025f43c47a
+  question: How do I customize the 'whitelabel' Error Page in Spring Boot?
+  category: error
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/spring-mvc.adoc
+  heading_contains: Customize the 'whitelabel' Error Page
+  must_contain_terms:
+  - ErrorMvcAutoConfiguration.java
+  - FreeMarker
+- id: holdout-second-029fb7f552
+  question: What options are listed under Mail Properties in Spring Boot?
+  category: table
+  source: spring-boot-appendix
+  product: spring-boot
+  external_id: application-properties.html
+  heading_contains: Mail Properties
+  must_contain_terms:
+  - UTF-8
+  - ssl.socketFactory
+- id: holdout-second-00244d7276
+  question: Where is Disabling JMX Endpoints documented in Spring Boot?
+  category: heading
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/actuator/jmx.adoc
+  heading_contains: Disabling JMX Endpoints
+  must_contain_terms:
+  - expose
+  - exclude
+- id: holdout-second-006f39dffd
+  question: What does the Embedded Servlet Container Support section cover in Spring Boot?
+  category: multi-page
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/web/servlet.adoc
+  heading_contains: Embedded Servlet Container Support
+  must_contain_terms:
+  - HTTP
+  - servers.
+- id: holdout-second-06c1e3d8b1
+  question: What does the Using H2's Web Console section cover in Spring Boot?
+  category: multi-page
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/data/sql.adoc
+  heading_contains: Using H2's Web Console
+  must_contain_terms:
+  - spring-boot-h2console
+  - spring.h2.console.enabled
+- id: holdout-second-01fa684790
+  question: How do I customize the Environment or ApplicationContext Before It Starts in Spring Boot?
+  category: identifier
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/application.adoc
+  heading_contains: Customize the Environment or ApplicationContext Before It Starts
+  must_contain_terms:
+  - environment.
+  - possible
+- id: holdout-second-02731e4a58
+  question: What should I know about Standard one-way TLS in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/io/grpc.adoc
+  heading_contains: Standard one-way TLS
+  must_contain_terms:
+  - one-way
+  - properties.
+- id: holdout-second-04f5e938de
+  question: What should I know about Auto-configured Spring REST Docs Tests With WebTestClient in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/testing/spring-boot-applications.adoc
+  heading_contains: Auto-configured Spring REST Docs Tests With WebTestClient
+  must_contain_terms:
+  - WebFluxTest
+  - WebTestClient
+- id: holdout-second-052110923c
+  question: How do I work with NoSQL Technologies in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/data/nosql.adoc
+  heading_contains: Working with NoSQL Technologies
+  must_contain_terms:
+  - MongoDB
+  - NoSQL
+- id: holdout-second-07bf7c40ab
+  question: How do I use jOOQ in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/data/sql.adoc
+  heading_contains: Using jOOQ
+  must_contain_terms:
+  - API.
+  - later.
+- id: holdout-second-0926f34fda
+  question: What should I know about Graylog Extended Log Format (GELF) in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/logging.adoc
+  heading_contains: Graylog Extended Log Format (GELF)
+  must_contain_terms:
+  - SLF4J
+  - nSeveral
+- id: holdout-second-0af035e72c
+  question: What should I know about Auto-configured Spring REST Docs Tests With Mock MVC in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/testing/spring-boot-applications.adoc
+  heading_contains: Auto-configured Spring REST Docs Tests With Mock MVC
+  must_contain_terms:
+  - AssertJ
+  - alwaysDo
+- id: holdout-second-0afce5c098
+  question: How do I write a gRPC Client Application in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/io/grpc.adoc
+  heading_contains: Writing a gRPC Client Application
+  must_contain_terms:
+  - basePackages
+  - basePackageClasses
+- id: holdout-second-0c6c59fa06
+  question: What should I know about Auto-configured JSON Tests in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/testing/spring-boot-applications.adoc
+  heading_contains: Auto-configured JSON Tests
+  must_contain_terms:
+  - JsonTest.
+  - AssertJ-based
+- id: holdout-second-0d8f34a8b9
+  question: What should I know about Error Handling in a WAR Deployment in Spring Boot?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/web/servlet.adoc
+  heading_contains: Error Handling in a WAR Deployment
+  must_contain_terms:
+  - WebSphere
+  - false.
+- id: holdout-second-0074a67896
+  question: What should I know about Global Settings in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/using/devtools.adoc
+  heading_contains: Global Settings
+  must_contain_terms:
+  - SPRINGDEVTOOLSHOME
+  - YAML
+- id: holdout-second-00c5139480
+  question: How do I use Docker Compose in Tests in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/dev-services.adoc
+  heading_contains: Using Docker Compose in Tests
+  must_contain_terms:
+  - developmentOnly
+  - nWhen
+- id: holdout-second-02fb4cba28
+  question: What should I know about Welcome Page in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/web/reactive.adoc
+  heading_contains: Welcome Page
+  must_contain_terms:
+  - HandlerMapping
+  - RouterFunction
+- id: holdout-second-036e0f1bbb
+  question: How do I use a Specific Compose File in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/dev-services.adoc
+  heading_contains: Using a Specific Compose File
+  must_contain_terms:
+  - nFor
+  - application.
+- id: holdout-second-038db2ec71
+  question: What should I know about Programmatically Enabling Process Monitoring in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/actuator/process-monitoring.adoc
+  heading_contains: Programmatically Enabling Process Monitoring
+  must_contain_terms:
+  - SpringApplication.addListeners
+  - object.
+- id: holdout-second-0393ea734f
+  question: What should I know about Context Propagation in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/actuator/observability.adoc
+  heading_contains: Context Propagation
+  must_contain_terms:
+  - ThreadLocal
+  - ContextPropagatingTaskDecorator
+- id: holdout-second-0397b29ca0
+  question: How do I deploy to the Cloud in Spring Boot?
+  category: en-natural
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/deployment/cloud.adoc
+  heading_contains: Deploying to the Cloud
+  must_contain_terms:
+  - PaaS
+  - Cloud.
+- id: holdout-second-03984b314b
+  question: How do I configure System Environment Properties in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/external-config.adoc
+  heading_contains: Configuring System Environment Properties
+  must_contain_terms:
+  - SpringApplication
+  - INPUTREMOTETIMEOUT
+- id: holdout-second-03d7f3ff4f
+  question: What should I know about Conditions in Spring Boot?
+  category: en-natural
+  source: spring-boot-howto
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/aot.adoc
+  heading_contains: Conditions
+  must_contain_terms:
+  - ntasks.withType
+  - nProfiles
+- id: holdout-second-03f4ece2b7
+  question: How do I log Correlation IDs in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/actuator/tracing.adoc
+  heading_contains: Logging Correlation IDs
+  must_contain_terms:
+  - spanId
+  - traceId
+- id: holdout-second-0401cf52b4
+  question: How do I log Levels in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/logging.adoc
+  heading_contains: Log Levels
+  must_contain_terms:
+  - DEBUG.
+  - OFF.
+- id: holdout-second-042dba3f16
+  question: What should I know about Extensions in Spring Boot?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/features/kotlin.adoc
+  heading_contains: Extensions
+  must_contain_terms:
+  - APIs.
+  - functionality.
+- id: holdout-second-012756afd5
+  question: Wie funktioniert Inheriting from a Parent Job in Spring Batch?
+  category: de-paraphrase
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/job/configuring-job.adoc
+  heading_contains: Inheriting from a Parent Job
+  must_contain_terms:
+  - listenerOne
+  - listenerTwo
+- id: holdout-second-01c13ed7c3
+  question: Was sollte ich über New implementation of the chunk-oriented processing model in Spring Batch wissen?
+  category: de-paraphrase
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/whatsnew.adoc
+  heading_contains: New implementation of the chunk-oriented processing model
+  must_contain_terms:
+  - ItemWriter
+  - ItemReader
+- id: holdout-second-02fc1cefea
+  question: Where is Writing a Summary Footer documented in Spring Batch?
+  category: heading
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/common-patterns.adoc
+  heading_contains: Writing a Summary Footer
+  must_contain_terms:
+  - TradeItemWriter
+  - totalAmount
+- id: holdout-second-2e5a17393f
+  question: What does the Specialized Readers section cover in Spring Batch?
+  category: multi-page
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/item-reader-writer-implementations.adoc
+  heading_contains: Specialized Readers
+  must_contain_terms:
+  - LdifReader
+  - AvroItemReader
+- id: holdout-second-04be2129d4
+  question: What should I know about AvroItemReader in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/item-reader-writer-implementations.adoc
+  heading_contains: AvroItemReader
+  must_contain_terms:
+  - AvroItemReader.
+  - AvroItemReaderBuilder
+- id: holdout-second-0a3a77234a
+  question: What should I know about Database ItemWriters in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/database.adoc
+  heading_contains: Database ItemWriters
+  must_contain_terms:
+  - ItemWriter
+  - common
+- id: holdout-second-0ced601b2d
+  question: What should I know about IncorrectTokenCountException in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/flat-files/file-item-reader.adoc
+  heading_contains: IncorrectTokenCountException
+  must_contain_terms:
+  - FieldSet.
+  - e.getActualCount
+- id: holdout-second-1119dde761
+  question: What should I know about The BATCHSTEPEXECUTION Table in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/schema-appendix.adoc
+  heading_contains: The BATCHSTEPEXECUTION Table
+  must_contain_terms:
+  - END_TIME
+  - STEP_NAME
+- id: holdout-second-112f6610e1
+  question: What should I know about Reusing Existing APIs in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/reusing-existing-services.adoc
+  heading_contains: Reusing Existing APIs
+  must_contain_terms:
+  - ScrollPosition.keyset
+  - itemReader
+- id: holdout-second-126ec97b92
+  question: What should I know about Scoping ItemStream components in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/step/late-binding.adoc
+  heading_contains: Scoping ItemStream components
+  must_contain_terms:
+  - ItemStream.
+  - StepScope
+- id: holdout-second-18c2e4cd06
+  question: What should I know about ItemStream in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/readers-and-writers/item-stream.adoc
+  heading_contains: ItemStream
+  must_contain_terms:
+  - ItemStream
+  - ExecutionContext
+- id: holdout-second-1bab791485
+  question: What should I know about ItemWriteListener in Spring Batch?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/step/chunk-oriented-processing/intercepting-execution.adoc
+  heading_contains: ItemWriteListener
+  must_contain_terms:
+  - ItemWriter
+  - AfterWrite
+- id: holdout-second-03a5801bf4
+  question: What should I know about Aborting a Job in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/job/advanced-meta-data.adoc
+  heading_contains: Aborting a Job
+  must_contain_terms:
+  - JobRepository
+  - FAILED
+- id: holdout-second-03b9997083
+  question: What should I know about Batch Processing Strategies in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/spring-batch-architecture.adoc
+  heading_contains: Batch Processing Strategies
+  must_contain_terms:
+  - DBA.
+  - n4.4
+- id: holdout-second-04506fbf35
+  question: What should I know about Fault Tolerance in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/processor.adoc
+  heading_contains: Fault Tolerance
+  must_contain_terms:
+  - ItemProcessor
+  - result.
+- id: holdout-second-0471af3adb
+  question: What should I know about Mocking Domain Objects in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/testing.adoc
+  heading_contains: Mocking Domain Objects
+  must_contain_terms:
+  - tested.afterStep
+  - ExitStatus.COMPLETED
+- id: holdout-second-07b02365c5
+  question: What should I know about Ending at a Step in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/step/controlling-flow.adoc
+  heading_contains: Ending at a Step
+  must_contain_terms:
+  - COMPLETED.
+  - BatchStatus.
+- id: holdout-second-09a3f6f92b
+  question: What should I know about Graceful Shutdown support in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/whatsnew.adoc
+  heading_contains: Graceful Shutdown support
+  must_contain_terms:
+  - steps.
+  - performed.
+- id: holdout-second-09b1ae8534
+  question: What should I know about Changing the Table Prefix in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/job/configuring-repository.adoc
+  heading_contains: Changing the Table Prefix
+  must_contain_terms:
+  - BATCH.
+  - SYSTEM.TEST.
+- id: holdout-second-0b299dc2d9
+  question: What should I know about Built-in metrics in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: spring-batch-docs/modules/ROOT/pages/spring-batch-observability/micrometer.adoc
+  heading_contains: Built-in metrics
+  must_contain_terms:
+  - writing
+  - reading
+- id: holdout-second-0001a1c319
+  question: Wo finde ich Informationen über String Comparison Behavior in PostgreSQL?
+  category: de-paraphrase
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/citext.html
+  heading_contains: F.9.3. String Comparison Behavior
+  must_contain_terms:
+  - nSimilarly
+  - LIKE
+- id: holdout-second-00071ff2c0
+  question: Wie funktioniert foreign_tables in PostgreSQL?
+  category: de-paraphrase
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/infoschema-foreign-tables.html
+  heading_contains: 35.31. foreign_tables
+  must_contain_terms:
+  - nTable
+  - database.
+- id: holdout-second-0069e40feb
+  question: 'How do I handle warning: Cross-site Scripting (XSS) Safety in PostgreSQL?'
+  category: error
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/textsearch-controls.html
+  heading_contains: 'Warning: Cross-site Scripting (XSS) Safety'
+  must_contain_terms:
+  - MinWords
+  - MaxWords
+- id: holdout-second-029009ce85
+  question: What options are listed under Example Programs in PostgreSQL?
+  category: table
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/libpq-example.html
+  heading_contains: 32.23. Example Programs
+  must_contain_terms:
+  - TESTLIBPQ2.TBL1
+  - FD_SET
+- id: holdout-second-0666986f00
+  question: What code example is given for Collation Level Examples in PostgreSQL?
+  category: code
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/collation.html
+  heading_contains: 23.2.3.1.1. Collation Level Examples
+  must_contain_terms:
+  - und-u-ka-shifted-ks-level4
+  - und-u-ka-shifted-ks-level3
+- id: holdout-second-000a5353a0
+  question: Where is Indexes on Expressions documented in PostgreSQL?
+  category: heading
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/indexes-expressional.html
+  heading_contains: 11.7. Indexes on Expressions
+  must_contain_terms:
+  - useful
+  - simple
+- id: holdout-second-0065942b58
+  question: 'What does the PostgreSQL: Documentation: 19: 5.11. Schemas section cover in PostgreSQL?'
+  category: multi-page
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ddl-schemas.html
+  heading_contains: 'PostgreSQL: Documentation: 19: 5.11. Schemas'
+  must_contain_terms:
+  - n9.6
+  - n8.3
+- id: holdout-second-0086c801e7
+  question: 'What does the PostgreSQL: Documentation: 19: PREPARE section cover in PostgreSQL?'
+  category: multi-page
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ecpg-sql-prepare.html
+  heading_contains: 'PostgreSQL: Documentation: 19: PREPARE'
+  must_contain_terms:
+  - n9.6
+  - n9.3
+- id: holdout-second-00640dcfb0
+  question: What should I know about Functions in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/pgvisibility.html
+  heading_contains: F.38.1. Functions
+  must_contain_terms:
+  - corrupt.
+  - non-empty
+- id: holdout-second-0067e8a52c
+  question: What should I know about Injection Points in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/xfunc-c.html
+  heading_contains: 36.10.14. Injection Points
+  must_contain_terms:
+  - server
+  - callback
+- id: holdout-second-00a128c3bd
+  question: What should I know about Linux Memory Overcommit in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/kernel-resources.html
+  heading_contains: 18.4.4. Linux Memory Overcommit
+  must_contain_terms:
+  - PostgreSQL
+  - killer
+- id: holdout-second-00cfb1e83c
+  question: What should I know about pg_dsm_registry_allocations in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/view-pg-dsm-registry-allocations.html
+  heading_contains: 53.8. pg_dsm_registry_allocations
+  must_contain_terms:
+  - nTable
+  - 'NULL'
+- id: holdout-second-00eb3d44a1
+  question: What should I know about DocBook in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/docguide-docbook.html
+  heading_contains: J.1. DocBook
+  must_contain_terms:
+  - XML.
+  - J.2.
+- id: holdout-second-00efc91836
+  question: What should I know about Examples in PostgreSQL?
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/bloom.html
+  heading_contains: F.6.2. Examples
+  must_contain_terms:
+  - EXPLAIN
+  - ANALYZE
+- id: holdout-second-01167948ce
+  question: 'What should I know about PostgreSQL: Documentation: 19: ALTER SUBSCRIPTION in PostgreSQL?'
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/sql-altersubscription.html
+  heading_contains: 'PostgreSQL: Documentation: 19: ALTER SUBSCRIPTION'
+  must_contain_terms:
+  - nCurrent
+  - nSupported
+- id: holdout-second-016421d2fd
+  question: 'What should I know about PostgreSQL: Documentation: 19: DROP TRIGGER in PostgreSQL?'
+  category: identifier
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/sql-droptrigger.html
+  heading_contains: 'PostgreSQL: Documentation: 19: DROP TRIGGER'
+  must_contain_terms:
+  - n9.6
+  - n8.3
+- id: holdout-second-01798bdb18
+  question: How do I remove a Constraint in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ddl-alter.html
+  heading_contains: 5.8.4. Removing a Constraint
+  must_contain_terms:
+  - COLUMN
+  - CASCADE
+- id: holdout-second-01a4069a94
+  question: What should I know about The Information Schema in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/information-schema.html
+  heading_contains: Chapter 35. The Information Schema
+  must_contain_terms:
+  - PostgreSQL-specific
+  - views.
+- id: holdout-second-01aeab2aa6
+  question: 'What should I know about PostgreSQL: Documentation: 19: F.39. pg_walinspect — low-level WAL inspection in PostgreSQL?'
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/pgwalinspect.html
+  heading_contains: 'PostgreSQL: Documentation: 19: F.39. pg_walinspect — low-level WAL inspection'
+  must_contain_terms:
+  - F.39.
+  - nCurrent
+- id: holdout-second-01e7b77a3f
+  question: What should I know about Avoid Passive Voice in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/error-style-guide.html
+  heading_contains: Avoid Passive Voice
+  must_contain_terms:
+  - human.
+  - voice.
+- id: holdout-second-01ee52856e
+  question: What should I know about Color Support in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/color.html
+  heading_contains: Appendix N. Color Support
+  must_contain_terms:
+  - N.1.
+  - PostgreSQL
+- id: holdout-second-01feb08d54
+  question: What should I know about Executor in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/executor.html
+  heading_contains: 51.6. Executor
+  must_contain_terms:
+  - each
+  - rows
+- id: holdout-second-0204115a0a
+  question: 'What should I know about PostgreSQL: Documentation: 19: 34.14. Embedded SQL Commands in PostgreSQL?'
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/ecpg-sql-commands.html
+  heading_contains: 'PostgreSQL: Documentation: 19: 34.14. Embedded SQL Commands'
+  must_contain_terms:
+  - n9.6
+  - n9.3
+- id: holdout-second-020e6e766d
+  question: What should I know about view_column_usage in PostgreSQL?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/infoschema-view-column-usage.html
+  heading_contains: 35.63. view_column_usage
+  must_contain_terms:
+  - SELECT
+  - view_column_usage
+- id: holdout-second-023c8a63b6
+  question: 'What should I know about PostgreSQL: Documentation: 19: 54.10. Summary of Changes since Protocol 2.0 in PostgreSQL?'
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: /docs/current/protocol-changes.html
+  heading_contains: 'PostgreSQL: Documentation: 19: 54.10. Summary of Changes since Protocol 2.0'
+  must_contain_terms:
+  - n9.6
+  - n8.3
+- id: holdout-second-00662b4e86
+  question: Wie funktioniert Check provenance metadata in Docker?
+  category: de-paraphrase
+  source: docker-docs
+  product: docker
+  external_id: /build/policies/validate-images/
+  heading_contains: Check provenance metadata
+  must_contain_terms:
+  - built.
+  - origin.
+- id: holdout-second-070d08b390
+  question: How do I handle out of memory issues in Docker?
+  category: error
+  source: docker-docs
+  product: docker
+  external_id: /engine/daemon/troubleshoot/
+  heading_contains: Out of memory issues
+  must_contain_terms:
+  - killer.
+  - memory.
+- id: holdout-second-06c5de7357
+  question: What code example is given for buildkitd.toml | Docker Docs in Docker?
+  category: code
+  source: docker-docs
+  product: docker
+  external_id: /build/buildkit/toml-configuration/
+  heading_contains: buildkitd.toml | Docker Docs
+  must_contain_terms:
+  - Docker
+  - SPEC.md
+- id: holdout-second-005c131c5e
+  question: Where is Configure an external load balancer documented in Docker?
+  category: heading
+  source: docker-docs
+  product: docker
+  external_id: /engine/swarm/ingress/
+  heading_contains: Configure an external load balancer
+  must_contain_terms:
+  - all.
+  - either
+- id: holdout-second-00f196eed8
+  question: What does the Run Docker Engine in swarm mode | Docker Docs section cover in Docker?
+  category: multi-page
+  source: docker-docs
+  product: docker
+  external_id: /engine/swarm/swarm-mode/
+  heading_contains: Run Docker Engine in swarm mode | Docker Docs
+  must_contain_terms:
+  - nThese
+  - nThere
+- id: holdout-second-0163f5bcb6
+  question: What should I know about ENV usage example in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /build/building/variables/
+  heading_contains: ENV usage example
+  must_contain_terms:
+  - NODE_ENV
+  - JavaScript
+- id: holdout-second-017c0de8fd
+  question: What should I know about metadata.buildInvocationId in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /build/metadata/attestations/slsa-definitions/
+  heading_contains: metadata.buildInvocationId
+  must_contain_terms:
+  - v0.2
+  - nUnique
+- id: holdout-second-01e2cf6381
+  question: How do I use GIT_AUTH_TOKEN (for example, GitHub) in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /build/building/secrets/
+  heading_contains: Using GIT_AUTH_TOKEN (for example, GitHub)
+  must_contain_terms:
+  - GitHub.
+  - GIT_AUTH_TOKEN
+- id: holdout-second-024b66f7b8
+  question: What should I know about CPU period constraint in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/containers/run/
+  heading_contains: CPU period constraint
+  must_contain_terms:
+  - nExamples
+  - CPUs
+- id: holdout-second-027945edef
+  question: What should I know about VLAN ID 40 in Docker?
+  category: identifier
+  source: docker-docs
+  product: docker
+  external_id: /engine/network/drivers/ipvlan/
+  heading_contains: VLAN ID 40
+  must_contain_terms:
+  - ivlan_test5
+  - ivlan_test6
+- id: holdout-second-0077cc3034
+  question: What should I know about Scan stages in Docker?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: /build/metadata/attestations/sbom/
+  heading_contains: Scan stages
+  must_contain_terms:
+  - BUILDKIT_SBOM_SCAN_STAGE
+  - nSetting
+- id: holdout-second-008d444773
+  question: What should I know about Fix volume ownership before a non-root service starts in Docker?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: /compose/how-tos/init-containers/
+  heading_contains: Fix volume ownership before a non-root service starts
+  must_contain_terms:
+  - nThe
+  - volume.
+- id: holdout-second-0128c5526d
+  question: What should I know about Model Runner templates in Docker?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: /compose/bridge/customize/
+  heading_contains: Model Runner templates
+  must_contain_terms:
+  - NetworkPolicies
+  - model-runner-pvc.tmpl
+- id: holdout-second-01379a76cb
+  question: What should I know about Runtime constraints on resources in Docker?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: /engine/containers/run/
+  heading_contains: Runtime constraints on resources
+  must_contain_terms:
+  - container
+  - DEVICE_NAME
+- id: holdout-second-01a1153166
+  question: What should I know about Name your build stages in Docker?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: /build/building/multi-stage/
+  heading_contains: Name your build stages
+  must_contain_terms:
+  - nWORKDIR
+  - nRUN
+- id: holdout-second-004be106c8
+  question: Wie funktioniert Provisioner in Kubernetes?
+  category: de-paraphrase
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/storage/storage-classes/
+  heading_contains: Provisioner
+  must_contain_terms:
+  - PVs.
+  - CephFS
+- id: holdout-second-00066051e1
+  question: Where is Job tracking with finalizers documented in Kubernetes?
+  category: heading
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/controllers/job/
+  heading_contains: Job tracking with finalizers
+  must_contain_terms:
+  - v1.26
+  - users.
+- id: holdout-second-000d74d979
+  question: What does the Strategy section cover in Kubernetes?
+  category: multi-page
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/controllers/deployment/
+  heading_contains: Strategy
+  must_contain_terms:
+  - RollingUpdate
+  - value.
+- id: holdout-second-0077d03f70
+  question: What should I know about RuntimeClasses in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/pods/advanced-pod-config/
+  heading_contains: RuntimeClasses
+  must_contain_terms:
+  - RuntimeClass
+  - features.
+- id: holdout-second-0188c3ed30
+  question: 'What should I know about API configuration: scheduling constraints in Kubernetes?'
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/workload-api/topology-aware-scheduling/
+  heading_contains: 'API configuration: scheduling constraints'
+  must_contain_terms:
+  - PodGroups.
+  - v1.36
+- id: holdout-second-02162857ef
+  question: What should I know about Preemption for CompositePodGroups in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/scheduling-eviction/workload-aware-preemption/
+  heading_contains: Preemption for CompositePodGroups
+  must_contain_terms:
+  - PodGroups
+  - workload-aware
+- id: holdout-second-02fbe11271
+  question: What should I know about Lifecycle and PersistentVolumeClaim in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/storage/ephemeral-volumes/
+  heading_contains: Lifecycle and PersistentVolumeClaim
+  must_contain_terms:
+  - PVC.
+  - WaitForFirstConsumer
+- id: holdout-second-0326dd4ff4
+  question: What should I know about VolumeSnapshotClass dependencies in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/storage/volume-snapshot-classes/
+  heading_contains: VolumeSnapshotClass dependencies
+  must_contain_terms:
+  - StorageClass.
+  - VolumeSnapshot
+- id: holdout-second-03c04da0a3
+  question: What should I know about EndpointSlices in Kubernetes?
+  category: identifier
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/services-networking/endpoint-slices/
+  heading_contains: EndpointSlices
+  must_contain_terms:
+  - v1.21
+  - EndpointSlice
+- id: holdout-second-006a709ec9
+  question: What should I know about Workload modifications in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/cluster-administration/flow-control/
+  heading_contains: Workload modifications
+  must_contain_terms:
+  - queuing
+  - latency
+- id: holdout-second-00bbed8a93
+  question: What should I know about Calculating effective requests and limits in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/resource-management/effective-pod-requests-limits/
+  heading_contains: Calculating effective requests and limits
+  must_contain_terms:
+  - nQuota
+  - initContainers
+- id: holdout-second-00c4e2d10f
+  question: How do I disable metrics in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/cluster-administration/system-metrics/
+  heading_contains: Disabling metrics
+  must_contain_terms:
+  - metric1
+  - metric2
+- id: holdout-second-0179c91c92
+  question: What should I know about Partitionable devices in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/resource-management/dynamic-resource-allocation/dra-features/
+  heading_contains: Partitionable devices
+  must_contain_terms:
+  - ResourceSlice
+  - memory
+- id: holdout-second-01e81d9d80
+  question: What should I know about Deployment status in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/workloads/controllers/deployment/
+  heading_contains: Deployment status
+  must_contain_terms:
+  - ReplicaSet
+  - progress.
+- id: holdout-second-020bcc525c
+  question: What should I know about Metrics tools in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: /docs/concepts/cluster-administration/observability/
+  heading_contains: Metrics tools
+  must_contain_terms:
+  - support.
+  - long-term
+- id: holdout-second-00c43ab24e
+  question: Wie funktioniert Guide for new Maven committers in Maven?
+  category: de-paraphrase
+  source: maven
+  product: maven
+  external_id: /developers/welcome-to-new-committers.html
+  heading_contains: Guide for new Maven committers
+  must_contain_terms:
+  - ASAP.
+  - nAnd
+- id: holdout-second-0ac0b1377d
+  question: What options are listed under Maven 3.9.x+ in Maven?
+  category: table
+  source: maven
+  product: maven
+  external_id: /docs/history.html
+  heading_contains: Maven 3.9.x+
+  must_contain_terms:
+  - Release
+  - Version
+- id: holdout-second-08bbe2d8a6
+  question: What code example is given for Reading the artifact:compare output in Maven?
+  category: code
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-reproducible-builds.html
+  heading_contains: Reading the artifact:compare output
+  must_contain_terms:
+  - LogEnabled.class
+  - SystemStreamLog.class
+- id: holdout-second-0018198d64
+  question: Where is How do I compile my application sources? documented in Maven?
+  category: heading
+  source: maven
+  product: maven
+  external_id: /guides/getting-started/index.html
+  heading_contains: How do I compile my application sources?
+  must_contain_terms:
+  - target
+  - application
+- id: holdout-second-021c0a7080
+  question: How do I use latest version of Maven 3.9 in Maven?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-migration-to-mvn4.html
+  heading_contains: Use latest version of Maven 3.9
+  must_contain_terms:
+  - latest
+  - assumes
+- id: holdout-second-0246de78f9
+  question: What should I know about Mojo API Specification (Maven 3) in Maven?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /developers/mojo-api-specification.html
+  heading_contains: Mojo API Specification (Maven 3)
+  must_contain_terms:
+  - covers
+  - introduced
+- id: holdout-second-0bf00970f0
+  question: 'What should I know about Historical usage: Java EE (javax) libraries of the JDK in Maven?'
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/introduction/introduction-to-dependency-mechanism.html
+  heading_contains: 'Historical usage: Java EE (javax) libraries of the JDK'
+  must_contain_terms:
+  - JDK.
+  - groupId
+- id: holdout-second-1264d56873
+  question: Why exclusions are made on a per-dependency basis, rather than at the POM level in Maven?
+  category: identifier
+  source: maven
+  product: maven
+  external_id: /guides/introduction/introduction-to-optional-and-excludes-dependencies.html
+  heading_contains: Why exclusions are made on a per-dependency basis, rather than at the POM level
+  must_contain_terms:
+  - finds.
+  - found.
+- id: holdout-second-001ed7b196
+  question: What should I know about Generic Code Style And Convention in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /developers/conventions/code.html
+  heading_contains: Generic Code Style And Convention
+  must_contain_terms:
+  - nNote
+  - rules.
+- id: holdout-second-00ca807756
+  question: What should I know about A final note on (Inheritance v. Aggregation) in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /pom.html
+  heading_contains: A final note on (Inheritance v. Aggregation)
+  must_contain_terms:
+  - POM.
+  - compile.
+- id: holdout-second-01c0d2b32c
+  question: How do I configure Reports in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-site.html
+  heading_contains: Configuring Reports
+  must_contain_terms:
+  - plugin
+  - version
+- id: holdout-second-021708e0b4
+  question: How do I map Collections and Arrays in Maven?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: /guides/mini/guide-configuring-plugins.html
+  heading_contains: Mapping Collections and Arrays
+  must_contain_terms:
+  - collection
+  - item
+- id: holdout-second-002d9a53f1
+  question: Wie funktioniert Switching branches in Gradle?
+  category: de-paraphrase
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/caching_android_projects.html
+  heading_contains: Switching branches
+  must_contain_terms:
+  - UP-TO-DATE
+  - cache.
+- id: holdout-second-006ee92b20
+  question: How do I handle troubleshooting a Checksum Mismatch in Gradle?
+  category: error
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/gradle_wrapper.html
+  heading_contains: Troubleshooting a Checksum Mismatch
+  must_contain_terms:
+  - listed
+  - generated
+- id: holdout-second-04b9028052
+  question: How do I handle configuration Avoidance API disallows common configuration errors in Gradle?
+  category: error
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/upgrading_version_4.html
+  heading_contains: Configuration Avoidance API disallows common configuration errors
+  must_contain_terms:
+  - API.
+  - nWhen
+- id: holdout-second-03ca7ad939
+  question: 'What options are listed under Step 6: Run Your Real Dev Loop in Gradle?'
+  category: table
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/configuration_cache_adoption.html
+  heading_contains: 'Step 6: Run Your Real Dev Loop'
+  must_contain_terms:
+  - configuration-cache
+  - invocation
+- id: holdout-second-013b3e9b3e
+  question: What code example is given for Create a custom task class in Gradle?
+  category: code
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/userguide_single.html
+  heading_contains: Step 1. Create a custom task class
+  must_contain_terms:
+  - task
+  - CreateMD5.java
+- id: holdout-second-000c05f3e6
+  question: Where is Build Comparison documented in Gradle?
+  category: heading
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/upgrading_version_5.html
+  heading_contains: Build Comparison
+  must_contain_terms:
+  - Gradle.
+  - build-scans.
+- id: holdout-second-007574621b
+  question: How do I specify a JVM vendor in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/gradle_daemon.html
+  heading_contains: Specifying a JVM vendor
+  must_contain_terms:
+  - GRAAL_VM
+  - HEWLETT_PACKARD
+- id: holdout-second-015c5ce97b
+  question: What should I know about Classes from buildSrc are no longer visible to settings scripts in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/upgrading_version_5.html
+  heading_contains: Classes from buildSrc are no longer visible to settings scripts
+  must_contain_terms:
+  - buildSrc
+  - script.
+- id: holdout-second-03aa4891cf
+  question: What should I know about GoogleTest support in Gradle?
+  category: identifier
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/native_software.html
+  heading_contains: GoogleTest support
+  must_contain_terms:
+  - GoogleTest
+  - NativeLibrarySpec
+- id: holdout-second-005c8a1c81
+  question: What should I know about Command-line options in Gradle?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/command_line_interface_basics.html
+  heading_contains: Command-line options
+  must_contain_terms:
+  - taskName...
+  - nGradle
+- id: holdout-second-00617dce98
+  question: What should I know about Work parameter types in Gradle?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/userguide_single.html
+  heading_contains: Work parameter types
+  must_contain_terms:
+  - nBefore
+  - getFlags
+- id: holdout-second-007f39fa37
+  question: How do I use Multiple Checksums in Gradle?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: /current/userguide/securing_dependencies.html
+  heading_contains: Using Multiple Checksums
+  must_contain_terms:
+  - SHA-1
+  - pdfbox-2.0.17.jar
+- id: holdout-second-00165931b8
+  question: Wie funktioniert Operating System and Architecture Conditions in JUnit?
+  category: de-paraphrase
+  source: junit
+  product: junit
+  external_id: /6.1.3/writing-tests/conditional-test-execution.html
+  heading_contains: Operating System and Architecture Conditions
+  must_contain_terms:
+  - notOnX86_64
+  - onAarch64
+- id: holdout-second-059a59e286
+  question: What options are listed under Parameter Resolution in JUnit?
+  category: table
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/parameter-resolution.html
+  heading_contains: Parameter Resolution
+  must_contain_terms:
+  - ParameterResolver
+  - Extension
+- id: holdout-second-0ff70ec2b1
+  question: What code example is given for Providing Invocation Contexts for Test Templates in JUnit?
+  category: code
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/providing-invocation-contexts-for-test-templates.html
+  heading_contains: Providing Invocation Contexts for Test Templates
+  must_contain_terms:
+  - TestTemplateInvocationContextProvider
+  - Arrays.asList
+- id: holdout-second-09ebd13367
+  question: What should I know about @CsvFileSource in JUnit?
+  category: identifier
+  source: junit
+  product: junit
+  external_id: /6.1.3/writing-tests/parameterized-classes-and-tests.html
+  heading_contains: '@CsvFileSource'
+  must_contain_terms:
+  - CsvFileSource
+  - String
+- id: holdout-second-0d8e48bc21
+  question: How do I register a LauncherDiscoveryListener in JUnit?
+  category: identifier
+  source: junit
+  product: junit
+  external_id: /6.1.3/advanced-topics/launcher-api.html
+  heading_contains: Registering a LauncherDiscoveryListener
+  must_contain_terms:
+  - META-INF
+  - LauncherFactory.
+- id: holdout-second-1002a2a040
+  question: What should I know about API Evolution in JUnit?
+  category: identifier
+  source: junit
+  product: junit
+  external_id: /6.1.3/api-evolution.html
+  heading_contains: API Evolution
+  must_contain_terms:
+  - methods.
+  - builders.
+- id: holdout-second-0190f412fd
+  question: What should I know about Tool Support in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/advanced-topics/launcher-api.html
+  heading_contains: Tool Support
+  must_contain_terms:
+  - nOther
+  - IntelliJ
+- id: holdout-second-0383fd0688
+  question: What should I know about Deactivating Conditions in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/conditional-test-execution.html
+  heading_contains: Deactivating Conditions
+  must_contain_terms:
+  - DisabledCondition
+  - LauncherDiscoveryRequest
+- id: holdout-second-04d11ca25a
+  question: What should I know about Wrapping Behavior of Callbacks in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/relative-execution-order-of-user-code-and-extensions.html
+  heading_contains: Wrapping Behavior of Callbacks
+  must_contain_terms:
+  - Extension2.afterEach
+  - Extension1.afterEach
+- id: holdout-second-05beef97ff
+  question: How do I register Extensions in JUnit?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: /6.1.3/extensions/registering-extensions.html
+  heading_contains: Registering Extensions
+  must_contain_terms:
+  - ExtendWith
+  - ServiceLoader
+- id: holdout-second-0019aaef5d
+  question: Was sollte ich über Conditional Types in TypeScript wissen?
+  category: de-paraphrase
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Advanced Types.md
+  heading_contains: Conditional Types
+  must_contain_terms:
+  - either
+  - branch
+- id: holdout-second-00c6d2199f
+  question: What should I know about Validation.ts in TypeScript?
+  category: identifier
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Namespaces.md
+  heading_contains: Validation.ts
+  must_contain_terms:
+  - isAcceptable
+  - StringValidator
+- id: holdout-second-0cc4385e2f
+  question: What should I know about DefinitelyTyped / @types in TypeScript?
+  category: identifier
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Type Declarations.md
+  heading_contains: DefinitelyTyped / @types
+  must_contain_terms:
+  - DefinitelyTyped.
+  - nTypeScript
+- id: holdout-second-1b4557ec08
+  question: What should I know about Co-learning JavaScript in TypeScript?
+  category: identifier
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/get-started/TS for OOPers.md
+  heading_contains: Co-learning JavaScript
+  must_contain_terms:
+  - TypeScript.
+  - TypeScript-specific
+- id: holdout-second-1bfce48204
+  question: What should I know about OOP in TypeScript in TypeScript?
+  category: identifier
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/get-started/TS for OOPers.md
+  heading_contains: OOP in TypeScript
+  must_contain_terms:
+  - JavaScript
+  - TypeScript
+- id: holdout-second-00aaaa5fa3
+  question: What should I know about Error Elaborations in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Understanding Errors.md
+  heading_contains: Error Elaborations
+  must_contain_terms:
+  - nTypeScript
+  - nHere
+- id: holdout-second-0245d05ff2
+  question: What should I know about Declaring this in a Function in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/More on Functions.md
+  heading_contains: Declaring this in a Function
+  must_contain_terms:
+  - user.becomeAdmin
+  - db.filterUsers
+- id: holdout-second-033a0cce10
+  question: What should I know about await using declarations in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/reference/Variable Declarations.md
+  heading_contains: await using declarations
+  must_contain_terms:
+  - Symbol.asyncDispose
+  - block.
+- id: holdout-second-03e0fba4cc
+  question: What should I know about Interface Extension vs. Intersection in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Object Types.md
+  heading_contains: Interface Extension vs. Intersection
+  must_contain_terms:
+  - TypeScript
+  - nFor
+- id: holdout-second-0500382421
+  question: How do I define a Union Type in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Everyday Types.md
+  heading_contains: Defining a Union Type
+  must_contain_terms:
+  - printId
+  - printTextOrNumberOrBool
+- id: holdout-second-000d235d6c
+  question: Wo finde ich Informationen über Valve favorite positions in Home Assistant?
+  category: de-paraphrase
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/dashboards/features.markdown
+  heading_contains: Valve favorite positions
+  must_contain_terms:
+  - nScreenshot
+  - nYou
+- id: holdout-second-0022979da3
+  question: When trying to commission using Android, I get an error "Matter is unavailable" in Home Assistant?
+  category: error
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/matter.markdown
+  heading_contains: When trying to commission using Android, I get an error "Matter is unavailable"
+  must_contain_terms:
+  - installation.
+  - Troubleshooting
+- id: holdout-second-0052e40a6d
+  question: What code example is given for Configuration reference in Home Assistant?
+  category: code
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/logger.markdown
+  heading_contains: Configuration reference
+  must_contain_terms:
+  - filters.
+  - log-filters
+- id: holdout-second-000b16a5d6
+  question: Where is Toggle valve documented in Home Assistant?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/valve.toggle.markdown
+  heading_contains: Toggle valve
+  must_contain_terms:
+  - opens.
+  - closes.
+- id: holdout-second-000c27cac9
+  question: What does the Get price indices for date section cover in Home Assistant?
+  category: multi-page
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/nordpool.get_price_indices_for_date.markdown
+  heading_contains: Get price indices for date
+  must_contain_terms:
+  - label.
+  - choose.
+- id: holdout-second-0026d2c03b
+  question: What should I know about suez_water in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/suez_water.markdown
+  heading_contains: suez_water
+  must_contain_terms:
+  - website.
+  - French
+- id: holdout-second-0059ca4148
+  question: What should I know about switchBox DIN in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/blebox.markdown
+  heading_contains: switchBox DIN
+  must_contain_terms:
+  - Assistant.
+  - Blebox
+- id: holdout-second-00615684f7
+  question: What should I know about xiaomi_weather in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/xiaomi_weather.markdown
+  heading_contains: xiaomi_weather
+  must_contain_terms:
+  - China.
+  - rains.
+- id: holdout-second-0095b31b2b
+  question: How do I install the software onto the ESP32-S3-BOX in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/voice_control/s3_box_voice_assistant.markdown
+  heading_contains: Installing the software onto the ESP32-S3-BOX
+  must_contain_terms:
+  - software
+  - device
+- id: holdout-second-01d8e5aa19
+  question: What should I know about transport_nsw in Home Assistant?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/transport_nsw.markdown
+  heading_contains: transport_nsw
+  must_contain_terms:
+  - ferry.
+  - departure
+- id: holdout-second-000e3a457d
+  question: 'What should I know about Script: boost heating and hot water together in Home Assistant?'
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/tado.set_climate_timer.markdown
+  heading_contains: 'Script: boost heating and hot water together'
+  must_contain_terms:
+  - script.
+  - morning.
+- id: holdout-second-000ea0d38f
+  question: What should I know about Internet access required for full integration in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/axis.markdown
+  heading_contains: Internet access required for full integration
+  must_contain_terms:
+  - setup.
+  - appear.
+- id: holdout-second-0019344e95
+  question: What should I know about Generation 3 in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/hunterdouglas_powerview.markdown
+  heading_contains: Generation 3
+  must_contain_terms:
+  - Remotes.
+  - positioning.
+- id: holdout-second-002cfdebcb
+  question: How do I log thread frames in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/profiler.log_thread_frames.markdown
+  heading_contains: Log thread frames
+  must_contain_terms:
+  - YAML
+  - frames.
+- id: holdout-second-003021e7ed
+  question: What should I know about Get the model of a device from an entity ID in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_template_functions/device_attr.markdown
+  heading_contains: Get the model of a device from an entity ID
+  must_contain_terms:
+  - LCA001
+  - entity.
+- id: holdout-second-0710360743
+  question: What should I know about HTML Comments in Clean Code?
+  category: identifier
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: HTML Comments
+  must_contain_terms:
+  - FitNesse.SuiteAcceptanceTests
+  - fitnesse.ant.ExecuteFitnesseTestsTask
+- id: holdout-second-29abdb2d4c
+  question: What should I know about The Error.java Dependency Magnet in Clean Code?
+  category: identifier
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: The Error.java Dependency Magnet
+  must_contain_terms:
+  - notice
+  - Listing
+- id: holdout-second-00c519797b
+  question: What should I know about The Purpose of Formatting in Clean Code?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: The Purpose of Formatting
+  must_contain_terms:
+  - clear.
+  - business.
+- id: holdout-second-020ed91a2a
+  question: What should I know about Separate Constructing a System from Using It in Clean Code?
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: Separate Constructing a System from Using It
+  must_contain_terms:
+  - runtime
+  - process
+- id: holdout-second-02410fe7e0
+  question: 'What should I know about Corollary: Use Copies of Data in Clean Code?'
+  category: en-natural
+  source: clean-code
+  product: clean-code
+  external_id: clean-code.pdf
+  heading_contains: 'Corollary: Use Copies of Data'
+  must_contain_terms:
+  - PRAG
+  - place.
+- id: holdout-second-00183787c9
+  question: Was sollte ich über ALTOBJ - alter table in Db2 for LUW wissen?
+  category: de-paraphrase
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: ALTOBJ - alter table
+  must_contain_terms:
+  - ALTOBJ
+  - alter-id
+- id: holdout-second-00d026336f
+  question: How do I handle db2secGetDefaultLoginContext - Get default login context in Db2 for LUW?
+  category: error
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_api_guide_115.pdf
+  heading_contains: db2secGetDefaultLoginContext - Get default login context
+  must_contain_terms:
+  - value.
+  - Output.
+- id: holdout-second-016b0467d1
+  question: How do I set CURRENT DEFAULT TRANSFORM GROUP in Db2 for LUW?
+  category: error
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: SET CURRENT DEFAULT TRANSFORM GROUP
+  must_contain_terms:
+  - CURRENT
+  - TRANSFORM
+- id: holdout-second-008101d5ad
+  question: What options are listed under CREATE TABLESPACE in Db2 for LUW?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: CREATE TABLESPACE
+  must_contain_terms:
+  - DISK_2
+  - DISK_1
+- id: holdout-second-002fa9ad63
+  question: What code example is given for RESIGNAL in Db2 for LUW?
+  category: code
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: RESIGNAL
+  must_contain_terms:
+  - SQLSTATE
+  - SQLCA.
+- id: holdout-second-0439f6203f
+  question: What does the CLI traces section cover in Db2 for LUW?
+  category: multi-page
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: CLI traces
+  must_contain_terms:
+  - nYou
+  - output
+- id: holdout-second-003a81b129
+  question: What should I know about MON_INTERVAL_ID global variable in Db2 for LUW?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: MON_INTERVAL_ID global variable
+  must_contain_terms:
+  - SYSIBM.
+  - BIGINT.
+- id: holdout-second-0063239405
+  question: How do I use a split mirror as a backup image in a Db2 pureScale environment in Db2 for LUW?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Using a split mirror as a backup image in a Db2 pureScale environment
+  must_contain_terms:
+  - nNote
+  - ndb2cluster
+- id: holdout-second-0083bad631
+  question: What should I know about HEALTH_DBM_INFO - database manager information in Db2 for LUW?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: HEALTH_DBM_INFO - database manager information
+  must_contain_terms:
+  - SSEPGG_9.7.0
+  - DB2START_TIME
+- id: holdout-second-011e880b8c
+  question: What should I know about sched_userid - Scheduler user ID in Db2 for LUW?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_config_param_115.pdf
+  heading_contains: sched_userid - Scheduler user ID
+  must_contain_terms:
+  - nDb2
+  - nApplies
+- id: holdout-second-00400c15b8
+  question: What should I know about Federated query information in Db2 for LUW?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Federated query information
+  must_contain_terms:
+  - sub-statement
+  - relational
+- id: holdout-second-00c44ab53b
+  question: What should I know about Automatic client reroute in Db2 for LUW?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Automatic client reroute
+  must_contain_terms:
+  - nGeneral
+  - nRelated
+- id: holdout-second-00e01ebe65
+  question: What should I know about Rollforward examples in Db2 for LUW?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Rollforward examples
+  must_contain_terms:
+  - nExample
+  - rollforward
+- id: holdout-second-00ea44bad0
+  question: How do I subscribe to Support updates in Db2 for LUW?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Subscribing to Support updates
+  must_contain_terms:
+  - product
+  - downloads
+- id: holdout-second-013a0ccf0f
+  question: What should I know about SNAP_GET_DETAILLOG in Db2 for LUW?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: SNAP_GET_DETAILLOG
+  must_contain_terms:
+  - DB2_INSTANCE
+  - SNAP_GET_DBM_V95
+- id: holdout-second-006dec4d43
+  question: 'Was sollte ich über ACL inheritance: New directory/new file in z/OS wissen?'
+  category: de-paraphrase
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: '6.54 ACL inheritance: New directory/new file'
+  must_contain_terms:
+  - HARRY.
+  - nThe
+- id: holdout-second-0791d1fbe2
+  question: How do I handle no single points of failure in z/OS?
+  category: error
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 2.13.1 No single points of failure
+  must_contain_terms:
+  - failure.
+  - points
+- id: holdout-second-010ba12411
+  question: What options are listed under External symbol definition record in z/OS?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_program_management_advanced.pdf
+  heading_contains: External symbol definition record
+  must_contain_terms:
+  - ESDID.
+  - nReserved.
+- id: holdout-second-000a437305
+  question: Where is The coupling facility list structure version number documented in z/OS?
+  category: heading
+  source: ibm-zos
+  product: zos
+  external_id: ieaa600_v3r2.pdf
+  heading_contains: The coupling facility list structure version number
+  must_contain_terms:
+  - QBUF_STRUCT_VERSION_NUMBER
+  - QBUF_INSTANCE_VERSION_NUMBER.
+- id: holdout-second-00154332fa
+  question: What does the Sharing application data (name/token callable services) section cover in z/OS?
+  category: multi-page
+  source: ibm-zos
+  product: zos
+  external_id: ieaa600_v3r2.pdf
+  heading_contains: Chapter 18. Sharing application data (name/token callable services)
+  must_contain_terms:
+  - nName
+  - Guide.
+- id: holdout-second-008936536b
+  question: What should I know about The UNACCESS and UNIDENTIFY services in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: ieaa600_v3r2.pdf
+  heading_contains: The UNACCESS and UNIDENTIFY services
+  must_contain_terms:
+  - UNMAP.
+  - UNACCESS.
+- id: holdout-second-00b50a2729
+  question: What should I know about The IBM Security Server in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 18.4 The IBM Security Server
+  must_contain_terms:
+  - RACF
+  - protect
+- id: holdout-second-00ca5a61c2
+  question: What should I know about Migration tool enhancements with APAR OA18196 in z/OS?
+  category: identifier
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 7.38 Migration tool enhancements with APAR OA18196
+  must_contain_terms:
+  - BPXWH2Z
+  - panel
+- id: holdout-second-0053bb82f5
+  question: What should I know about z/OS storage concepts in z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: Chapter 5. z/OS storage concepts
+  must_contain_terms:
+  - SG24-6990
+  - SG24-6366.
+- id: holdout-second-0085ddc739
+  question: What should I know about Example of using a linkage assist routine in z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: zos
+  external_id: ieaa600_v3r2.pdf
+  heading_contains: Example of using a linkage assist routine
+  must_contain_terms:
+  - USER3
+  - USER2
+- id: holdout-second-009e50f9e4
+  question: What should I know about Security on z/OS in z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: Chapter 18. Security on z/OS
+  must_contain_terms:
+  - RACF
+  - system.
+- id: holdout-second-00de5a75c0
+  question: Wie funktioniert -356 COLUMN OR KEY EXPRESSION expression-number IS NOT VALID, REASON CODE = reason-code in Db2 for z/OS?
+  category: de-paraphrase
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -356 COLUMN OR KEY EXPRESSION expression-number IS NOT VALID, REASON CODE = reason-code
+  must_contain_terms:
+  - REASON
+  - COLUMN
+- id: holdout-second-007a6e5812
+  question: How do I handle -948 DISTRIBUTED OPERATION IS INVALID in Db2 for z/OS?
+  category: error
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -948 DISTRIBUTED OPERATION IS INVALID
+  must_contain_terms:
+  - INVALID
+  - nSystem
+- id: holdout-second-0132195b2e
+  question: What should I know about -669 THE OBJECT CANNOT BE EXPLICITLY DROPPED. REASON reason-code in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -669 THE OBJECT CANNOT BE EXPLICITLY DROPPED. REASON reason-code
+  must_contain_terms:
+  - TABLE
+  - cannot
+- id: holdout-second-0137bad6b3
+  question: What should I know about -615 operation-type IS NOT ALLOWED ON A PACKAGE IN USE in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -615 operation-type IS NOT ALLOWED ON A PACKAGE IN USE
+  must_contain_terms:
+  - nSystem
+  - PACKAGE
+- id: holdout-second-01fe88a651
+  question: What should I know about -225 FETCH STATEMENT FOR cursor- name IS NOT VALID FOR THE DECLARATION OF THE CURSOR in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -225 FETCH STATEMENT FOR cursor- name IS NOT VALID FOR THE DECLARATION OF THE CURSOR
+  must_contain_terms:
+  - AFTER.
+  - nDb2
+- id: holdout-second-00ef42d543
+  question: What should I know about X'D6......' codes in Db2 for z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Chapter 13. X'D6......' codes
+  must_contain_terms:
+  - IFCEREP1.
+  - SYS1.DUMPxx
+- id: holdout-second-02c6810dec
+  question: What should I know about -530 THE INSERT OR UPDATE VALUE OF FOREIGN KEY constraint-name IS INVALID in Db2 for z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: -530 THE INSERT OR UPDATE VALUE OF FOREIGN KEY constraint-name IS INVALID
+  must_contain_terms:
+  - BUSINESS_TIME
+  - INVALID
+- id: holdout-second-02f99af44d
+  question: What should I know about Db2 reason codes in Db2 for z/OS?
+  category: en-natural
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Part 2. Db2 reason codes
+  must_contain_terms:
+  - issues.
+  - message.
+- id: holdout-second-00065f6eff
+  question: 'Wo finde ich Informationen über EDF Example: At program initiation in CICS?'
+  category: de-paraphrase
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: 'EDF Example: At program initiation'
+  must_contain_terms:
+  - DFH0VT1
+  - DFHAID.
+- id: holdout-second-06f5a99f99
+  question: How do I override open failures at the XFCNREC global user exit in CICS?
+  category: error
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: Overriding open failures at the XFCNREC global user exit
+  must_contain_terms:
+  - XFCNREC.
+  - nAbout
+- id: holdout-second-0203c1352b
+  question: What options are listed under Introduction to CICS control tables and macros in CICS?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: Introduction to CICS control tables and macros
+  must_contain_terms:
+  - CICS
+  - table
+- id: holdout-second-059a842bf6
+  question: What code example is given for Using statistics to select data tables in CICS?
+  category: code
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: Using statistics to select data tables
+  must_contain_terms:
+  - statistics
+  - CICAOR2.
+- id: holdout-second-0051c6f365
+  question: What does the Application development lifecycle section cover in CICS?
+  category: multi-page
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: Chapter 5. Application development lifecycle
+  must_contain_terms:
+  - COBOL
+  - nThis
+- id: holdout-second-004447ffcd
+  question: What should I know about EXEC CICS commands for data tables in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: EXEC CICS commands for data tables
+  must_contain_terms:
+  - FILE.
+  - INQUIRE
+- id: holdout-second-00586f9adf
+  question: How do I use the CICS foundation classes in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Using the CICS foundation classes
+  must_contain_terms:
+  - CICS
+  - reference.
+- id: holdout-second-0059b09484
+  question: What should I know about CICS capabilities in CICS?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: Chapter 2. CICS capabilities
+  must_contain_terms:
+  - APIs
+  - built-in
+- id: holdout-second-005f6e5122
+  question: How do I specify link security for LU6.1 connections in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: Specifying link security for LU6.1 connections
+  must_contain_terms:
+  - USERID
+  - nProcedure
+- id: holdout-second-0060d8cd24
+  question: Why is events processing important to today’s business in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 4.3.1 Why is events processing important to today’s business?
+  must_contain_terms:
+  - Business
+  - time
+- id: holdout-second-0065a9cbd3
+  question: What should I know about User security in link definitions in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: User security in link definitions
+  must_contain_terms:
+  - IDENTIFY
+  - ATTACHSEC
+- id: holdout-second-00c462ca7d
+  question: Was sollte ich über Customizable compiler-message severities in COBOL wissen?
+  category: de-paraphrase
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Customizable compiler-message severities
+  must_contain_terms:
+  - FIPS
+  - code
+- id: holdout-second-048c81471b
+  question: How do I handle errors in joining and splitting strings in COBOL?
+  category: error
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Handling errors in joining and splitting strings
+  must_contain_terms:
+  - Item-4
+  - String-ptr
+- id: holdout-second-02154c3d07
+  question: What options are listed under Initializing a structure (INITIALIZE) in COBOL?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Initializing a structure (INITIALIZE)
+  must_contain_terms:
+  - TRANSACTION-OUT
+  - UTF-16
+- id: holdout-second-0e10e01c12
+  question: What code example is given for Program XGFX in COBOL?
+  category: code
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Program XGFX
+  must_contain_terms:
+  - XGFX.
+  - shipDate
+- id: holdout-second-00f9e0334a
+  question: What does the Working with numbers and arithmetic section cover in COBOL?
+  category: multi-page
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: Chapter 3. Working with numbers and arithmetic
+  must_contain_terms:
+  - DIVIDE
+  - DISPLAY
+- id: holdout-second-020f405486
+  question: What should I know about PERFORM with VARYING phrase in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: PERFORM with VARYING phrase
+  must_contain_terms:
+  - condition-1
+  - condition-2
+- id: holdout-second-028f579ae8
+  question: What should I know about UTF-8 literals in COBOL?
+  category: identifier
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: UTF-8 literals
+  must_contain_terms:
+  - UTF-8
+  - COBOL
+- id: holdout-second-014b1786c2
+  question: What should I know about External and internal resources in COBOL?
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: External and internal resources
+  must_contain_terms:
+  - EXTERNAL
+  - attribute.
+- id: holdout-second-031eeaa02d
+  question: What should I know about SORT-FILE-SIZE in COBOL?
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: SORT-FILE-SIZE
+  must_contain_terms:
+  - nSORT-FILE-SIZE
+  - ZERO.
+- id: holdout-second-0111e10885
+  question: Was sollte ich über Symbol Where Used (SWU) report in HLASM wissen?
+  category: de-paraphrase
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmtug25_pdf.pdf
+  heading_contains: Symbol Where Used (SWU) report
+  must_contain_terms:
+  - SYSPRT.
+  - userid.XREFOUT.SWU.
+- id: holdout-second-01177b9f4e
+  question: What options are listed under Preparing the translation table in HLASM?
+  category: table
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmp1024_pdf.pdf
+  heading_contains: Preparing the translation table
+  must_contain_terms:
+  - ASMALTU1
+  - CL256
+- id: holdout-second-1b5a5a4e9c
+  question: What code example is given for Operation code attribute (O') in HLASM?
+  category: code
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmg1025_pdf.pdf
+  heading_contains: Operation code attribute (O')
+  must_contain_terms:
+  - MYMAC
+  - n.NOMAC
+- id: holdout-second-0032efa363
+  question: Where is Padding and truncation of values documented in HLASM?
+  category: heading
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmr1024_pdf.pdf
+  heading_contains: Padding and truncation of values
+  must_contain_terms:
+  - nThe
+  - values.
+- id: holdout-second-008016fc94
+  question: What should I know about Declaring SET symbols in HLASM?
+  category: en-natural
+  source: ibm-hlasm
+  product: hlasm
+  external_id: asmr1024_pdf.pdf
+  heading_contains: Declaring SET symbols
+  must_contain_terms:
+  - SETC
+  - LCLA

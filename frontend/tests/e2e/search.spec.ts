@@ -15,6 +15,17 @@ test("URL filters populate the form and survive Apply", async ({ page }) => {
   await expect(page.locator('select[name="product"]')).toHaveValue("db2-luw");
 });
 
+test("URL filters canonicalize default and empty parameters on load", async ({ page }) => {
+  await page.route("**/api/search*", (route) => {
+    void route.fulfill({ json: searchPayload(0) });
+  });
+  await page.goto("/search?q=%20db2start%20&mode=auto&product=&top_k=8&page=1&unexpected=1", {
+    waitUntil: "networkidle",
+  });
+  await expect(page).toHaveURL(/\/search\?q=db2start$/);
+  await expect(page.locator('select[name="mode"]')).toHaveValue("auto");
+});
+
 test("search results page through all matches", async ({ page }) => {
   await page.route("**/api/search*", (route) => {
     const url = new URL(route.request().url());

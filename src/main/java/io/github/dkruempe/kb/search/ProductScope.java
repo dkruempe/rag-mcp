@@ -68,7 +68,7 @@ public final class ProductScope {
                     + "binder|coupling\\s+facility|data\\s+spaces?|z/arch(?:itecture)?|"
                     + "dd\\s+statement")),
             new ProductPattern("postgresql", word("postgres(?:ql)?|psql|pg_[a-z0-9_]+|"
-                    + "autovacuum|mvcc")),
+                    + "autovacuum|mvcc|exclusive mode")),
             new ProductPattern("docker", word("docker|dockerfile|docker-compose|dockerd|"
                     + "bind\\s+mount|named\\s+volume|overlay\\s+network|storage\\s+driver|"
                     + "container\\s+port")),
@@ -123,10 +123,37 @@ public final class ProductScope {
             new ProductPattern("cobol", Pattern.compile(
                     "(?<![\\p{L}\\p{N}])(?:INSPECT|EVALUATE|INITIALIZE|PERFORM|UNSTRING|"
                             + "GOBACK|COMPUTE|PICTURE|DECLARATIVES|MOVE|SORT|CALL|STRING|"
-                            + "SEARCH|COPY)(?![\\p{L}\\p{N}])")),
+                            + "SEARCH|COPY|REDEFINES|BINARY|SEARCH|SET|ADD|SUBTRACT|MULTIPLY|"
+                            + "DIVIDE|IF|ELSE|END-IF|END-PERFORM|END-EVALUATE)(?![\\p{L}\\p{N}])")),
+            // Db2/z/OS SQL vocabulary - IBM-specific terms that signal Db2/z/OS.
+            // Generic SQL terms (merge, truncate, create index, savepoint, rename, lock table)
+            // are NOT included here because they're shared with PostgreSQL and other SQL dialects.
+            // SQLCODE and SQLSTATE are generic Db2 terms that map to the generic "db2" alias
+            // via the explicit name patterns, not to specific platforms.
+            new ProductPattern("db2-zos", word("dbrm|"
+                            + "rebind|package\\s+cache|runstats|reorg|load\\s+utility")),
+            new ProductPattern("db2-luw", word("dbrm|"
+                            + "rebind|package\\s+cache|runstats|reorg|load\\s+utility")),
+            // VSAM is z/OS-specific storage terminology, but also used in COBOL programming.
+            // Kept out of weak signals to avoid ambiguity with COBOL VSAM programming questions.
+            new ProductPattern("zos", word("ksds|esds|rrds|idcams|"
+                            + "catalog|dataset\\s+naming|qualifier|generation\\s+data\\s+group")),
+            // CICS-specific terms beyond the product name
+            new ProductPattern("cics", word("commarea|channel|link|xctl|return|"
+                            + "getmain|free_main|dp|function\\s+shipping|transaction\\s+routing|"
+                            + "ceda|ceci|dfhcsdup|mxt|akpfreq|sos|dsa|eib|dfh|"
+                            + "resource\\s+definition|program\\s+control\\s+table")),
+            // z/OS program management and JCL
+            new ProductPattern("zos", word("program\\s+object|link\\s+pack|"
+                            + "binder|linkage\\s+editor|pdse|pds|sms|storage\\s+management\\s+subsystem")),
             // "execution plan" is generic SQL vocabulary; "access plan" (Db2)
             // and product names remain explicit/strong.
-            new ProductPattern("postgresql", word("execution\\s+plan")));
+            new ProductPattern("postgresql", word("execution\\s+plan")),
+            // PostgreSQL-specific configuration and administration vocabulary.
+            new ProductPattern("postgresql", word("log_statement")),
+            new ProductPattern("postgresql", word("set\\s+session")),
+            new ProductPattern("postgresql", word("create\\s+database"))
+    );
 
     private ProductScope() {
     }
@@ -149,8 +176,13 @@ public final class ProductScope {
                 detected.add(candidate.product());
             }
         }
+        Set<String> strongSignals = Set.copyOf(detected);
         for (ProductPattern candidate : WEAK_SIGNAL_PATTERNS) {
-            if (!explicitNames.isEmpty() && !explicitNames.contains(candidate.product())) {
+            // Weak signals yield to any strong signal (explicit name or product
+            // pattern). Among themselves they still accumulate so two weak
+            // signals of different products remain ambiguous instead of the
+            // first list entry silently winning.
+            if (!strongSignals.isEmpty() && !strongSignals.contains(candidate.product())) {
                 continue;
             }
             String haystack = isGenericDb2OrZos(candidate.product()) ? genericText : query;

@@ -92,6 +92,17 @@ final class LuceneQueryFactory {
             "\\b(?=[0-9A-Z]{5}\\b)(?=[0-9A-Z]*[0-9])[0-9A-Z]{5}\\b");
     private static final float POSTGRES_SQLSTATE_BOOST = 30.0f;
     /**
+     * Unscoped questions that name a PostgreSQL-only concept still address the
+     * PostgreSQL manuals; product evidence alone leaves them unscoped when the
+     * shared SQL vocabulary is ambiguous. Restricting the PostgreSQL anchors to
+     * queries that carry one of these documented PostgreSQL signals keeps Db2,
+     * CICS and Home Assistant questions from inheriting them.
+     */
+    private static final Pattern POSTGRES_UNSCOPED_SIGNAL = Pattern.compile(
+            "(?i:\\bpg_[a-z0-9_]+\\b|\\blog_statement\\b|\\bautovacuum\\w*\\b|\\bmvcc\\b"
+                    + "|\\bdeadlock_detected\\b|\\bsqlstate\\s+[0-9a-z]{5}\\b)"
+                    + "|\\bEXPLAIN\\b");
+    /**
      * Bare Boolean keywords the query parser would otherwise interpret as
      * operators. {@link QueryParser#escape(String)} cannot neutralise them
      * because they contain no special character, so {@code job OR AND NOT}
@@ -242,7 +253,8 @@ final class LuceneQueryFactory {
                 addPhrase(query, LuceneFields.BODY, phrase, config.getPhraseBodyBoost());
             }
         }
-        if (isPostgres(request.product())) {
+        if (isPostgres(request.product())
+                || (request.product() == null && unscopedPostgresqlQuery(request.query()))) {
             addPostgresCodeBoosts(query, request);
         }
         if (isCics(request.product())) {
@@ -364,6 +376,24 @@ final class LuceneQueryFactory {
     /** Technical phrases derived from the question, in query order. */
     List<String> phrases(SearchRequest request) {
         return TechnicalPhraseExtractor.extract(request.query());
+    }
+
+    /**
+     * True for an unscoped query that carries a PostgreSQL-only signal and
+     * names no other product. Used to make the PostgreSQL anchors available
+     * without auto-scoping the whole request.
+     */
+    private static boolean unscopedPostgresqlQuery(String query) {
+        if (query == null || query.isBlank()
+                || !POSTGRES_UNSCOPED_SIGNAL.matcher(query).find()) {
+            return false;
+        }
+        for (String detected : ProductScope.detectProducts(query)) {
+            if (!"postgresql".equals(detected)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void addPostgresCodeBoosts(BooleanQuery.Builder query, SearchRequest request)

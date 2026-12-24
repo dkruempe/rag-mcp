@@ -1,0 +1,30 @@
+# WP0 protected-baseline reruns on isolated home /home/dominik/kb-wp0-home
+# (rm .kb.lock before starting; hybrid top-10; same --kb.eval.ignore-product per set).
+# Executed 2026-12-18 from /home/dominik/rag-mcp with target/kb.jar (exit 0 each).
+for entry in \
+  "chunking-unscoped|questions-ibm-chunking.yaml|true" \
+  "clean-code-unscoped|questions-clean-code.yaml|true" \
+  "cross-product-unscoped|questions-cross-product.yaml|true" \
+  "de-freeform-unscoped|questions-de-freeform.yaml|true" \
+  "docker-unscoped|questions-docker.yaml|true" \
+  "gradle-unscoped|questions-gradle.yaml|true" \
+  "holdout-unscoped|holdout/questions-holdout.yaml|true" \
+  "ibm-scoped|questions-ibm.yaml|false" \
+  "ibm-unscoped|questions-ibm.yaml|true" \
+  "junit-unscoped|questions-junit.yaml|true" \
+  "kubernetes-unscoped|questions-kubernetes.yaml|true" \
+  "maven-unscoped|questions-maven.yaml|true" \
+  "postgresql-unscoped|questions-postgresql.yaml|true" \
+  "spring-batch-unscoped|questions-spring-batch.yaml|true" \
+  "spring-boot-unscoped-fixed|questions.yaml|true" \
+  "typescript-unscoped|questions-typescript.yaml|true" \
+  "unscoped-set|questions-unscoped.yaml|true"; do
+  IFS='|' read -r name file ignore <<<"$entry"
+  out="/tmp/opencode/wp0-protected/$name"; mkdir -p "$out"
+  KB_HOME=/home/dominik/kb-wp0-home java -jar target/kb.jar \
+    --kb.mode=eval \
+    --kb.eval.file="src/main/resources/eval/$file" \
+    --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+    --kb.eval.ignore-product="$ignore" \
+    --kb.eval.output-dir="$out" > "$out/run.log" 2>&1
+done

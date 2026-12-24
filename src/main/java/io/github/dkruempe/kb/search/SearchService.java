@@ -13,6 +13,10 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.SearchHit;
@@ -516,7 +520,12 @@ public class SearchService {
                 timings.coalesced = true;
             }
             cacheEvent(options, "coalesced");
-            return await(leader);
+            return awaitOrCompute(leader,
+                    () -> retrieveUncached(request, effective, german, start, deep, generation,
+                            rankingRevision, cacheEpoch, timings, requestedMode, tableIntent,
+                            profile, options),
+                    properties.getSearch().getCoalesceTimeoutMillis(), timings, cacheEnabled,
+                    options);
         }
         if (cacheEnabled) {
             timings.coalesced = false;
@@ -550,24 +559,50 @@ public class SearchService {
                         decision.prefilter(), decision.lookup(), decision.rarityEvaluated()));
     }
 
-    /** Waits for the coalesced leader and rethrows its failure unchanged. */
-    private static Retrieval await(CompletableFuture<Retrieval> future) {
+    /**
+     * Waits for the coalesced leader and rethrows its failure unchanged. A
+     * leader that stalls past {@code timeoutMillis} would otherwise pin every
+     * follower, so the waiter stops waiting and computes its own retrieval
+     * instead of hanging or failing. A zero timeout keeps the unbounded wait.
+     */
+    private Retrieval awaitOrCompute(CompletableFuture<Retrieval> leader,
+            Supplier<Retrieval> fallback, long timeoutMillis, TimingCollector timings,
+            boolean cacheEnabled, RunOptions options) {
         try {
-            return future.join();
-        } catch (CompletionException e) {
-            Throwable cause = e.getCause() == null ? e : e.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
+            if (timeoutMillis <= 0) {
+                return leader.join();
             }
-            if (cause instanceof Error error) {
-                throw error;
+            return leader.get(timeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            log.warn("Coalesced search did not finish within {} ms; computing independently",
+                    timeoutMillis);
+            if (cacheEnabled) {
+                timings.coalesced = false;
             }
-            if (cause instanceof IOException io) {
-                throw new SearchException(SearchException.BACKEND_ERROR,
-                        "Search backend error: " + io.getMessage(), io);
-            }
-            throw new IllegalStateException("Coalesced search failed", cause);
+            cacheEvent(options, "coalesce_timeout");
+            return fallback.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SearchException(SearchException.BACKEND_ERROR,
+                    "Interrupted while waiting for a coalesced search", e);
+        } catch (ExecutionException | CompletionException e) {
+            throw failure(e.getCause() == null ? e : e.getCause());
         }
+    }
+
+    /** Rebuilds the unchecked exception a coalesced leader failed with. */
+    private static RuntimeException failure(Throwable cause) {
+        if (cause instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        if (cause instanceof IOException io) {
+            return new SearchException(SearchException.BACKEND_ERROR,
+                    "Search backend error: " + io.getMessage(), io);
+        }
+        return new IllegalStateException("Coalesced search failed", cause);
     }
 
     private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
