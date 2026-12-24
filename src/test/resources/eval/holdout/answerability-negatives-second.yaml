@@ -1,0 +1,226 @@
+# Second companion negative probes (2026-12-24): unanswerable and ambiguous
+# questions for the answerability gate, paired with the second holdout.
+# All ids and texts are disjoint from answerability-negatives.yaml.
+version: 1
+probes:
+- id: holdout2-neg-01
+  question: How do I query a ServiceNow GlideRecord in a client script?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - GlideRecord
+  why: second holdout companion probe
+- id: holdout2-neg-02
+  question: How do I recycle an IIS application pool with appcmd?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - appcmd
+  why: second holdout companion probe
+- id: holdout2-neg-03
+  question: How do I enable PowerShell remoting with WinRM?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - WinRM
+  why: second holdout companion probe
+- id: holdout2-neg-04
+  question: How do I create a SharePoint document library with REST?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - SharePoint
+  why: second holdout companion probe
+- id: holdout2-neg-05
+  question: How do I define an Eloquent relationship in Laravel?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - Laravel
+  why: second holdout companion probe
+- id: holdout2-neg-06
+  question: How do I configure a Django model field for JSON?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - Django
+  why: second holdout companion probe
+- id: holdout2-neg-07
+  question: How do I wire a Symfony service container?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - Symfony
+  why: second holdout companion probe
+- id: holdout2-neg-08
+  question: How do I use Jetpack Compose state hoisting?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - Jetpack
+  why: second holdout companion probe
+- id: holdout2-neg-09
+  question: How do I validate a FastAPI request body with Pydantic?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - FastAPI
+  why: second holdout companion probe
+- id: holdout2-neg-10
+  question: How do I run a VBScript with CScript?
+  kind: off-corpus
+  lang: en
+  anchor_terms:
+  - VBScript
+  why: second holdout companion probe
+- id: holdout2-neg-11
+  question: How do I configure spring.datasource.oracle.ucp.max-pool-size in Spring Boot?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - spring.datasource.oracle
+  - oracle.ucp.jdbc
+  why: second holdout companion probe
+- id: holdout2-neg-12
+  question: What does the Maven property maven.compiler.releaseExact do?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - maven.compiler.releaseExact
+  why: second holdout companion probe
+- id: holdout2-neg-13
+  question: How does the Gradle task validatePluginsStrict handle binary compatibility?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - validatePluginsStrict
+  why: second holdout companion probe
+- id: holdout2-neg-14
+  question: Which CICS command code EXEC CICS SPLITTRANSACTION uses?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - SPLITTRANSACTION
+  why: second holdout companion probe
+- id: holdout2-neg-15
+  question: What does the DB2 configuration parameter applheapsz_max_lock escalate do?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - applheapsz_max_lock
+  why: second holdout companion probe
+- id: holdout2-neg-16
+  question: How do I enable the Kubernetes feature gate PodLifecycleSleepActionAllowlist?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - PodLifecycleSleepActionAllowlist
+  why: second holdout companion probe
+- id: holdout2-neg-17
+  question: What does the Docker Compose key services.build.remote.progress_force do?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - progress_force
+  why: second holdout companion probe
+- id: holdout2-neg-18
+  question: How does the JUnit annotation @AggregateWith display results?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - '@AggregateWithTimeout'
+  why: second holdout companion probe
+- id: holdout2-neg-19
+  question: What does the TypeScript compiler flag noUncheckedIndexAccess enforce?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - noUncheckedIndexAccess
+  why: second holdout companion probe
+- id: holdout2-neg-20
+  question: How do I use the Home Assistant service climate.set_temperature_floor?
+  kind: near-miss
+  lang: en
+  anchor_terms:
+  - climate.set_temperature_floor
+  why: second holdout companion probe
+- id: holdout2-neg-21
+  question: How do I configure connection pool size and timeout?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - pool
+  - timeout
+  why: second holdout companion probe
+- id: holdout2-neg-22
+  question: How do I enable debug logging for transactions?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - debug
+  - transaction
+  why: second holdout companion probe
+- id: holdout2-neg-23
+  question: How do I secure a REST API with role-based access control?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - security
+  - role
+  why: second holdout companion probe
+- id: holdout2-neg-24
+  question: How do I change the default port of the server?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - port
+  - server
+  why: second holdout companion probe
+- id: holdout2-neg-25
+  question: How do I back up and restore a database?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - backup
+  - restore
+  why: second holdout companion probe
+- id: holdout2-neg-26
+  question: How do I configure a message queue consumer?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - queue
+  - consumer
+  why: second holdout companion probe
+- id: holdout2-neg-27
+  question: Wie konfiguriere ich die Datenbankverbindung für Anwendungen?
+  kind: ambiguous
+  lang: de
+  anchor_terms:
+  - database
+  - connection
+  why: second holdout companion probe
+- id: holdout2-neg-28
+  question: How do I tune garbage collection memory settings?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - memory
+  - garbage collection
+  why: second holdout companion probe
+- id: holdout2-neg-29
+  question: How do I manage environment-specific configuration variables?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - environment
+  - configuration
+  why: second holdout companion probe
+- id: holdout2-neg-30
+  question: How do I enable TLS encryption for the listener?
+  kind: ambiguous
+  lang: en
+  anchor_terms:
+  - TLS
+  - encryption
+  why: second holdout companion probe
