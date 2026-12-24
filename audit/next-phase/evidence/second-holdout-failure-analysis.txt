@@ -1,0 +1,141 @@
+CLASSIFICATION: {'target_doc_absent_top10': 21, 'target_doc_retrieved_wrong_section': 13}
+
+== target_doc_absent_top10 (21)
+  [de-paraphrase] spring-boot | holdout-second-013479890e
+     Q: Was sollte ich über Further Reading in Spring Boot wissen?
+     target: 'Further Reading'
+     top1: 'Spring MVC' / 'Spring MVC'
+  [table] spring-boot | holdout-second-029fb7f552
+     Q: What options are listed under Mail Properties in Spring Boot?
+     target: 'Mail Properties'
+     top1: 'Properties and Configuration' / 'Properties and Configuration > Discover Built-in Options for External Properties'
+  [identifier] spring-batch | holdout-second-1bab791485
+     Q: What should I know about ItemWriteListener in Spring Batch?
+     target: 'ItemWriteListener'
+     top1: 'Spring Batch Observability' / 'Spring Batch Observability'
+  [en-natural] spring-batch | holdout-second-03a5801bf4
+     Q: What should I know about Aborting a Job in Spring Batch?
+     target: 'Aborting a Job'
+     top1: 'Spring Batch Integration' / 'Spring Batch Integration'
+  [en-natural] spring-batch | holdout-second-04506fbf35
+     Q: What should I know about Fault Tolerance in Spring Batch?
+     target: 'Fault Tolerance'
+     top1: 'Spring Batch Observability' / 'Spring Batch Observability'
+  [en-natural] spring-batch | holdout-second-0b299dc2d9
+     Q: What should I know about Built-in metrics in Spring Batch?
+     target: 'Built-in metrics'
+     top1: 'Spring Batch Architecture' / 'Spring Batch Architecture'
+  [table] postgresql | holdout-second-029009ce85
+     Q: What options are listed under Example Programs in PostgreSQL?
+     target: '32.23. Example Programs'
+     top1: 'PostgreSQL: Documentation: 19: 17.3. Building and Installation with Autoconf and Make' / 'PostgreSQL: Documentation: 19: 17.3. Building and Installation with Autoconf and Make > 17.3.3. configure Options # > 17.3.3.1. Installation Locations #'
+  [multi-page] postgresql | holdout-second-0086c801e7
+     Q: What does the PostgreSQL: Documentation: 19: PREPARE section cover in PostgreSQL?
+     target: 'PostgreSQL: Documentation: 19: PREPARE'
+     top1: 'PostgreSQL: Documentation: 19: 8.14. JSON Types' / 'PostgreSQL: Documentation: 19: 8.14. JSON Types > 8.14. JSON Types # > Note'
+  [identifier] postgresql | holdout-second-00640dcfb0
+     Q: What should I know about Functions in PostgreSQL?
+     target: 'F.38.1. Functions'
+     top1: 'PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines' / 'PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines > 5. Bug Reporting Guidelines # > 5.2. What to Report #'
+  [identifier] postgresql | holdout-second-00efc91836
+     Q: What should I know about Examples in PostgreSQL?
+     target: 'F.6.2. Examples'
+     top1: 'PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines' / 'PostgreSQL: Documentation: 19: 5. Bug Reporting Guidelines > 5. Bug Reporting Guidelines # > 5.2. What to Report #'
+  [de-paraphrase] docker | holdout-second-00662b4e86
+     Q: Wie funktioniert Check provenance metadata in Docker?
+     target: 'Check provenance metadata'
+     top1: 'Provenance attestations \\' / 'Docker Docs | Provenance attestations \\| Docker Docs > Inspecting Provenance'
+  [multi-page] kubernetes | holdout-second-000d74d979
+     Q: What does the Strategy section cover in Kubernetes?
+     target: 'Strategy'
+     top1: 'Windows containers in Kubernetes' / 'Windows containers in Kubernetes > Compatibility and limitations > API compatibility > Host network access'
+  [en-natural] kubernetes | holdout-second-006a709ec9
+     Q: What should I know about Workload modifications in Kubernetes?
+     target: 'Workload modifications'
+     top1: 'Workload API' / 'Workload API'
+  [en-natural] kubernetes | holdout-second-020bcc525c
+     Q: What should I know about Metrics tools in Kubernetes?
+     target: 'Metrics tools'
+     top1: 'Metrics For Kubernetes System Components' / 'Metrics For Kubernetes System Components > Metrics in Kubernetes'
+  [en-natural] maven | holdout-second-01c0d2b32c
+     Q: How do I configure Reports in Maven?
+     target: 'Configuring Reports'
+     top1: 'Building multi-module sites' / 'Building multi-module sites > Aggregate Reports'
+  [de-paraphrase] gradle | holdout-second-002d9a53f1
+     Q: Wie funktioniert Switching branches in Gradle?
+     target: 'Switching branches'
+     top1: 'Gradle on GitHub Actions' / 'Gradle on GitHub Actions > Submitting dependency graphs'
+  [identifier] typescript | holdout-second-00c6d2199f
+     Q: What should I know about Validation.ts in TypeScript?
+     target: 'Validation.ts'
+     top1: 'TypeScript for JavaScript Programmers' / 'TypeScript for JavaScript Programmers > Types by Inference'
+  [code] home-assistant | holdout-second-0052e40a6d
+     Q: What code example is given for Configuration reference in Home Assistant?
+     target: 'Configuration reference'
+     top1: 'Automations in YAML' / 'Automations in YAML > YAML example'
+  [identifier] home-assistant | holdout-second-0059ca4148
+     Q: What should I know about switchBox DIN in Home Assistant?
+     target: 'switchBox DIN'
+     top1: 'What hardware do I need to run Home Assistant?' / 'What hardware do I need to run Home Assistant?'
+  [identifier] home-assistant | holdout-second-00615684f7
+     Q: What should I know about xiaomi_weather in Home Assistant?
+     target: 'xiaomi_weather'
+     top1: 'What hardware do I need to run Home Assistant?' / 'What hardware do I need to run Home Assistant?'
+  [en-natural] home-assistant | holdout-second-0019344e95
+     Q: What should I know about Generation 3 in Home Assistant?
+     target: 'Generation 3'
+     top1: 'Home Assistant' / 'Home Assistant > Good to know > Automation: send a notification when Home Assistant starts'
+
+== target_doc_retrieved_wrong_section (13)
+  [en-natural] spring-boot | holdout-second-038db2ec71
+     Q: What should I know about Programmatically Enabling Process Monitoring in Spring Boot?
+     target: 'Programmatically Enabling Process Monitoring'
+     top1: 'Process Monitoring' / 'Process Monitoring'
+  [en-natural] spring-boot | holdout-second-03d7f3ff4f
+     Q: What should I know about Conditions in Spring Boot?
+     target: 'Conditions'
+     top1: 'Spring Boot Application' / 'Spring Boot Application > Troubleshoot Auto-configuration'
+  [code] postgresql | holdout-second-0666986f00
+     Q: What code example is given for Collation Level Examples in PostgreSQL?
+     target: '23.2.3.1.1. Collation Level Examples'
+     top1: 'PostgreSQL: Documentation: 19: pg_config' / 'PostgreSQL: Documentation: 19: pg_config > Options'
+  [table] maven | holdout-second-0ac0b1377d
+     Q: What options are listed under Maven 3.9.x+ in Maven?
+     target: 'Maven 3.9.x+'
+     top1: 'Starting with Maven 4' / 'Starting with Maven 4 > Step 1 – prepare: Maven 3 Prerequisites > Upgrade plugins to their latest Maven 3 version'
+  [heading] maven | holdout-second-0018198d64
+     Q: Where is How do I compile my application sources? documented in Maven?
+     target: 'How do I compile my application sources?'
+     top1: 'Maven Getting Started Guide' / 'Maven Getting Started Guide > Sections > How do I make my first Maven project?'
+  [identifier] maven | holdout-second-021c0a7080
+     Q: How do I use latest version of Maven 3.9 in Maven?
+     target: 'Use latest version of Maven 3.9'
+     top1: 'Guide to Testing Development Versions of Plugins' / 'Guide to Testing Development Versions of Plugins > How do I do this?'
+  [identifier] maven | holdout-second-1264d56873
+     Q: Why exclusions are made on a per-dependency basis, rather than at the POM level in Maven?
+     target: 'Why exclusions are made on a per-dependency basis, rather than at the POM level'
+     top1: 'Introduction to the Dependency Mechanism' / 'Introduction to the Dependency Mechanism > Dependency Management'
+  [code] gradle | holdout-second-013b3e9b3e
+     Q: What code example is given for Create a custom task class in Gradle?
+     target: 'Step 1. Create a custom task class'
+     top1: 'Creating and Registering Tasks' / 'Creating and Registering Tasks > Task Action'
+  [en-natural] gradle | holdout-second-005c8a1c81
+     Q: What should I know about Command-line options in Gradle?
+     target: 'Command-line options'
+     top1: 'Command-Line Interface Basics' / 'Command-Line Interface Basics'
+  [de-paraphrase] junit | holdout-second-00165931b8
+     Q: Wie funktioniert Operating System and Architecture Conditions in JUnit?
+     target: 'Operating System and Architecture Conditions'
+     top1: 'Conditional Test Execution' / 'Conditional Test Execution > Deactivating Conditions'
+  [en-natural] junit | holdout-second-0190f412fd
+     Q: What should I know about Tool Support in JUnit?
+     target: 'Tool Support'
+     top1: 'Migrating from JUnit 4' / 'Migrating from JUnit 4 > Limited JUnit 4 Rule Support'
+  [identifier] clean-code | holdout-second-0710360743
+     Q: What should I know about HTML Comments in Clean Code?
+     target: 'HTML Comments'
+     top1: 'clean-code' / 'clean-code > Chapter 4: Comments > Comments Do Not Make Up for Bad Code'
+  [en-natural] db2-zos | holdout-second-00ef42d543
+     Q: What should I know about X'D6......' codes in Db2 for z/OS?
+     target: "Chapter 13. X'D6......' codes"
+     top1: 'Db2 12 for z/OS: Codes (Last updated: 2026-03-31)' / 'Db2 12 for z/OS: Codes (Last updated: 2026-03-31) > About this information'
