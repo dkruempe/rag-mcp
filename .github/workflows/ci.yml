@@ -519,10 +519,7 @@ jobs:
   installer-homebrew:
     name: installer (Homebrew)
     needs: build
-    # Use the Intel macOS runner: the ARM64 macos-15 pool is also used by the
-    # installer matrix and frequently queues the second concurrent job for
-    # >15 minutes. ARM64 coverage remains in installer-macos.
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - name: Checkout
